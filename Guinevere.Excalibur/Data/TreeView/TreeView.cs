@@ -4,6 +4,7 @@ namespace Guinevere;
 
 public static partial class ControlsExtensions
 {
+    const float TreeDragThreshold = 4f;
     /// <summary>Rows kept built above and below the viewport, so a fast scroll has no gap.</summary>
     const int Overscan = 4;
 
@@ -54,11 +55,13 @@ public static partial class ControlsExtensions
         var visible = Flatten(items, state);
 
         var treeNode = gui.StyledNode("treeview", classes, id, filePath: filePath, lineNumber: lineNumber)
-            .Expand().Direction(Axis.Vertical);
+            .Expand().Direction(Axis.Vertical).Gap(0).Spacing(SpacingTypes.Start);
         UseFontSize(gui, treeNode, TreeViewMetrics.DefaultFontSize);
         using (treeNode.Enter())
         {
-            var theme = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value);
+            var theme = gui.Pass == Pass.Pass1Build
+                ? state.FrameMetrics = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value)
+                : state.FrameMetrics;
             gui.ScrollY();
 
             if (gui.Pass == Pass.Pass2Render)
@@ -379,7 +382,7 @@ public static partial class ControlsExtensions
             .Direction(Axis.Horizontal)
             .Padding((item.Depth * theme.IndentWidth) + theme.ContentPadding, 0)
             .Gap(4f);
-        SizeUnlessStyled(rowNode, null, Size.Pixels(theme.RowHeight));
+        VirtualRows.FixedPitch(rowNode, theme.RowHeight);
         using (rowNode.Enter())
         {
             if (!isEditing && dragPayload?.Invoke(item) is { } payload)
@@ -445,7 +448,7 @@ public static partial class ControlsExtensions
         var text = state.EditingText;
         UseControlFontSizeInScope(gui, theme.FontSize);
         gui.TextInput(ref text, grabFocus: true, id: $"treeview/rename/{item.Id}").Width(Size.Expand())
-            .Height(theme.RowHeight - 2f).Padding(3f);
+            .Height(Math.Max(0f, theme.RowHeight - 2f)).Padding(3f);
         state.EditingText = text;
 
         if (gui.Pass != Pass.Pass2Render)
@@ -511,7 +514,7 @@ public static partial class ControlsExtensions
         InteractableElement interactable, MouseButton button, Action<TreeViewEvent>? onClick)
     {
         var clicked = button == MouseButton.Left
-            ? interactable.OnClickCompleted(out var clicks, button, TreeViewMetrics.DragThreshold)
+            ? interactable.OnClickCompleted(out var clicks, button, TreeDragThreshold)
             : interactable.OnClick(out clicks, button);
         if (!clicked)
         {

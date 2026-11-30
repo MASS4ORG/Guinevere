@@ -10,6 +10,60 @@ public class ExcaliburStylesBaseSheetTests
     public void DefaultBaseIsComplete() =>
         Assert.Empty(ExcaliburStyles.ValidateBaseSheet(ExcaliburStyles.DefaultSheet));
 
+    /// <summary>Both built-in bases declare the tree and table metrics.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BuiltInBasesDeclareVirtualizedControlMetrics(bool classic)
+    {
+        var sheets = new StyleSheetCollection { classic ? ExcaliburStyles.Classic : ExcaliburStyles.DefaultSheet };
+
+        Assert.Equal(12f, sheets.Resolve(new("treeview", null, [])).GetLength("font-size"));
+        var treeRow = sheets.Resolve(new("tree-row", null, []));
+        Assert.Equal(20f, treeRow.GetLength("height"));
+        Assert.Equal(14f, treeRow.GetLength("indent"));
+        Assert.Equal(6f, treeRow.GetLength("inset"));
+        Assert.Equal(10f, sheets.Resolve(new("tree-expander", null, [])).GetLength("width"));
+        Assert.Equal(12f, sheets.Resolve(new("tree-icon", null, [])).GetLength("width"));
+        Assert.Equal(12f, sheets.Resolve(new("table", null, [])).GetLength("font-size"));
+        Assert.Equal(24f, sheets.Resolve(new("table-row", null, [])).GetLength("height"));
+        Assert.Equal(28f, sheets.Resolve(new("table-header", null, [])).GetLength("height"));
+        Assert.Equal(8f, sheets.Resolve(new("table-cell", null, [])).GetLength("inset"));
+    }
+
+    /// <summary>A base that supplies only the required tree colors still validates and uses built-in row pitches.</summary>
+    [Fact]
+    public void ACustomBaseCanOmitVirtualizedControlMetrics()
+    {
+        var text = ExcaliburStyles.DefaultSheetText;
+        var start = text.IndexOf("treeview {", StringComparison.Ordinal);
+        var end = text.IndexOf("// Text editor:", start, StringComparison.Ordinal);
+        var sheet = StyleSheet.Parse(text[..start] + """
+            treeview, tree-expander { color = $text; }
+            tree-ghost { color = $text; background-color = $selected; }
+            tree-row:selected { background-color = $selected; }
+
+            """ + text[end..]);
+        using var harness = new FrameHarness();
+        ExcaliburStyles.SetBaseSheet(harness.Gui, sheet);
+        var tree = new TreeViewState();
+        TreeItem[] items = [new("row", "Tree row", 0)];
+        var table = new TableState();
+        var source = new ListTableSource<int>([0], static row => row.ToString());
+        var columns = new TableColumns<int>([TableColumn<int>.Of("Value", static row => row)]);
+
+        harness.Frame(gui =>
+        {
+            gui.TreeView(tree, items);
+            gui.Table(table, source, columns);
+        });
+
+        var root = harness.Gui.RootNode!;
+        Assert.Equal(20f, root.FindChildById("treeview/row0")!.Rect.H, 0.01f);
+        Assert.Equal(24f, root.FindChildById("table/row0")!.Rect.H, 0.01f);
+        Assert.Equal(28f, root.FindChildById("table/header")!.Rect.H, 0.01f);
+    }
+
     /// <summary>A replacement survives control rendering, collection removal, and moving the base.</summary>
     [Fact]
     public void EnsureKeepsTheSelectedBase()

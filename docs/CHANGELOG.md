@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Fixed: TreeView and Table stylesheet metrics #244
+
 ## [7.0.0] - 2026-11-22
 
 - Added: .NET 11

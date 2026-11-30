@@ -20,16 +20,13 @@ public static partial class ControlsExtensions
     /// </summary>
     static void TableHeader<TRow>(in TableBuild<TRow> b)
     {
-        var (gui, state, _, _, options, _, metrics, layout, firstColumn, lastColumn, _, enabled) = b;
+        var (gui, state, _, _, _, _, metrics, layout, firstColumn, lastColumn, _, _) = b;
         var header = gui.StyledNode("table-header", id: "table/header").ExpandWidth().Direction(Axis.Horizontal);
-        SizeUnlessStyled(header, null, Size.Pixels(metrics.HeaderHeight));
+        header.Height(metrics.HeaderHeight).HeightConstraint();
         using (header.Enter())
         {
             gui.ClipContent();
-            if (enabled && options.ColumnMenu && gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick(MouseButton.Right))
-            {
-                state.HeaderMenuOpen = true;
-            }
+            CheckHeaderMenu(b);
 
             if (layout.LeftCount > 0)
             {
@@ -72,6 +69,16 @@ public static partial class ControlsExtensions
         if (state.HeaderMenuOpen)
         {
             ColumnMenu(b);
+        }
+    }
+
+    static void CheckHeaderMenu<TRow>(in TableBuild<TRow> b)
+    {
+        var gui = b.Gui;
+        if (b.Enabled && b.Options.ColumnMenu && gui.Pass == Pass.Pass2Render
+            && gui.GetInteractable().OnClick(MouseButton.Right))
+        {
+            b.State.HeaderMenuOpen = true;
         }
     }
 
@@ -222,7 +229,7 @@ public static partial class ControlsExtensions
     /// </summary>
     static void HeaderReorder(Gui gui, TableState state, TableColumn column, string id, Action<Gui> ghost)
     {
-        gui.DragSource<TableColumn>(id, column, ghost: ghost, tag: ColumnDrag, keyboard: false);
+        gui.DragSource(id, column, ghost: ghost, tag: ColumnDrag, keyboard: false);
         if (!gui.IsDragging)
         {
             return;

@@ -10,9 +10,6 @@ readonly record struct TreeViewMetrics(float RowHeight, float IndentWidth, float
     /// <summary>The label font size when the sheet sets none on the <c>treeview</c>.</summary>
     public const float DefaultFontSize = 12f;
 
-    /// <summary>Pointer travel in pixels past which a held row is a drag rather than a click.</summary>
-    public const float DragThreshold = 4f;
-
     const float DefaultRowHeight = 20f;
     const float DefaultIndentWidth = 14f;
     const float DefaultContentPadding = 6f;
@@ -28,11 +25,11 @@ readonly record struct TreeViewMetrics(float RowHeight, float IndentWidth, float
     {
         var row = gui.ResolvePart("tree-row");
         return new TreeViewMetrics(
-            row.GetLength("height") ?? DefaultRowHeight,
-            row.GetLength("indent") ?? DefaultIndentWidth,
-            row.GetLength("inset") ?? DefaultContentPadding,
-            gui.ResolvePart("tree-expander").GetLength("width") ?? DefaultExpanderWidth,
-            gui.ResolvePart("tree-icon").GetLength("width") ?? DefaultIconSize,
-            fontSize);
+            StyleMetric.Read(row, "height", DefaultRowHeight),
+            StyleMetric.Read(row, "indent", DefaultIndentWidth, true),
+            StyleMetric.Read(row, "inset", DefaultContentPadding, true),
+            StyleMetric.Read(gui.ResolvePart("tree-expander"), "width", DefaultExpanderWidth, true),
+            StyleMetric.Read(gui.ResolvePart("tree-icon"), "width", DefaultIconSize, true),
+            StyleMetric.Valid(fontSize, DefaultFontSize));
     }
 }

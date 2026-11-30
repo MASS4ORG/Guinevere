@@ -227,6 +227,9 @@ public sealed class TreeViewState
 
     /// <summary>The viewport height the virtualization used this frame.</summary>
     internal float FrameViewportHeight { get; set; } = 600f;
+
+    /// <summary>Stylesheet metrics resolved during build and reused during render.</summary>
+    internal TreeViewMetrics FrameMetrics { get; set; }
 }
 
 /// <summary>The layout node ids of a tree row and its parts.</summary>

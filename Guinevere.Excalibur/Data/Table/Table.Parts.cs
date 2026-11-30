@@ -37,7 +37,7 @@ public static partial class ControlsExtensions
     /// </summary>
     static void TableRow<TRow>(in TableBuild<TRow> b, int row)
     {
-        var (gui, state, source, shown, _, _, metrics, layout, firstColumn, lastColumn, _, _) = b;
+        var (gui, state, source, _, _, _, metrics, layout, firstColumn, lastColumn, _, _) = b;
         var slot = state.Cache.Slot(row);
         var key = TableCache.Key(slot, source);
         var item = source[row];
@@ -47,7 +47,7 @@ public static partial class ControlsExtensions
         var modifiers = RowModifierSets[states];
         var rowNode = gui.StyledNode("table-row", id: TableCache.RowId(slot), modifiers: modifiers)
             .Width(layout.Total).Direction(Axis.Horizontal);
-        SizeUnlessStyled(rowNode, null, Size.Pixels(metrics.RowHeight));
+        VirtualRows.FixedPitch(rowNode, metrics.RowHeight);
         using (rowNode.Enter())
         {
             RowInteraction(b, row, key, item);
@@ -61,28 +61,36 @@ public static partial class ControlsExtensions
             VirtualRows.SpacerX(gui, TableCache.PadRightId(slot), layout.Total - layout.Offsets[lastColumn],
                 metrics.RowHeight);
 
-            if (layout.LeftCount > 0 || layout.RightStart < shown.Length)
-            {
-                // An absolute child is placed from its parent's box before the scroll is applied, so the strips
-                // take the body's offset themselves: sideways they stay at the body's edges, and down they follow the row.
-                var scroll = BodyScroll(gui, state);
-                if (layout.LeftCount > 0)
-                {
-                    PinnedStrip(b, slot, item, TablePin.Left, 0, layout.LeftCount, new Vector2(0f, -scroll.Y),
-                        modifiers, row, key);
-                }
-
-                if (layout.RightStart < shown.Length)
-                {
-                    PinnedStrip(b, slot, item, TablePin.Right, layout.RightStart, shown.Length,
-                        new Vector2(state.FrameViewportWidth - layout.RightWidth, -scroll.Y), modifiers, row, key);
-                }
-            }
+            PinnedRowStrips(b, slot, item, modifiers, row, key);
         }
 
         if (b.Typed?.RowDetails is { } details && state.Expansion.DetailHeight(key, row) is var height and > 0f)
         {
             RowDetails(b, details, slot, item, row, height);
+        }
+    }
+
+    /// <summary>Builds absolute strips that stay beside the scrolling cells and follow the row vertically.</summary>
+    static void PinnedRowStrips<TRow>(in TableBuild<TRow> b, TableRowSlot slot, TRow item,
+        IReadOnlyList<string> modifiers, int row, string key)
+    {
+        var (gui, state, _, shown, _, _, _, layout, _, _, _, _) = b;
+        if (layout.LeftCount == 0 && layout.RightStart == shown.Length)
+        {
+            return;
+        }
+
+        var scroll = BodyScroll(gui, state);
+        if (layout.LeftCount > 0)
+        {
+            PinnedStrip(b, slot, item, TablePin.Left, 0, layout.LeftCount, new Vector2(0f, -scroll.Y),
+                modifiers, row, key);
+        }
+
+        if (layout.RightStart < shown.Length)
+        {
+            PinnedStrip(b, slot, item, TablePin.Right, layout.RightStart, shown.Length,
+                new Vector2(state.FrameViewportWidth - layout.RightWidth, -scroll.Y), modifiers, row, key);
         }
     }
 

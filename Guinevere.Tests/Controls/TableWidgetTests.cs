@@ -39,6 +39,53 @@ public class TableWidgetTests : TableTestBase
         Assert.True(RowIndices(tall.Harness.Gui).Count < RowIndices(plain.Harness.Gui).Count);
     }
 
+    /// <summary>A body-scoped height defines row pitch even when an individual row declares different geometry.</summary>
+    [Fact]
+    public void AnAncestorScopedRowHeightSetsThePitchAndIgnoresRowModifiers()
+    {
+        var f = new Fixture("""
+            #tbl table-body > table-row { height = 30; }
+            #tbl table-body > table-row:odd { height = 40; margin = 3; min-height = 50; }
+            """);
+        f.Frames(3);
+
+        var first = f.Node("table/row0");
+        var second = f.Node("table/row1");
+        Assert.Equal(30f, first.Rect.H, 0.01f);
+        Assert.Equal(30f, second.Rect.H, 0.01f);
+        Assert.Equal(30f, second.Rect.Y - first.Rect.Y, 0.01f);
+    }
+
+    /// <summary>A smaller stylesheet pitch clamps the window to the newly visible rows in the same frame.</summary>
+    [Fact]
+    public void ShrinkingRowsWhileScrolledBuildsTheNewVisibleWindow()
+    {
+        var f = new Fixture("table-row { height = 40; }");
+        f.Frames(2);
+        var gui = f.Harness.Gui;
+        gui.ScrollBy("table/body", new Vector2(0f, 10_000f));
+        f.Frames(2);
+        Assert.DoesNotContain(0, RowIndices(gui));
+
+        gui.StyleSheets.Add(StyleSheet.Parse("table-row { height = 4; }"));
+        f.Frames(1);
+
+        Assert.Equal(60, RowIndices(gui).Count);
+    }
+
+    /// <summary>Unusable row, header and cell measurements use the built-in defaults.</summary>
+    [Fact]
+    public void InvalidMetricLengthsFallBackToTheDefaults()
+    {
+        var f = new Fixture("table-row { height = 0; } table-header { height = 50%; } table-cell { inset = -2; }");
+        f.Frames(3);
+
+        Assert.Equal(RowHeight, f.Node("table/row0").Rect.H, 0.01f);
+        Assert.Equal(HeaderHeight, f.Node("table/header").Rect.H, 0.01f);
+        var cell = f.Node("table/row0/name");
+        Assert.Equal(cell.Rect.X + CellPadding, cell.Children[0].Rect.X, 0.5f);
+    }
+
     [Fact]
     public void ASheetHeaderHeightAndCellInsetAreRead()
     {

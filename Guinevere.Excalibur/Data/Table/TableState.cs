@@ -233,6 +233,9 @@ public sealed class TableState
     /// <summary>The body's viewport height; rows are built to fill it.</summary>
     internal float FrameViewportHeight { get; set; } = 600f;
 
+    /// <summary>Stylesheet metrics resolved during build and reused during render.</summary>
+    internal TableMetrics FrameMetrics { get; set; }
+
     void Require(TableColumn column)
     {
         ArgumentNullException.ThrowIfNull(column);
