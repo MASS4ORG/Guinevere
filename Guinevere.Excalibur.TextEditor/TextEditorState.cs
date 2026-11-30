@@ -78,9 +78,13 @@ public sealed class TextEditorState
         {
             Document.Load(value);
             Folds.SetRanges([]);
+            Breakpoints.Clear();
             CloseCompletion();
         }
     }
+
+    /// <summary>The breakpoints, which follow their lines as the text is edited; the gutter shows them when enabled.</summary>
+    public LineMarkers Breakpoints { get; } = new();
 
     /// <summary>Horizontal scroll offset in pixels.</summary>
     public float ScrollX { get; set; }
@@ -269,6 +273,7 @@ public sealed class TextEditorState
         View.Lines.Invalidate();
         Tokens.Invalidate(change.FirstLine);
         Folds.Shift(change.FirstLine, change.LineDelta);
+        Breakpoints.Shift(change.FirstLine, change.LineDelta);
         Hover = null;
         Diagnostics = change.Edits.Count == 0 ? Diagnostics : [.. Diagnostics.Select(diagnostic =>
         {

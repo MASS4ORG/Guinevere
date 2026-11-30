@@ -32,7 +32,7 @@ public sealed class TextEditorColorsTests : IDisposable
         FindMatch: Argb(110, 234, 92, 0), BracketMatch: Argb(80, 120, 140, 160), Error: Argb(255, 241, 76, 76),
         Warning: Argb(255, 205, 173, 0), Information: Argb(255, 55, 148, 255), Hint: Argb(160, 160, 160, 160),
         Popup: Argb(255, 37, 37, 38), PopupBorder: Argb(255, 69, 69, 69), PopupSelection: Argb(255, 4, 57, 94),
-        Scrollbar: Argb(90, 121, 121, 121), Syntax: Styles(SyntaxTheme.Dark));
+        Scrollbar: Argb(90, 121, 121, 121), Breakpoint: Argb(255, 229, 20, 0), Syntax: Styles(SyntaxTheme.Dark));
 
     static TextEditorColors Light => Dark with
     {
@@ -78,7 +78,7 @@ public sealed class TextEditorColorsTests : IDisposable
         string[] inks =
         [
             "editor", "editor-line-number", "editor-caret", "editor-error", "editor-warning", "editor-information",
-            "editor-hint", "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number",
+            "editor-hint", "editor-breakpoint", "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number",
             "syntax-comment", "syntax-preprocessor", "syntax-constant",
         ];
 

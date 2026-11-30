@@ -28,6 +28,18 @@ sealed class TextEditorViewState
         return _colors;
     }
 
+    /// <summary>The resolved gutter columns, drawn and hit-tested by the same geometry.</summary>
+    internal ColumnBand Gutter { get; } = new();
+
+    /// <summary>What each gutter column shows, in band order.</summary>
+    internal GutterColumn[] GutterKinds { get; } = new GutterColumn[3];
+
+    /// <summary>The column specs the band is resolved from, reused so a re-resolve allocates nothing.</summary>
+    internal ColumnSpec[] GutterSpecs { get; } = new ColumnSpec[3];
+
+    /// <summary>The inputs the gutter band was last resolved for: enabled columns, digit count and metrics.</summary>
+    internal (int Mask, int Digits, float DigitWidth, float LineHeight) GutterKey = (-1, 0, 0f, 0f);
+
     /// <summary>Seconds since the caret last changed visibility.</summary>
     internal double BlinkTimer;
 

@@ -246,4 +246,33 @@ sealed class TreeRowIds(int row)
 
     /// <summary>Id of the row's expander node.</summary>
     public string Expander { get; } = $"treeview/row{row}/expander";
+
+    IReadOnlyList<TreeViewColumn>? _columns;
+    int _columnCount;
+
+    /// <summary>Id of the row's name cell, built with the first columns the row sees.</summary>
+    public string Name { get; private set; } = "";
+
+    /// <summary>Ids of the row's column cells, in column order.</summary>
+    public string[] ColumnIds { get; private set; } = [];
+
+    /// <summary>Formats the column cell ids again only when the columns list instance or its length changed.</summary>
+    public void EnsureColumns(IReadOnlyList<TreeViewColumn> columns)
+    {
+        if (ReferenceEquals(_columns, columns) && _columnCount == columns.Count)
+        {
+            return;
+        }
+
+        _columns = columns;
+        _columnCount = columns.Count;
+        Name = $"treeview/row{Row}/name";
+        var ids = new string[columns.Count];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            ids[i] = $"treeview/row{Row}/{columns[i].Id}";
+        }
+
+        ColumnIds = ids;
+    }
 }

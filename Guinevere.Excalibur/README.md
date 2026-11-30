@@ -401,6 +401,18 @@ var items = new List<TreeItem>
 gui.TreeView(state, items, onClick: e => SelectedPath = e.Item.Label);
 ```
 
+`columns:` adds fixed-width cells after each row's name, for qualifiers such as a status badge and for actions such as a button. The name cell (indent, expander, icon, label) takes the width the columns leave, and cells are built only for visible rows. Set `Interactive` on a column whose content takes clicks, so they neither select nor drag the row. `Classes` go on every cell of the column, `end` and `center` align them, and the `tree-cell` style selector styles them.
+
+```csharp
+var columns = new List<TreeViewColumn>
+{
+    new("status", (gui, item) => gui.Label(StatusOf(item))) { Width = 28, Classes = ["center"] },
+    new("hide", (gui, item) => { if (gui.Button("Hide")) Hide(item); }) { Width = 64, Interactive = true },
+};
+
+gui.TreeView(state, items, columns: columns);
+```
+
 ## Table
 
 A table reads its rows through `ITableViewSource<TRow>`, which is counted and indexed: it asks for the row count and then for the row of each index in view, and never enumerates the dataset. Only the rows in the viewport become layout nodes, so a source of millions of rows costs what one that fills the screen does. Each column reads its own typed value from the row, so there is no `object` boxing and no string dispatch on the way to a cell.

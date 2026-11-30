@@ -42,7 +42,7 @@ sealed partial class TextEditorView
     /// <summary>Width of a digit, for the gutter.</summary>
     float DigitWidth { get; set; }
 
-    /// <summary>Width of the line-number and fold-marker gutter.</summary>
+    /// <summary>Width of the gutter: its breakpoint, line-number and fold columns together.</summary>
     internal float GutterWidth { get; private set; }
 
     Rect Inner => _node.InnerRect;
@@ -106,8 +106,7 @@ sealed partial class TextEditorView
         var digits = Layout(new RichText("0"));
         LineHeight = Math.Max(1f, digits.Height);
         DigitWidth = digits.Width;
-        var numbers = _options.LineNumbers ? Math.Max(3, Buffer.LineCount.ToString().Length) * DigitWidth : 0f;
-        GutterWidth = numbers + (_options.FoldMarkers ? LineHeight : DigitWidth);
+        ResolveGutter();
         _state.PageRows = Math.Max(1, (int)(Inner.H / LineHeight));
     }
 

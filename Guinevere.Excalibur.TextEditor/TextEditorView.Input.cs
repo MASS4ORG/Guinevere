@@ -61,7 +61,7 @@ sealed partial class TextEditorView
         _state.ClearHover();
     }
 
-    /// <summary>A press: on the gutter it folds or selects lines, on the scrollbar it grabs the thumb.</summary>
+    /// <summary>A press: on the gutter it toggles breakpoints and folds or selects lines, on the scrollbar it grabs the thumb.</summary>
     void Press(Vector2 point, int clicks)
     {
         EndSelectionDrag();
@@ -78,25 +78,13 @@ sealed partial class TextEditorView
         var offset = OffsetAt(point);
         if (point.X < Inner.X + GutterWidth)
         {
-            PressGutter(offset);
+            PressGutter(point, offset);
             return;
         }
 
         SelectAt(point, offset, clicks);
         document.BreakUndoGroup();
         RestartBlink();
-    }
-
-    /// <summary>A gutter press toggles the fold starting on the line, or selects the line.</summary>
-    void PressGutter(int offset)
-    {
-        var line = Buffer.LineOf(offset);
-        if (_options.FoldMarkers && _state.ToggleFold(line))
-        {
-            return;
-        }
-
-        SelectPointerLine(offset);
     }
 
     /// <summary>Extends the selection or moves the thumb while the button stays down, scrolling at the edges.</summary>
