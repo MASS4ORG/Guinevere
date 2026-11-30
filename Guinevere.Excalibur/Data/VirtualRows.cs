@@ -32,11 +32,17 @@ static class VirtualRows
     /// <param name="overscan">Rows kept built beyond each edge, so a fast scroll shows no gap.</param>
     public static RowWindow Window(float scroll, float viewport, float stride, int count, int overscan)
     {
-        var first = Math.Max(0, (int)(scroll / stride) - overscan);
-        var take = (int)(viewport / stride) + (overscan * 2) + 1;
-        var last = Math.Min(count, first + take);
+        var offset = Math.Clamp((double)scroll, 0d, Math.Max(0d, ((double)count * stride) - viewport));
+        var first = Math.Max(0, (int)Math.Min(offset / stride, count) - overscan);
+        var lastWithOverscan = first + Math.Floor((double)viewport / stride) + (overscan * 2d) + 1d;
+        var lastVisible = Math.Ceiling((offset + viewport) / stride);
+        var last = (int)Math.Min(count, Math.Max(lastWithOverscan, lastVisible));
         return new RowWindow(first, last, first * stride, (count - last) * stride);
     }
+
+    /// <summary>Keeps a row's layout pitch equal to the virtual window's stride.</summary>
+    internal static void FixedPitch(LayoutNode node, float height) =>
+        node.Height(height).HeightConstraint().MarginTop(0).MarginBottom(0);
 
     /// <summary>
     /// The rows to build for a viewport over rows of differing height, the same contract as the fixed-stride
@@ -64,7 +70,7 @@ static class VirtualRows
     {
         var node = gui.CurrentNode;
         var offset = gui.GetScrollState(node.Id)?.ScrollOffset;
-        return new ScrollMeasure(node.InnerRect.W, node.Rect.H, offset?.X ?? 0f, offset?.Y ?? 0f);
+        return new ScrollMeasure(node.InnerRect.W, node.InnerRect.H, offset?.X ?? 0f, offset?.Y ?? 0f);
     }
 
     /// <summary>An empty node as tall as the rows it stands in for, so the content height stays exact.</summary>

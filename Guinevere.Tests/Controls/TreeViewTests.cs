@@ -205,6 +205,34 @@ public class TreeViewTests
         Assert.Equal(22, RowNodeCount(gui));
     }
 
+    /// <summary>A row rule scoped to the tree sets one fixed pitch, regardless of a selected-row height rule.</summary>
+    [Fact]
+    public void AncestorScopedRowHeightSetsThePitchAndIgnoresRowModifiers()
+    {
+        var items = Tree(roots: 200, childrenPerRoot: 0);
+        var state = new TreeViewState { SelectedId = "root1" };
+        var gui = new TestableGui { Input = OffscreenInput() };
+        gui.StyleSheets.Add(StyleSheet.Parse("treeview > tree-row { height = 30; } treeview > tree-row:selected { height = 40; }"));
+        RunFrames(items, state, frames: 3, reuse: gui);
+
+        Assert.Equal(30f, RectOf(gui, "treeview/row0").H, 1);
+        Assert.Equal(30f, RectOf(gui, "treeview/row1").H, 1);
+        Assert.Equal(30f, RectOf(gui, "treeview/row1").Y - RectOf(gui, "treeview/row0").Y, 1);
+    }
+
+    /// <summary>Invalid row lengths use the existing fixed-pitch default.</summary>
+    [Fact]
+    public void InvalidRowHeightFallsBackToTheDefault()
+    {
+        var items = Tree(roots: 200, childrenPerRoot: 0);
+        var gui = new TestableGui { Input = OffscreenInput() };
+        gui.StyleSheets.Add(StyleSheet.Parse("tree-row { height = 0; }"));
+        RunFrames(items, new TreeViewState(), frames: 3, reuse: gui);
+
+        Assert.Equal(20f, RectOf(gui, "treeview/row0").H, 1);
+        Assert.Equal(20f, RectOf(gui, "treeview/row1").Y - RectOf(gui, "treeview/row0").Y, 1);
+    }
+
     /// <summary>The indent and expander width come from the sheet too.</summary>
     [Fact]
     public void SheetIndentAndExpanderWidthWinOverTheDefaults()
@@ -218,6 +246,20 @@ public class TreeViewTests
 
         Assert.Equal(20f, RectOf(gui, "treeview/row1/expander").W, 1);
         Assert.Equal(30f + 6f, RectOf(gui, "treeview/row1/expander").X - RectOf(gui, "treeview/row1").X, 1);
+    }
+
+    /// <summary>A stylesheet can size the icon without changing its row's height.</summary>
+    [Fact]
+    public void AStylesheetSizesTheTreeRowIcon()
+    {
+        TreeItem[] items = [new("root0", "Root 0", 0, Icon: static gui => gui.DrawText("i"))];
+        var gui = new TestableGui { Input = OffscreenInput() };
+        gui.StyleSheets.Add(StyleSheet.Parse("tree-row > tree-icon { width = 18; }"));
+        RunFrames(items, new TreeViewState(), frames: 2, reuse: gui);
+
+        var icon = RectOf(gui, "treeview/row0/icon");
+        Assert.Equal(18f, icon.W, 1);
+        Assert.Equal(20f, icon.H, 1);
     }
 
     static Rect RectOf(Gui gui, string id) => gui.RootNode!.FindChildById(id)!.Rect;

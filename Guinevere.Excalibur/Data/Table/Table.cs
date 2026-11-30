@@ -59,8 +59,9 @@ public static partial class ControlsExtensions
         UseFontSize(gui, node, TableMetrics.DefaultFontSize);
         using (node.Enter())
         {
-            var metrics = TableMetrics.Read(gui, node.Scope.Get<LayoutNodeScopeTextSize>().Value);
-            state.Geometry.Update(gui, state, source, typed?.RowDetails, metrics.RowHeight);
+            var metrics = gui.Pass == Pass.Pass1Build
+                ? TableMetrics.Read(gui, node.Scope.Get<LayoutNodeScopeTextSize>().Value)
+                : state.FrameMetrics;
 
             var layout = ResolveLayout(gui, state, metrics);
             var (first, last) = options.VirtualizeColumns
@@ -68,24 +69,32 @@ public static partial class ControlsExtensions
                 : (layout.LeftCount, layout.RightStart);
             var build = new TableBuild<TRow>(gui, state, source, state.Cache.View!.Typed<TRow>(), options, typed,
                 metrics, layout, first, last, node, enabled);
-            var selectionVersion = state.Selection.Version;
-            var sortVersion = state.Sort.Version;
-            state.Accessibility = gui.Pass == Pass.Pass2Render && gui.Platform.TryGet<IAccessibilityTreeSink>(out var tree)
-                ? tree
-                : null;
-            state.AccessibleId = gui.CurrentNode.Id;
-            TableHeader(build);
-            TableBody(build);
-            RowContextMenu(build);
-            PublishTableSemantics(build);
-            if (gui.Pass == Pass.Pass2Render
-                && (state.Selection.Version != selectionVersion || state.Sort.Version != sortVersion))
-            {
-                node.Raise(NodeSignals.Changed);
-            }
+            DrawTable(build);
         }
 
         return node;
+    }
+
+    /// <summary>Draws the table and publishes the actions that changed its state during this pass.</summary>
+    static void DrawTable<TRow>(in TableBuild<TRow> build)
+    {
+        var gui = build.Gui;
+        var state = build.State;
+        var selectionVersion = state.Selection.Version;
+        var sortVersion = state.Sort.Version;
+        state.Accessibility = gui.Pass == Pass.Pass2Render && gui.Platform.TryGet<IAccessibilityTreeSink>(out var tree)
+            ? tree
+            : null;
+        state.AccessibleId = gui.CurrentNode.Id;
+        TableHeader(build);
+        TableBody(build);
+        RowContextMenu(build);
+        PublishTableSemantics(build);
+        if (gui.Pass == Pass.Pass2Render
+            && (state.Selection.Version != selectionVersion || state.Sort.Version != sortVersion))
+        {
+            build.Node.Raise(NodeSignals.Changed);
+        }
     }
 
     /// <summary>
@@ -128,49 +137,24 @@ public static partial class ControlsExtensions
     static void TableBody<TRow>(in TableBuild<TRow> b)
     {
         var (gui, state, _, _, options, _, metrics, _, _, _, _, enabled) = b;
-        using (gui.StyledNode("table-body", id: BodyId).Expand().Direction(Axis.Vertical).Enter())
+        using (gui.StyledNode("table-body", id: BodyId).Expand().Direction(Axis.Vertical).Gap(0)
+                   .Spacing(SpacingTypes.Start).Enter())
         {
+            if (gui.Pass == Pass.Pass1Build)
+            {
+                metrics = metrics.WithRowHeight(gui);
+                state.FrameMetrics = metrics;
+            }
+
+            var body = b with { Metrics = metrics };
+            state.Geometry.Update(gui, state, b.Source, b.Typed?.RowDetails, metrics.RowHeight);
             gui.Scroll();
             if (gui.Pass == Pass.Pass2Render && enabled && options.Selection != TableSelectionMode.None)
             {
                 gui.RegisterFocusable(claimsArrowKeys: true);
             }
 
-            // The snapshot taken at the start of the frame, not the source's current values.
-            var count = state.FrameRowCount;
-            if (count == 0)
-            {
-                if (state.FrameLoading)
-                {
-                    Placeholder(gui, "table-loading", LoadingId, metrics, options.LoadingText);
-                }
-                else
-                {
-                    Placeholder(gui, "table-empty", EmptyId, metrics, options.EmptyText);
-                }
-            }
-            else
-            {
-                var offsets = state.Geometry.Offsets;
-                var window = offsets is null
-                    ? VirtualRows.Window(state.FrameScrollY, state.FrameViewportHeight, metrics.RowHeight, count,
-                        options.RowOverscan)
-                    : VirtualRows.Window(state.FrameScrollY, state.FrameViewportHeight, offsets, options.RowOverscan);
-                state.Cache.Reserve(window.Last - window.First);
-
-                VirtualRows.Spacer(gui, "table/padTop", window.PadTop);
-                for (var row = window.First; row < window.Last; row++)
-                {
-                    TableRow(b, row);
-                }
-
-                VirtualRows.Spacer(gui, "table/padBottom", window.PadBottom);
-
-                if (state.FrameLoading)
-                {
-                    Placeholder(gui, "table-loading", LoadingId, metrics, options.LoadingText, metrics.RowHeight);
-                }
-            }
+            DrawTableRows(body);
 
             if (gui.Pass == Pass.Pass2Render)
             {
@@ -179,9 +163,51 @@ public static partial class ControlsExtensions
                     state.DragSelecting = false;
                 }
 
-                BodyKeys(b);
+                BodyKeys(body);
                 Measure(gui, state);
             }
+        }
+    }
+
+    /// <summary>Draws only the rows in the frame's window while reserving the entire scroll extent.</summary>
+    static void DrawTableRows<TRow>(in TableBuild<TRow> body)
+    {
+        var (gui, state, _, _, options, _, metrics, _, _, _, _, _) = body;
+        var count = state.FrameRowCount;
+        if (count == 0)
+        {
+            if (state.FrameLoading)
+            {
+                Placeholder(gui, "table-loading", LoadingId, metrics, options.LoadingText);
+            }
+            else
+            {
+                Placeholder(gui, "table-empty", EmptyId, metrics, options.EmptyText);
+            }
+
+            return;
+        }
+
+        var offsets = state.Geometry.Offsets;
+        var scroll = state.FrameScrollY;
+        var viewport = state.FrameViewportHeight;
+        var window = offsets is null
+            ? VirtualRows.Window(scroll, viewport, metrics.RowHeight, count, options.RowOverscan)
+            : VirtualRows.Window(Math.Min(scroll, Math.Max(0f, offsets.Total - viewport)), viewport, offsets,
+                options.RowOverscan);
+        state.Cache.Reserve(window.Last - window.First);
+
+        VirtualRows.Spacer(gui, "table/padTop", window.PadTop);
+        for (var row = window.First; row < window.Last; row++)
+        {
+            TableRow(body, row);
+        }
+
+        VirtualRows.Spacer(gui, "table/padBottom", window.PadBottom);
+
+        if (state.FrameLoading)
+        {
+            Placeholder(gui, "table-loading", LoadingId, metrics, options.LoadingText, metrics.RowHeight);
         }
     }
 
