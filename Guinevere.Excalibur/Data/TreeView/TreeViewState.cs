@@ -230,6 +230,12 @@ public sealed class TreeViewState
 
     /// <summary>Stylesheet metrics resolved during build and reused during render.</summary>
     internal TreeViewMetrics FrameMetrics { get; set; }
+
+    /// <summary>
+    /// The frame <see cref="FrameMetrics"/> were resolved in. A tree first drawn in a render pass (shown by a click
+    /// handler) had no build pass, so it resolves its metrics there instead of reading stale or empty ones.
+    /// </summary>
+    internal long MetricsFrame { get; set; } = -1;
 }
 
 /// <summary>The layout node ids of a tree row and its parts.</summary>

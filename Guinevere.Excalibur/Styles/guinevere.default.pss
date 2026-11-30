@@ -452,17 +452,17 @@ menu-title { border-radius = $md-shape-small; }
 menu-shortcut { color = $text-dim; }
 menu-separator { color = $border; }
 
-treeview { color = $text; font-size = 12; }
+treeview { color = $text; font-size = $md-body-medium-size; }
 tree-row {
-    height = 20;
-    indent = 14;
-    inset = 6;
+    height = $control-field-height;
+    indent = 16;
+    inset = 8;
     border-radius = $md-shape-extra-small;
     :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
     :selected { background-color = $selected; color = $md-on-secondary-container; }
 }
-tree-expander { width = 10; color = $text-dim; :hover { color = $text; } }
-tree-icon { width = 12; }
+tree-expander { width = 16; color = $text-dim; :hover { color = $text; } }
+tree-icon { width = 16; }
 tree-cell.end { align-items = end; }
 tree-cell.center { align-items = center; }
 tree-ghost { background-color = $md-secondary-container; border-radius = $md-shape-small; color = $md-on-secondary-container; }

@@ -10,6 +10,8 @@ public class TreeViewColumnTests
 {
     const int Width = 400;
     const int Height = 400;
+    /// <summary>The base sheet's tree row pitch (<c>$control-field-height</c>).</summary>
+    const float Row = 28f;
 
     static readonly string[] CenterClass = ["center"];
 
@@ -114,7 +116,7 @@ public class TreeViewColumnTests
         Assert.Empty(Ids(gui, "/(name|status|actions)$"));
         Assert.Equal(3, Ids(gui, @"^treeview/row\d+$").Count);
         Assert.NotNull(Node(gui, "treeview/row0/expander"));
-        Assert.Equal(Size.Pixels(6f), Node(gui, "treeview/row0").Style.PaddingLeft);
+        Assert.Equal(Size.Pixels(8f), Node(gui, "treeview/row0").Style.PaddingLeft);
     }
 
     /// <summary>Each row holds its name cell first, then one cell per column with that column's width and classes.</summary>
@@ -129,9 +131,9 @@ public class TreeViewColumnTests
 
         Assert.Equal(40f, Node(gui, "treeview/row1/status").Rect.W, 1);
         Assert.Equal(24f, Node(gui, "treeview/row1/actions").Rect.W, 1);
-        Assert.Equal(20f, Node(gui, "treeview/row1/status").Rect.H, 1);
-        Assert.Equal(Width - 6f - 64f, Node(gui, "treeview/row1/name").Rect.W, 1);
-        Assert.Equal(Size.Pixels(6f), Node(gui, "treeview/row1").Style.PaddingRight);
+        Assert.Equal(Row, Node(gui, "treeview/row1/status").Rect.H, 1);
+        Assert.Equal(Width - 8f - 64f, Node(gui, "treeview/row1/name").Rect.W, 1);
+        Assert.Equal(Size.Pixels(8f), Node(gui, "treeview/row1").Style.PaddingRight);
         Assert.True(Node(gui, "treeview/row1").Style.PaddingLeft.IsZero);
     }
 
@@ -144,7 +146,7 @@ public class TreeViewColumnTests
         RunFrames(Tree(2), new TreeViewState(), Columns(), frames: 2, reuse: gui);
 
         Assert.Equal(17f, Node(gui, "treeview/row0/status").Rect.H, 1);
-        Assert.Equal(20f, Node(gui, "treeview/row0/actions").Rect.H, 1);
+        Assert.Equal(Row, Node(gui, "treeview/row0/actions").Rect.H, 1);
     }
 
     /// <summary>Only the rows in the viewport build cells.</summary>
@@ -168,8 +170,8 @@ public class TreeViewColumnTests
 
         var root = Node(gui, "treeview/row0/name").Style.PaddingLeft;
         var child = Node(gui, "treeview/row1/name").Style.PaddingLeft;
-        Assert.Equal(Size.Pixels(6f), root);
-        Assert.Equal(Size.Pixels(6f + 14f), child);
+        Assert.Equal(Size.Pixels(8f), root);
+        Assert.Equal(Size.Pixels(8f + 16f), child);
     }
 
     /// <summary>A click on the name selects the row and a click on a plain cell does too.</summary>

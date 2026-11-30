@@ -32,6 +32,12 @@ static class VirtualRows
     /// <param name="overscan">Rows kept built beyond each edge, so a fast scroll shows no gap.</param>
     public static RowWindow Window(float scroll, float viewport, float stride, int count, int overscan)
     {
+        // A stride that is not a positive pixel count would make the window span every row of the list.
+        if (!(stride > 0f) || !float.IsFinite(stride))
+        {
+            return new RowWindow(0, 0, 0f, 0f);
+        }
+
         var offset = Math.Clamp((double)scroll, 0d, Math.Max(0d, ((double)count * stride) - viewport));
         var first = Math.Max(0, (int)Math.Min(offset / stride, count) - overscan);
         var lastWithOverscan = first + Math.Floor((double)viewport / stride) + (overscan * 2d) + 1d;

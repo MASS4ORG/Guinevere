@@ -236,6 +236,12 @@ public sealed class TableState
     /// <summary>Stylesheet metrics resolved during build and reused during render.</summary>
     internal TableMetrics FrameMetrics { get; set; }
 
+    /// <summary>
+    /// The frame <see cref="FrameMetrics"/> were resolved in. A table first drawn in a render pass (shown by a click
+    /// handler) had no build pass, so it resolves its metrics there instead of reading stale or empty ones.
+    /// </summary>
+    internal long MetricsFrame { get; set; } = -1;
+
     void Require(TableColumn column)
     {
         ArgumentNullException.ThrowIfNull(column);

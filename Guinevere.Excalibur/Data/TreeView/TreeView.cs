@@ -63,9 +63,13 @@ public static partial class ControlsExtensions
         UseFontSize(gui, treeNode, TreeViewMetrics.DefaultFontSize);
         using (treeNode.Enter())
         {
-            var theme = gui.Pass == Pass.Pass1Build
-                ? state.FrameMetrics = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value)
-                : state.FrameMetrics;
+            if (gui.Pass == Pass.Pass1Build || state.MetricsFrame != gui.FrameNumber)
+            {
+                state.FrameMetrics = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value);
+                state.MetricsFrame = gui.FrameNumber;
+            }
+
+            var theme = state.FrameMetrics;
             gui.ScrollY();
 
             if (gui.Pass == Pass.Pass2Render)

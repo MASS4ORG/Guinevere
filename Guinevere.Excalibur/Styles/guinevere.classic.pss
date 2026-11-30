@@ -296,17 +296,17 @@ menu-title, menu-item {
 menu-shortcut { color = $text-dim; }
 menu-separator { color = $border; }
 
-treeview { color = $text; font-size = 12; }
+treeview { color = $text; font-size = 14; }
 tree-row {
-    height = 20;
-    indent = 14;
+    height = 24;
+    indent = 16;
     inset = 6;
     border-radius = 2;
     :hover { background-color = $accent-subtle; }
     :selected { background-color = $selected; }
 }
-tree-expander { width = 10; color = $text-disabled; :hover { color = $text; } }
-tree-icon { width = 12; }
+tree-expander { width = 14; color = $text-disabled; :hover { color = $text; } }
+tree-icon { width = 16; }
 tree-cell.end { align-items = end; }
 tree-cell.center { align-items = center; }
 tree-ghost { background-color = $selected; border-radius = 3; color = $text; }

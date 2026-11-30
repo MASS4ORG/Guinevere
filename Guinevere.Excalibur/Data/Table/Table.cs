@@ -59,7 +59,7 @@ public static partial class ControlsExtensions
         UseFontSize(gui, node, TableMetrics.DefaultFontSize);
         using (node.Enter())
         {
-            var metrics = gui.Pass == Pass.Pass1Build
+            var metrics = gui.Pass == Pass.Pass1Build || state.MetricsFrame != gui.FrameNumber
                 ? TableMetrics.Read(gui, node.Scope.Get<LayoutNodeScopeTextSize>().Value)
                 : state.FrameMetrics;
 
@@ -140,10 +140,11 @@ public static partial class ControlsExtensions
         using (gui.StyledNode("table-body", id: BodyId).Expand().Direction(Axis.Vertical).Gap(0)
                    .Spacing(SpacingTypes.Start).Enter())
         {
-            if (gui.Pass == Pass.Pass1Build)
+            if (gui.Pass == Pass.Pass1Build || state.MetricsFrame != gui.FrameNumber)
             {
                 metrics = metrics.WithRowHeight(gui);
                 state.FrameMetrics = metrics;
+                state.MetricsFrame = gui.FrameNumber;
             }
 
             var body = b with { Metrics = metrics };
