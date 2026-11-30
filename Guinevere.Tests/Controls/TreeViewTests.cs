@@ -9,6 +9,9 @@ namespace Guinevere.Tests.Controls;
 /// </summary>
 public class TreeViewTests
 {
+    /// <summary>The base sheet's tree row pitch (<c>$control-field-height</c>).</summary>
+    const float Row = 28f;
+
     /// <summary>Modifier clicks and keyboard ranges preserve every selected visible row.</summary>
     [Fact]
     public void MultiSelectionUsesModifierClicksAndKeyboard()
@@ -19,7 +22,7 @@ public class TreeViewTests
         var gui = RunFrames(items, state, input: input);
         void ClickRow(int index)
         {
-            input.MoveTo(200, index * 20 + 10);
+            input.MoveTo(200, index * Row + Row / 2);
             RunFrames(items, state, input: input, reuse: gui);
             input.PressButton();
             RunFrames(items, state, input: input, reuse: gui);
@@ -48,6 +51,40 @@ public class TreeViewTests
         input.PressKey(KeyboardKey.Down);
         RunFrames(items, state, input: input, reuse: gui);
         Assert.Equal(new[] { "root1", "root2", "root3" }, state.SelectedIds);
+    }
+
+    /// <summary>A click handler can show a tree during the render pass, so that pass is the first to see it.</summary>
+    [Fact]
+    public void ATreeFirstDrawnInTheRenderPassOnlyBuildsTheRowsOnScreen()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(Width, Height));
+        var gui = new TestableGui { Input = OffscreenInput() };
+        gui.SetScreenRect(Width, Height);
+        var state = new TreeViewState();
+        var items = Tree(5_000, 0);
+
+        gui.Time.Update(0.016);
+        gui.SetStage(Pass.Pass1Build);
+        gui.BeginFrame(surface.Canvas);
+        gui.CalculateLayout();
+        gui.SetStage(Pass.Pass2Render);
+        gui.TreeView(state, items);
+        gui.Render();
+        gui.EndFrame();
+
+        Assert.True(state.FrameMetrics.RowHeight > 0f);
+        Assert.InRange(CountRows(gui.RootNode!), 1, 80);
+    }
+
+    static int CountRows(LayoutNode node)
+    {
+        var count = node.Id.EndsWith("/expander", StringComparison.Ordinal) ? 1 : 0;
+        foreach (var child in node.Children)
+        {
+            count += CountRows(child);
+        }
+
+        return count;
     }
 
     const int Width = 400;
@@ -179,16 +216,16 @@ public class TreeViewTests
         }
     }
 
-    /// <summary>Without a rule the rows are 20 px apart and the window covers the viewport plus the overscan.</summary>
+    /// <summary>With the base sheet the rows are one field height apart and the window covers the viewport plus the overscan.</summary>
     [Fact]
     public void DefaultRowMetricsAreUnchanged()
     {
         var items = Tree(roots: 200, childrenPerRoot: 0);
         var gui = RunFrames(items, new TreeViewState(), frames: 3);
 
-        Assert.Equal(20f, RectOf(gui, "treeview/row0").H, 1);
-        Assert.Equal(20f, RectOf(gui, "treeview/row1").Y - RectOf(gui, "treeview/row0").Y, 1);
-        Assert.Equal(29, RowNodeCount(gui));
+        Assert.Equal(Row, RectOf(gui, "treeview/row0").H, 1);
+        Assert.Equal(Row, RectOf(gui, "treeview/row1").Y - RectOf(gui, "treeview/row0").Y, 1);
+        Assert.Equal(23, RowNodeCount(gui));
     }
 
     /// <summary>A <c>tree-row</c> height from a sheet sets the row pitch and the virtual window.</summary>
@@ -245,7 +282,7 @@ public class TreeViewTests
         RunFrames(items, state, frames: 3, reuse: gui);
 
         Assert.Equal(20f, RectOf(gui, "treeview/row1/expander").W, 1);
-        Assert.Equal(30f + 6f, RectOf(gui, "treeview/row1/expander").X - RectOf(gui, "treeview/row1").X, 1);
+        Assert.Equal(30f + 8f, RectOf(gui, "treeview/row1/expander").X - RectOf(gui, "treeview/row1").X, 1);
     }
 
     /// <summary>A stylesheet can size the icon without changing its row's height.</summary>
@@ -259,7 +296,7 @@ public class TreeViewTests
 
         var icon = RectOf(gui, "treeview/row0/icon");
         Assert.Equal(18f, icon.W, 1);
-        Assert.Equal(20f, icon.H, 1);
+        Assert.Equal(Row, icon.H, 1);
     }
 
     static Rect RectOf(Gui gui, string id) => gui.RootNode!.FindChildById(id)!.Rect;
@@ -446,9 +483,10 @@ public class TreeViewTests
         var rows = RowIndices(gui);
         Assert.NotEmpty(rows);
 
-        // 2000px down at 20px a row is row 100; the built window must bracket it.
-        Assert.True(rows.Min() <= 100, $"window starts at {rows.Min()}, too late for a scroll to row 100");
-        Assert.True(rows.Max() >= 100, $"window ends at {rows.Max()}, too early for a scroll to row 100");
+        // 2000px down is a known row; the built window must bracket it.
+        var target = (int)(2000f / Row);
+        Assert.True(rows.Min() <= target, $"window starts at {rows.Min()}, too late for a scroll to row {target}");
+        Assert.True(rows.Max() >= target, $"window ends at {rows.Max()}, too early for a scroll to row {target}");
     }
 
     [Fact]

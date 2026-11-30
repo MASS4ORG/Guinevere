@@ -124,6 +124,18 @@ public class TableLayoutTests
         Assert.Equal((1000 - 17) * 24f, window.PadBottom);
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-24f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void ARowWindowOverAnUnusableStrideIsEmpty(float stride)
+    {
+        var window = VirtualRows.Window(scroll: 0f, viewport: 600f, stride: stride, count: 1_000_000, overscan: 4);
+
+        Assert.Equal(0, window.Last - window.First);
+    }
+
     [Fact]
     public void ARowWindowNeverRunsPastTheEndOfTheList()
     {

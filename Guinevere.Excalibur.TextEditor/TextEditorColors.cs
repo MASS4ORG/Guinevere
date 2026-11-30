@@ -8,7 +8,7 @@ readonly record struct TextEditorColors(
     Color Background, Color Text, Color Gutter, Color LineNumber, Color ActiveLineNumber, Color CurrentLine,
     Color Selection, Color Caret, Color FindMatch, Color BracketMatch, Color Error, Color Warning,
     Color Information, Color Hint, Color Popup, Color PopupBorder, Color PopupSelection, Color Scrollbar,
-    TextSpanStyle?[] Syntax)
+    Color Breakpoint, TextSpanStyle?[] Syntax)
 {
     static readonly string[] Current = ["current"];
 
@@ -38,6 +38,7 @@ readonly record struct TextEditorColors(
         PopupBorder: Ink(gui, "editor-popup", Rgb(69, 69, 69), property: "border-color"),
         PopupSelection: Back(gui, "editor-popup-selection", Rgb(4, 57, 94)),
         Scrollbar: Back(gui, "editor-scrollbar", Color.FromArgb(90, 121, 121, 121)),
+        Breakpoint: Ink(gui, "editor-breakpoint", Rgb(229, 20, 0)),
         Syntax: ReadSyntax(gui));
 
     /// <summary>The squiggle color of a severity.</summary>

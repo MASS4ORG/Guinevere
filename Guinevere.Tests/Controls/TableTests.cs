@@ -1,3 +1,5 @@
+using Guinevere.Tests.Mocks;
+
 namespace Guinevere.Tests.Controls;
 
 /// <summary>
@@ -13,6 +15,30 @@ public class TableTests : TableTestBase
         var gui = RunFrames(new GridSource(1_000_000), Columns(3), frames: 2);
 
         Assert.InRange(RowIndices(gui).Count, 1, 40);
+    }
+
+    /// <summary>A click handler can show a table during the render pass, so that pass is the first to see it.</summary>
+    [Fact]
+    public void ATableFirstDrawnInTheRenderPassOnlyBuildsTheRowsOnScreen()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(Width, Height));
+        var gui = new TestableGui { Input = Substitute.For<IInputHandler>() };
+        gui.SetScreenRect(Width, Height);
+        var state = new TableState();
+        var source = new GridSource(5_000);
+        var columns = Columns(3);
+
+        gui.Time.Update(0.016);
+        gui.SetStage(Pass.Pass1Build);
+        gui.BeginFrame(surface.Canvas);
+        gui.CalculateLayout();
+        gui.SetStage(Pass.Pass2Render);
+        gui.Table(state, source, columns);
+        gui.Render();
+        gui.EndFrame();
+
+        Assert.InRange(RowIndices(gui).Count, 1, 60);
+        Assert.True(state.FrameMetrics.RowHeight > 0f);
     }
 
     [Fact]

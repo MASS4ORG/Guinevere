@@ -33,6 +33,9 @@ public static partial class ControlsExtensions
     /// <param name="onEmptyClick">Called when the tree background receives a right click.</param>
     /// <param name="dropAccept">Whether a payload may be dropped on a row.</param>
     /// <param name="onDrop">Receives the row and payload after a successful drop.</param>
+    /// <param name="columns">
+    /// Fixed-width cells drawn after each row's name, for qualifiers and actions, or null for a name-only tree.
+    /// </param>
     /// <param name="classes">Stylesheet classes for this control.</param>
     /// <param name="id">Stable control and stylesheet identity.</param>
     /// <param name="filePath">Call site, supplied by the compiler.</param>
@@ -44,6 +47,7 @@ public static partial class ControlsExtensions
         Action<MouseButton>? onEmptyClick = null,
         Func<object, bool>? dropAccept = null,
         Action<TreeItem, object>? onDrop = null,
+        IReadOnlyList<TreeViewColumn>? columns = null,
         IReadOnlyList<string>? classes = null, string? id = null,
         [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
@@ -59,9 +63,13 @@ public static partial class ControlsExtensions
         UseFontSize(gui, treeNode, TreeViewMetrics.DefaultFontSize);
         using (treeNode.Enter())
         {
-            var theme = gui.Pass == Pass.Pass1Build
-                ? state.FrameMetrics = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value)
-                : state.FrameMetrics;
+            if (gui.Pass == Pass.Pass1Build || state.MetricsFrame != gui.FrameNumber)
+            {
+                state.FrameMetrics = TreeViewMetrics.Read(gui, treeNode.Scope.Get<LayoutNodeScopeTextSize>().Value);
+                state.MetricsFrame = gui.FrameNumber;
+            }
+
+            var theme = state.FrameMetrics;
             gui.ScrollY();
 
             if (gui.Pass == Pass.Pass2Render)
@@ -84,7 +92,7 @@ public static partial class ControlsExtensions
 
             for (var i = window.First; i < window.Last; i++)
             {
-                RenderRow(gui, state, theme, visible[i], i, RowClick, dragPayload, dropAccept, onDrop, onRename);
+                RenderRow(gui, state, theme, visible[i], i, RowClick, dragPayload, dropAccept, onDrop, onRename, columns);
             }
 
             VirtualRows.Spacer(gui, "treeview/padBottom", window.PadBottom);
@@ -370,7 +378,7 @@ public static partial class ControlsExtensions
     static void RenderRow(Gui gui, TreeViewState state, TreeViewMetrics theme, TreeItem item, int row,
         Action<TreeViewEvent>? onClick, Func<TreeItem, object?>? dragPayload,
         Func<object, bool>? dropAccept, Action<TreeItem, object>? onDrop,
-        Action<TreeItem, string>? onRename)
+        Action<TreeItem, string>? onRename, IReadOnlyList<TreeViewColumn>? columns)
     {
         var isSelected = state.SelectedIds.Contains(item.Id);
         var isEditing = onRename is not null && state.EditingId == item.Id;
@@ -379,9 +387,8 @@ public static partial class ControlsExtensions
         var rowNode = gui.StyledNode("tree-row", id: ids.Node,
                 modifiers: isSelected ? SelectedModifiers : [])
             .ExpandWidth()
-            .Direction(Axis.Horizontal)
-            .Padding((item.Depth * theme.IndentWidth) + theme.ContentPadding, 0)
-            .Gap(4f);
+            .Direction(Axis.Horizontal);
+        SpaceRow(rowNode, theme, item, columns);
         VirtualRows.FixedPitch(rowNode, theme.RowHeight);
         using (rowNode.Enter())
         {
@@ -395,15 +402,28 @@ public static partial class ControlsExtensions
                 RenderRowInput(gui, state, theme, item, isSelected, isEditing, onClick, dropAccept, onDrop);
             }
 
-            Expander(gui, state, theme, item, ids);
-
-            if (item.Icon is { } icon)
+            if (columns is { Count: > 0 })
             {
-                RenderRowIcon(gui, theme, ids, icon);
+                RenderColumnRow(gui, state, theme, item, ids, columns, isEditing, isSelected, onRename);
             }
-
-            RenderRowLabel(gui, state, theme, item, isEditing, isSelected, onRename);
+            else
+            {
+                RenderRowParts(gui, state, theme, item, ids, isEditing, isSelected, onRename);
+            }
         }
+    }
+
+    static void RenderRowParts(Gui gui, TreeViewState state, TreeViewMetrics theme, TreeItem item, TreeRowIds ids,
+        bool isEditing, bool isSelected, Action<TreeItem, string>? onRename)
+    {
+        Expander(gui, state, theme, item, ids);
+
+        if (item.Icon is { } icon)
+        {
+            RenderRowIcon(gui, theme, ids, icon);
+        }
+
+        RenderRowLabel(gui, state, theme, item, isEditing, isSelected, onRename);
     }
 
     static void RenderRowIcon(Gui gui, TreeViewMetrics theme, TreeRowIds ids, Action<Gui> icon)

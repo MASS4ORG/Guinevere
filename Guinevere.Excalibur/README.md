@@ -401,6 +401,18 @@ var items = new List<TreeItem>
 gui.TreeView(state, items, onClick: e => SelectedPath = e.Item.Label);
 ```
 
+`columns:` adds fixed-width cells after each row's name, for qualifiers such as a status badge and for actions such as a button. The name cell (indent, expander, icon, label) takes the width the columns leave, and cells are built only for visible rows. Set `Interactive` on a column whose content takes clicks, so they neither select nor drag the row. `Classes` go on every cell of the column, `end` and `center` align them, and the `tree-cell` style selector styles them.
+
+```csharp
+var columns = new List<TreeViewColumn>
+{
+    new("status", (gui, item) => gui.Label(StatusOf(item))) { Width = 28, Classes = ["center"] },
+    new("hide", (gui, item) => { if (gui.Button("Hide")) Hide(item); }) { Width = 64, Interactive = true },
+};
+
+gui.TreeView(state, items, columns: columns);
+```
+
 ## Table
 
 A table reads its rows through `ITableViewSource<TRow>`, which is counted and indexed: it asks for the row count and then for the row of each index in view, and never enumerates the dataset. Only the rows in the viewport become layout nodes, so a source of millions of rows costs what one that fills the screen does. Each column reads its own typed value from the row, so there is no `object` boxing and no string dispatch on the way to a cell.
@@ -557,7 +569,7 @@ Widgets take `Content` for text, icons and nested widgets, return their node, an
 | `gui.TabStrip(items, activeId, theme, "docs", trailing, onDrag)` | `gui.TabStrip(ref activeKey, tabs => tabs.Tab("Docs", key: "docs", closable: true, modified: dirty, onClose: Close), trailing, onDrag, id: "docs")`; picking a tab sets `activeKey` and raises `Changed` |
 | `new DockTheme { TabHeight = 28, FontSize = 13 }` | removed: tab strips are `ControlStyle.CompactHeight + 2` high with compact text |
 | `gui.DockSpace(layout, info, render, new DockTheme { TabIconSize = 16, SplitterThickness = 8 })` | `gui.DockSpace(layout, info, render)`; rules `dock-icon { width = 16; }` and `splitter.dock { :horizontal { width = 8; } :vertical { height = 8; } }` (defaults 14 and 6); `DropZoneFraction` is fixed at 0.25 |
-| `gui.TreeView(state, items, new TreeViewTheme { RowHeight = 24, IndentWidth = 16 }, onClick)` | `gui.TreeView(state, items, onClick)`; rules `tree-row { height = 24; indent = 16; }` (defaults 20 and 14, `inset = 6` left of the first level), `tree-expander { width = 10; }`, `tree-icon { width = 12; }` and `font-size` on `treeview` (default 12); `DragThreshold` is fixed at 4 |
+| `gui.TreeView(state, items, new TreeViewTheme { RowHeight = 24, IndentWidth = 16 }, onClick)` | `gui.TreeView(state, items, onClick)`; rules `tree-row { height = 24; indent = 16; }` (built-in sheets: 28 or 24 high in the default or classic sheet, indent 16, `inset = 8` or 6 left of the first level; fallbacks without rules are 20, 14 and 6), `tree-expander { width = 16; }` (14 in the classic sheet), `tree-icon { width = 16; }` and `font-size` on `treeview` (14; fallback 12 and widths 10 and 12); `DragThreshold` is fixed at 4 |
 | `gui.Table(state, source, columns, options, theme)` | `gui.Table(state, source, columns, options)`, which returns the table's node (`Changed` when the selection or sort changes, `Clicked` when a row is activated) and takes `enabled`, `classes` and `id` last; rules `table-row { height = 24; }`, `table-header { height = 28; }`, `table-cell { inset = 8; }` and `font-size` on `table` (the defaults shown); `RowOverscan` and `ColumnOverscan` moved to `TableOptions` |
 | `new TableTheme { RowHeight = 30, CellPadding = 12 }` | removed: `table-row { height = 30; }` and `table-cell { inset = 12; }` |
 | `TableColumn<T>.Of("Size", x => x.Size, alignContentX: 1f)` (also `alignContentY`, and the `TableColumn.AlignContentX/Y` properties) | `TableColumn<T>.Of("Size", x => x.Size, classes: ["end"])`; the `end` and `center` classes of the default and classic sheets align the header cell and every cell; cells stay vertically centred |

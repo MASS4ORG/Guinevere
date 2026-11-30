@@ -230,6 +230,12 @@ public sealed class TreeViewState
 
     /// <summary>Stylesheet metrics resolved during build and reused during render.</summary>
     internal TreeViewMetrics FrameMetrics { get; set; }
+
+    /// <summary>
+    /// The frame <see cref="FrameMetrics"/> were resolved in. A tree first drawn in a render pass (shown by a click
+    /// handler) had no build pass, so it resolves its metrics there instead of reading stale or empty ones.
+    /// </summary>
+    internal long MetricsFrame { get; set; } = -1;
 }
 
 /// <summary>The layout node ids of a tree row and its parts.</summary>
@@ -246,4 +252,33 @@ sealed class TreeRowIds(int row)
 
     /// <summary>Id of the row's expander node.</summary>
     public string Expander { get; } = $"treeview/row{row}/expander";
+
+    IReadOnlyList<TreeViewColumn>? _columns;
+    int _columnCount;
+
+    /// <summary>Id of the row's name cell, built with the first columns the row sees.</summary>
+    public string Name { get; private set; } = "";
+
+    /// <summary>Ids of the row's column cells, in column order.</summary>
+    public string[] ColumnIds { get; private set; } = [];
+
+    /// <summary>Formats the column cell ids again only when the columns list instance or its length changed.</summary>
+    public void EnsureColumns(IReadOnlyList<TreeViewColumn> columns)
+    {
+        if (ReferenceEquals(_columns, columns) && _columnCount == columns.Count)
+        {
+            return;
+        }
+
+        _columns = columns;
+        _columnCount = columns.Count;
+        Name = $"treeview/row{Row}/name";
+        var ids = new string[columns.Count];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            ids[i] = $"treeview/row{Row}/{columns[i].Id}";
+        }
+
+        ColumnIds = ids;
+    }
 }

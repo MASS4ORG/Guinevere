@@ -11,7 +11,22 @@ public abstract partial class Program
 
     static readonly TreeViewState FileTreeState = new() { DefaultExpandedDepth = 1 };
 
-    static string _treeStatus = "Click a row — double-click a folder or use the arrow keys to open it";
+    static readonly HashSet<string> PinnedRows = [];
+
+    static readonly Dictionary<string, string> StatusBadges = new()
+    {
+        ["proj/src/core/engine"] = "M",
+        ["proj/src/examples/tree"] = "M",
+        ["proj/README.md"] = "U"
+    };
+
+    static readonly IReadOnlyList<TreeViewColumn> TreeColumns =
+    [
+        new TreeViewColumn("status", StatusCell) { Width = 28f, Classes = ["center"] },
+        new TreeViewColumn("actions", PinCell) { Width = 24f, Classes = ["center"], Interactive = true }
+    ];
+
+    static string _treeStatus ="Click a row — double-click a folder or use the arrow keys to open it";
 
     static string _treeCrumbStatus = "Select a row; the trail then shows its path. Click a crumb to jump there.";
 
@@ -136,7 +151,7 @@ public abstract partial class Program
             {
                 using (gui.Node(270).Enter())
                 {
-                    gui.TreeView(FileTreeState, FileTree(), onClick: OnTreeClick);
+                    gui.TreeView(FileTreeState, FileTree(), onClick: OnTreeClick, columns: TreeColumns);
                 }
 
                 using (gui.Node().Expand().Padding(8).Direction(Axis.Vertical).Gap(10).Enter())
@@ -286,6 +301,26 @@ public abstract partial class Program
         if (evt.Button == MouseButton.Left && !string.IsNullOrEmpty(evt.Item.Id))
         {
             _treeCrumbStatus = $"The trail now shows the path to {evt.Item.Label}.";
+        }
+    }
+
+    static void StatusCell(Gui gui, TreeItem item)
+    {
+        if (StatusBadges.TryGetValue(item.Id, out var badge))
+        {
+            gui.DrawText(badge, 11, Token(gui, "text-dim"));
+        }
+    }
+
+    static void PinCell(Gui gui, TreeItem item)
+    {
+        var interactable = gui.GetInteractable();
+        var pinned = PinnedRows.Contains(item.Id);
+        gui.DrawText(WidgetIcons.Check, 10, pinned ? Token(gui, "text") : Token(gui, "text-disabled"));
+
+        if (gui.Pass == Pass.Pass2Render && interactable.OnClick() && !PinnedRows.Remove(item.Id))
+        {
+            PinnedRows.Add(item.Id);
         }
     }
 

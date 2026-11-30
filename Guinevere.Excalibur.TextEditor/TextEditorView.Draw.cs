@@ -232,46 +232,6 @@ sealed partial class TextEditorView
         _gui.DrawRect(new Rect(origin.X + cursor.X, caret.Y, 2f, LineHeight), _colors.Caret);
     }
 
-    void DrawGutter(int first, int count, HashSet<int> caretLines)
-    {
-        _gui.DrawRect(new Rect(Inner.X, Inner.Y, GutterWidth, Inner.H), _colors.Gutter);
-        var markerWidth = _options.FoldMarkers ? LineHeight : DigitWidth;
-        for (var row = first; row < first + count; row++)
-        {
-            var line = _state.Folds.LineOfRow(row);
-            var y = RowY(row);
-            if (_options.LineNumbers)
-            {
-                var number = Layout(new RichText((line + 1).ToString()));
-                var color = caretLines.Contains(line) ? _colors.ActiveLineNumber : _colors.LineNumber;
-                _gui.DrawTextLayout(number, new Vector2(Inner.X + GutterWidth - markerWidth - number.Width, y), color);
-            }
-
-            if (_options.FoldMarkers && _state.Folds.RangeAt(line) is not null)
-            {
-                DrawFoldMarker(new Vector2(Inner.X + GutterWidth - markerWidth * 0.5f, y + LineHeight * 0.5f),
-                    _state.IsFolded(line));
-            }
-        }
-    }
-
-    /// <summary>A triangle pointing right for a folded region and down for an open one.</summary>
-    void DrawFoldMarker(Vector2 center, bool folded)
-    {
-        var r = LineHeight * 0.18f;
-        var color = _colors.LineNumber;
-        if (folded)
-        {
-            _gui.DrawTriangleFilled(center + new Vector2(-r * 0.6f, -r), center + new Vector2(-r * 0.6f, r),
-                center + new Vector2(r * 0.8f, 0), color);
-        }
-        else
-        {
-            _gui.DrawTriangleFilled(center + new Vector2(-r, -r * 0.6f), center + new Vector2(r, -r * 0.6f),
-                center + new Vector2(0, r * 0.8f), color);
-        }
-    }
-
     void DrawScrollbar()
     {
         if (MaxScrollY > 0f)

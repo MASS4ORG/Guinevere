@@ -18,13 +18,13 @@ public class ExcaliburStylesBaseSheetTests
     {
         var sheets = new StyleSheetCollection { classic ? ExcaliburStyles.Classic : ExcaliburStyles.DefaultSheet };
 
-        Assert.Equal(12f, sheets.Resolve(new("treeview", null, [])).GetLength("font-size"));
+        Assert.Equal(14f, sheets.Resolve(new("treeview", null, [])).GetLength("font-size"));
         var treeRow = sheets.Resolve(new("tree-row", null, []));
-        Assert.Equal(20f, treeRow.GetLength("height"));
-        Assert.Equal(14f, treeRow.GetLength("indent"));
-        Assert.Equal(6f, treeRow.GetLength("inset"));
-        Assert.Equal(10f, sheets.Resolve(new("tree-expander", null, [])).GetLength("width"));
-        Assert.Equal(12f, sheets.Resolve(new("tree-icon", null, [])).GetLength("width"));
+        Assert.Equal(classic ? 24f : 28f, treeRow.GetLength("height"));
+        Assert.Equal(16f, treeRow.GetLength("indent"));
+        Assert.Equal(classic ? 6f : 8f, treeRow.GetLength("inset"));
+        Assert.Equal(classic ? 14f : 16f, sheets.Resolve(new("tree-expander", null, [])).GetLength("width"));
+        Assert.Equal(16f, sheets.Resolve(new("tree-icon", null, [])).GetLength("width"));
         Assert.Equal(12f, sheets.Resolve(new("table", null, [])).GetLength("font-size"));
         Assert.Equal(24f, sheets.Resolve(new("table-row", null, [])).GetLength("height"));
         Assert.Equal(28f, sheets.Resolve(new("table-header", null, [])).GetLength("height"));
