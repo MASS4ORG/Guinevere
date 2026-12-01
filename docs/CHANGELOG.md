@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-01
+
 - Added: `TreeView` and `TextEditor` using table-features
 - Fixed: TreeView and Table stylesheet metrics #244
 
@@ -284,7 +286,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.0.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.1.0...HEAD
+[7.1.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/MASS4ORG/Guinevere/compare/v6.7.0...v7.0.0
 [6.7.0]: https://github.com/MASS4ORG/Guinevere/compare/v6.6.0...v6.7.0
 [6.6.0]: https://github.com/MASS4ORG/Guinevere/compare/v6.5.0...v6.6.0
