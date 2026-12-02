@@ -173,6 +173,20 @@ public class ToastTests
     }
 
     [Fact]
+    public void ToastsAndClearToastsNeedNoQueuedToast()
+    {
+        var gui = CreateGui();
+        Frame(gui);
+        Assert.Empty(ToastsOf(gui.RootNode!));
+
+        var fresh = CreateGui();
+        fresh.ClearToasts();
+        Frame(fresh);
+
+        Assert.Empty(ToastsOf(fresh.RootNode!));
+    }
+
+    [Fact]
     public void ClearToastsAnnulsTheQueue()
     {
         var gui = CreateGui();

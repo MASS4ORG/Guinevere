@@ -408,6 +408,34 @@ public class FocusManagerTests
     }
 
     [Fact]
+    public void ScopeActivatedWithoutAutoFocusKeepsFocusUntilNavigated()
+    {
+        var focusManager = new FocusManager();
+        focusManager.BeginFrame();
+        focusManager.RegisterFocusableControl("opener");
+        focusManager.RequestFocus("opener");
+        focusManager.EndFrame();
+
+        for (var frame = 0; frame < 2; frame++)
+        {
+            focusManager.BeginFrame();
+            focusManager.RegisterFocusableControl("opener");
+            using (var scope = focusManager.EnterScope("popup"))
+            {
+                scope.SetActiveWithoutAutoFocus();
+                focusManager.RegisterFocusableControl("first");
+                focusManager.RegisterFocusableControl("last");
+            }
+
+            focusManager.EndFrame();
+        }
+
+        focusManager.BeginFrame();
+        Assert.Equal("popup", focusManager.ActiveScopeId);
+        Assert.Equal("opener", focusManager.CurrentFocusedId);
+    }
+
+    [Fact]
     public void ActiveScopeRestrictsNavigationAndRestoresItsOpenerWhenItCloses()
     {
         var focusManager = new FocusManager();

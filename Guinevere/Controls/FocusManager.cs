@@ -607,8 +607,11 @@ public sealed class FocusNavigationScope : IDisposable
     internal FocusNavigationScope(FocusManager manager, string id) => (_manager, _id) = (manager, id);
     /// <summary>Activates this scope until it is no longer registered in a frame.</summary>
     public void SetActive(string? restoreFocusId = null) => _manager.ActivateScope(_id, restoreFocusId);
-    /// <summary>Restricts keyboard navigation to this scope without automatically focusing a control.</summary>
-    internal void SetActiveWithoutAutoFocus() => _manager.ActivateScope(_id, restoreFocusId: null, autoFocus: false);
+    /// <summary>
+    /// Restricts keyboard navigation to this scope without moving focus into it, so a pointer-opened popup leaves focus
+    /// where it was. Focus enters the scope on the first navigation key or an explicit focus request.
+    /// </summary>
+    public void SetActiveWithoutAutoFocus() => _manager.ActivateScope(_id, restoreFocusId: null, autoFocus: false);
     /// <summary>Leaves the registration scope.</summary>
     public void Dispose() => _manager.ExitScope(_id);
 }

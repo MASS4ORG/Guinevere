@@ -7,23 +7,6 @@ public static partial class ControlsExtensions
     const int PopupZIndex = 9_000;
     const int TooltipZIndex = 11_000;
 
-    class PopupState
-    {
-        public bool IsOpen { get; set; }
-        public Vector2 Position { get; set; }
-        public bool CloseOnClickOutside { get; set; } = true;
-        public bool CloseOnEscape { get; set; } = true;
-
-        /// <summary>
-        /// Set on the frame the popup opens. The press that opens a popup is outside it by definition —
-        /// it is on the button — so without this the click-outside rule closes it again immediately.
-        /// </summary>
-        public bool JustOpened { get; set; }
-
-        /// <summary>The popup's size as last laid out, which centers and clamps it before the next layout.</summary>
-        public Vector2 Size { get; set; }
-    }
-
     class TooltipState
     {
         public bool WasHovering { get; set; }
@@ -84,10 +67,10 @@ public static partial class ControlsExtensions
         }
 
         // Sync external state with internal state
-        SyncPopupOpenState(state, isOpen, position);
+        state.Sync(isOpen, position);
 
         // Always create popup structure for consistency
-        HandlePopupInteraction(gui, state);
+        state.HandleCancel(gui);
         if (modal)
         {
             RenderOverlay(gui, state.IsOpen, PopupZIndex - 1, id + "/overlay");
@@ -244,54 +227,20 @@ public static partial class ControlsExtensions
     }
 
     // Core implementation helpers
-    static PopupState GetOrCreatePopupState(Gui gui, string id, Vector2? position,
+    static PopupBehavior GetOrCreatePopupState(Gui gui, string id, Vector2? position,
         bool closeOnClickOutside, bool closeOnEscape) =>
-        gui.ControlState(id, () => new PopupState
+        gui.ControlState(id, () => new PopupBehavior
         {
             Position = position ?? Vector2.Zero,
-            CloseOnClickOutside = closeOnClickOutside,
-            CloseOnEscape = closeOnEscape
+            CloseOnOutsidePress = closeOnClickOutside,
+            CloseOnCancel = closeOnEscape
         });
 
     /// <summary>The top-left corner that centers the popup from its last laid-out size, kept on screen.</summary>
-    static Vector2 CenteredPopupPosition(Gui gui, PopupState state)
-    {
-        var size = state.Size == default ? new Vector2(PopupWidth(gui), 0f) : state.Size;
-        return ConstrainToScreen(gui, new Vector2(
-            gui.LayoutBounds.X + (gui.LayoutBounds.W - size.X) * 0.5f,
-            gui.LayoutBounds.Y + (gui.LayoutBounds.H - size.Y) * 0.5f), size.X, size.Y);
-    }
+    static Vector2 CenteredPopupPosition(Gui gui, PopupBehavior state) =>
+        state.CenteredPosition(gui.LayoutBounds, new Vector2(PopupWidth(gui), 0f));
 
-    /// <summary>Copies the caller's open flag and position into the popup state, marking the frame it opens.</summary>
-    static void SyncPopupOpenState(PopupState state, bool isOpen, Vector2? position)
-    {
-        if (isOpen != state.IsOpen)
-        {
-            state.IsOpen = isOpen;
-            state.JustOpened = isOpen;
-        }
-
-        if (isOpen && position.HasValue)
-        {
-            state.Position = position.Value;
-        }
-    }
-
-    static void HandlePopupInteraction(Gui gui, PopupState state)
-    {
-        if (gui.Pass != Pass.Pass2Render)
-        {
-            return;
-        }
-
-        // Handle escape key
-        if (state.CloseOnEscape && gui.IsCancelPressed)
-        {
-            state.IsOpen = false;
-        }
-    }
-
-    static LayoutNode RenderPopup(Gui gui, PopupState state, Action content, Content title,
+    static LayoutNode RenderPopup(Gui gui, PopupBehavior state, Action content, Content title,
         IReadOnlyList<string>? classes, string id)
     {
         var popupNode = gui.StyledNode("popup", classes, id, modifiers: state.IsOpen ? [] : ["closed"]);
@@ -331,51 +280,11 @@ public static partial class ControlsExtensions
 
         if (gui.Pass == Pass.Pass2Render && popupNode.Rect.W > 0)
         {
-            state.Size = new Vector2(popupNode.Rect.W, popupNode.Rect.H);
+            state.RecordSize(new Vector2(popupNode.Rect.W, popupNode.Rect.H));
         }
 
-        DismissPopupOutside(gui, state, popupNode);
+        state.DismissOutside(gui, popupNode);
         return popupNode;
-    }
-
-    static void DismissPopupOutside(Gui gui, PopupState state, LayoutNode popupNode)
-    {
-        if (gui.Pass != Pass.Pass2Render || state is not { IsOpen: true, CloseOnClickOutside: true })
-        {
-            return;
-        }
-
-        if (state.JustOpened)
-        {
-            state.JustOpened = false;
-            return;
-        }
-
-        if (!gui.Input.IsMouseButtonPressed(MouseButton.Left))
-        {
-            return;
-        }
-
-        if (PointerOutsidePopup(popupNode, gui.Input.MousePosition))
-        {
-            state.IsOpen = false;
-        }
-    }
-
-    static bool PointerOutsidePopup(LayoutNode popupNode, Vector2 pointer) =>
-        !popupNode.ContainsScreenPoint(pointer) && !PointerInChildOverlay(popupNode, pointer);
-
-    static bool PointerInChildOverlay(LayoutNode node, Vector2 pointer)
-    {
-        foreach (var child in node.Children)
-        {
-            if (child.Style.BlocksInput && child.ContainsScreenPoint(pointer) || PointerInChildOverlay(child, pointer))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     static void RenderPopupTitleBar(Gui gui, Content title, float height, bool isOpen)
@@ -400,25 +309,14 @@ public static partial class ControlsExtensions
         gui.SetEscapesAncestorClips();
     }
 
-    static Vector2 ConstrainToScreen(Gui gui, Vector2 position, float width, float height)
-    {
-        var screen = gui.LayoutBounds;
-        const float windowBorder = 2f;
-        var left = screen.X + windowBorder;
-        var top = screen.Y + windowBorder;
-        var right = Math.Max(left, screen.X + screen.W - windowBorder - width);
-        var bottom = Math.Max(top, screen.Y + screen.H - windowBorder - height);
-        var constrainedX = Math.Clamp(position.X, left, right);
-        var constrainedY = Math.Clamp(position.Y, top, bottom);
-        return new Vector2(constrainedX, constrainedY);
-    }
-
+    static Vector2 ConstrainToScreen(Gui gui, Vector2 position, float width, float height) =>
+        OverlayPlacement.Clamp(gui.LayoutBounds, position, new Vector2(width, height));
 
     /// <summary>
     /// Clears all popup states (useful for cleanup)
     /// </summary>
     public static void ClearPopupStates(this Gui gui)
     {
-        gui.ClearControlStates<PopupState>();
+        gui.ClearControlStates<PopupBehavior>();
     }
 }

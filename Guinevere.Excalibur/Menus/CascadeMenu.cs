@@ -39,12 +39,12 @@ public static partial class ControlsExtensions
         state.StyleId = id;
         state.PopupId = explicitId;
 
-        state.OpenIndex = isOpen ? 0 : -1;
+        state.Menu.OpenIndex = isOpen ? 0 : -1;
         PreparePopupMenuFrame(gui, state, id, isOpen, DefaultMenuAppearance(gui));
 
-        if (state.FrameOpenIndex < 0)
+        if (state.Menu.FrameOpenIndex < 0)
         {
-            isOpen = state.OpenIndex >= 0;
+            isOpen = state.Menu.OpenIndex >= 0;
             return;
         }
 
@@ -74,6 +74,6 @@ public static partial class ControlsExtensions
             DismissPopupMenuOutside(gui, state, rightClick: true);
         }
 
-        isOpen = state.OpenIndex >= 0;
+        isOpen = state.Menu.OpenIndex >= 0;
     }
 }

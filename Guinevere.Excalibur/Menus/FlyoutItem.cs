@@ -3,7 +3,7 @@ namespace Guinevere;
 /// <summary>
 /// Represents a flyout menu item
 /// </summary>
-public class FlyoutItem
+public class FlyoutItem : IMenuItem
 {
     /// <summary>
     /// Gets or sets what the menu item shows: text, an icon, other widgets or a custom type.
@@ -65,6 +65,10 @@ public class FlyoutItem
     /// Gets whether this item has a submenu
     /// </summary>
     public bool HasSubmenu => Submenu is { Count: > 0 };
+
+    bool IMenuItem.IsEnabled => Enabled;
+
+    IReadOnlyList<IMenuItem>? IMenuItem.Children => Submenu;
 
     /// <summary>The label of <paramref name="content"/>, or the position among the <paramref name="count"/> earlier items.</summary>
     internal static string KeyFor(Content content, int count) => content.Label is { Length: > 0 } label ? label : $"#{count}";
