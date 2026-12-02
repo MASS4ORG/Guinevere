@@ -133,6 +133,26 @@ public class TableCacheTests
     }
 
     [Fact]
+    public void StreamingRowKeepsItsStringsWhenItsPositionChangesButNotWhenTheSourceChanges()
+    {
+        var cache = Ready(5, "a");
+        var slot = cache.Slot(8, 1000);
+        slot.Key = "1000";
+        var id = TableCache.RowId(slot);
+        var text = cache.TextCacheFor<int>(0);
+        var value = text.Text(cache, slot, 123_456);
+        var moved = cache.Slot(3, 1000);
+        Assert.Equal(3, moved.Row);
+        Assert.Same(id, TableCache.RowId(moved));
+        Assert.Same(value, text.Text(cache, moved, 123_456));
+
+        cache.InvalidateRows();
+        var replaced = cache.Slot(3, 1000);
+        Assert.Null(replaced.Key);
+        Assert.NotSame(value, text.Text(cache, replaced, 123_456));
+    }
+
+    [Fact]
     public void ASlotTakenOverByAnotherRowStartsEmpty()
     {
         var cache = Ready(5, "a");
@@ -144,6 +164,19 @@ public class TableCacheTests
         Assert.Same(slot, taken);
         Assert.Equal("table/row19", TableCache.RowId(taken));
         Assert.Equal("table/row19/a", cache.CellId(taken, 0));
+    }
+
+    [Fact]
+    public void SortedStreamingRowsWithCollidingSequencesKeepTheirSlots()
+    {
+        var cache = Ready(5, "a");
+        var first = cache.Slot(0, 3, true);
+        first.Key = "3";
+        var id = TableCache.RowId(first);
+        var second = cache.Slot(1, 19, true);
+        second.Key = "19";
+        Assert.NotSame(first, second);
+        Assert.Same(id, TableCache.RowId(cache.Slot(0, 3, true)));
     }
 
     [Fact]

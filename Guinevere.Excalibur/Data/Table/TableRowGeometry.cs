@@ -14,6 +14,8 @@ sealed class TableRowGeometry
     float _stride = -1f;
     object? _details;
     bool _ready;
+    RowOffsetIndex? _index;
+    readonly List<KeyValuePair<string, int>> _placed = [];
 
     /// <summary>The offsets of the rows when some are expanded, or null while every row has the same height.</summary>
     public RowOffsetIndex? Offsets { get; private set; }
@@ -56,38 +58,53 @@ sealed class TableRowGeometry
     }
 
     /// <summary>One entry per expanded row that can be placed and has details; the others take no extra height.</summary>
-    static RowOffsetIndex Build<TRow>(TableState state, ITableViewSource<TRow> source, ITableRowDetails<TRow> details,
+    RowOffsetIndex Build<TRow>(TableState state, ITableViewSource<TRow> source, ITableRowDetails<TRow> details,
         float stride, int count, bool moved)
     {
-        var index = new RowOffsetIndex(count, stride);
+        var index = _index ??= new RowOffsetIndex(count, stride);
+        index.Reset(count, stride);
         var lookup = source as ITableRowLookup;
-        foreach (var (key, hint) in state.Expansion.Placed())
+        state.Expansion.CopyPlacedTo(_placed);
+        foreach (var (key, hint) in _placed)
         {
-            var at = lookup is not null ? lookup.IndexOf(new RowIdentity(key)) : moved ? -1 : hint;
-            if (lookup is null && moved)
-            {
-                state.Expansion.Forget(key);
-                continue;
-            }
-
-            var height = 0f;
-            if ((uint)at < (uint)count)
-            {
-                var row = new TableRowContext<TRow>(at, source[at], new RowIdentity(key), state);
-                height = details.HasDetails(row) ? Math.Max(0f, details.GetHeight(row)) : 0f;
-            }
-
-            if (height > 0f)
-            {
-                index.Set(at, height);
-                state.Expansion.Place(key, at, height);
-            }
-            else
-            {
-                state.Expansion.Place(key, -1, 0f);
-            }
+            PlaceExpansion(state, source, details, index, lookup, key, hint, moved);
         }
 
+        _placed.Clear();
         return index;
+    }
+
+    static void PlaceExpansion<TRow>(TableState state, ITableViewSource<TRow> source, ITableRowDetails<TRow> details,
+        RowOffsetIndex index, ITableRowLookup? lookup, string key, int hint, bool moved)
+    {
+        if ((lookup is null && moved) || (source is StreamingTableSource<TRow> stream && stream.IsExpired(key)))
+        {
+            state.Expansion.Forget(key);
+            return;
+        }
+
+        var at = lookup?.IndexOf(new RowIdentity(key)) ?? hint;
+        var height = GetDetailHeight(state, source, details, key, at, index.Count);
+        if (height > 0f)
+        {
+            index.Set(at, height);
+            state.Expansion.Place(key, at, height);
+        }
+        else
+        {
+            state.Expansion.Place(key, -1, 0f);
+        }
+    }
+
+    static float GetDetailHeight<TRow>(TableState state, ITableViewSource<TRow> source, ITableRowDetails<TRow> details,
+        string key, int at, int count)
+    {
+        if ((uint)at >= (uint)count)
+        {
+            return 0f;
+        }
+
+        var row = new TableRowContext<TRow>(at, source[at], new RowIdentity(key), state);
+        return details.HasDetails(row) ? Math.Max(0f, details.GetHeight(row)) : 0f;
     }
 }

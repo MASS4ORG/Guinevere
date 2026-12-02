@@ -156,7 +156,7 @@ public partial class Gui
         return node;
     }
 
-    ScrollState GetOrCreateScrollState(string nodeId)
+    internal ScrollState GetOrCreateScrollState(string nodeId)
     {
         if (!_scrollStates.TryGetValue(nodeId, out var state))
         {

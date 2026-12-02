@@ -128,7 +128,7 @@ public partial class Gui : ILayoutNodeEnterExit
         AcquireNode(id, filePath, lineNumber, width, height, control: false, out _);
 
     /// <summary>
-    /// Creates the auto-sized <see cref="Guinevere.ControlNode"/> a widget returns; styled widgets get theirs from
+    /// Creates the auto-sized <see cref="ControlNode"/> a widget returns; styled widgets get theirs from
     /// <c>StyledControl</c>.
     /// </summary>
     internal ControlNode AcquireControlNode(string? id, string filePath, int lineNumber) =>

@@ -31,23 +31,30 @@ interface IRowOffsets
 /// </summary>
 sealed class RowOffsetIndex : IRowOffsets
 {
-    readonly float _stride;
+    float _stride;
     Entry[] _entries = [];
     int _used;
 
-    /// <summary>Creates an index with no extra height; a list whose rows change count needs a new index.</summary>
+    /// <summary>Creates an index with no extra height.</summary>
     /// <param name="rows">Rows in the list, zero or more.</param>
     /// <param name="stride">Height of a row without extra height; greater than zero.</param>
     public RowOffsetIndex(int rows, float stride)
+    {
+        Reset(rows, stride);
+    }
+
+    /// <inheritdoc/>
+    public int Count { get; private set; }
+
+    /// <summary>Updates the row dimensions and clears extra heights while keeping the storage.</summary>
+    internal void Reset(int rows, float stride)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rows);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stride);
         Count = rows;
         _stride = stride;
+        _used = 0;
     }
-
-    /// <inheritdoc/>
-    public int Count { get; }
 
     /// <inheritdoc/>
     public float Total => Count * _stride + Tail;
