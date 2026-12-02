@@ -11,6 +11,7 @@ sealed class TableRowSlot(int index)
     public int Row = -1;
     public int Generation = -1;
     public int SourceVersion = -1;
+    public long CacheKey = -1;
 
     /// <summary>The row's identity key, read from the source once while the slot holds this row.</summary>
     public string? Key;
@@ -37,12 +38,23 @@ sealed class TableCache
     TableColumnView? _view;
     int _stateVersion = -1;
     TableRowSlot?[] _slots = [];
+    Dictionary<long, int>? _sortedSlots;
+    int _nextSortedSlot;
+    bool _sortedMode;
     object?[] _textCaches = [];
     TableLayout? _layout;
     float _layoutWidth;
     float _layoutFontSize;
     float _layoutPadding;
     CultureInfo? _culture;
+
+    /// <summary>Discards cached row strings when the table binds a different source.</summary>
+    internal void InvalidateRows()
+    {
+        Generation++;
+        _sortedSlots?.Clear();
+        _nextSortedSlot = 0;
+    }
 
     /// <summary>The columns of the table that last drew, or null before the first frame.</summary>
     public TableColumnSet? Columns => _columns;
@@ -133,20 +145,33 @@ sealed class TableCache
         if (_slots.Length < capacity)
         {
             _slots = new TableRowSlot?[capacity];
+            _sortedSlots?.Clear();
+            _nextSortedSlot = 0;
         }
     }
 
     /// <summary>The slot of a built row, emptied when it last held another row or other columns.</summary>
-    public TableRowSlot Slot(int row)
+    public TableRowSlot Slot(int row) => Slot(row, row);
+
+    internal TableRowSlot Slot(int row, long key, bool sorted = false)
     {
-        var index = row & (_slots.Length - 1);
-        var slot = _slots[index] ??= new TableRowSlot(index);
-        if (slot.Row == row && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
+        if (_sortedMode != sorted)
         {
+            _sortedMode = sorted;
+            _sortedSlots?.Clear();
+            _nextSortedSlot = 0;
+        }
+
+        var index = sorted ? SortedSlot(key) : (int)(key & (_slots.Length - 1));
+        var slot = _slots[index] ??= new TableRowSlot(index);
+        if (slot.CacheKey == key && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
+        {
+            slot.Row = row;
             return slot;
         }
 
         slot.Row = row;
+        slot.CacheKey = key;
         slot.Generation = Generation;
         slot.SourceVersion = SourceVersion;
         slot.Key = null;
@@ -162,6 +187,26 @@ sealed class TableCache
         }
 
         return slot;
+    }
+
+    int SortedSlot(long key)
+    {
+        var slots = _sortedSlots ??= new Dictionary<long, int>();
+        if (slots.TryGetValue(key, out var index))
+        {
+            return index;
+        }
+
+        index = _nextSortedSlot;
+        _nextSortedSlot = (index + 1) & (_slots.Length - 1);
+        if (_slots[index] is { } previous && slots.TryGetValue(previous.CacheKey, out var previousIndex)
+                                          && previousIndex == index)
+        {
+            slots.Remove(previous.CacheKey);
+        }
+
+        slots[key] = index;
+        return index;
     }
 
     /// <summary>
@@ -235,7 +280,7 @@ sealed class TableTextCache<TValue>
 
     TValue[] _values = [];
     string?[] _texts = [];
-    int[] _rows = [];
+    long[] _keys = [];
     int _generation = -1;
 
     /// <summary>The text of a value in the cell of a built row.</summary>
@@ -246,13 +291,7 @@ sealed class TableTextCache<TValue>
     {
         if (!Reusable)
         {
-            // A reference type: a null check and a cast box nothing.
-            if (value is null)
-            {
-                return "";
-            }
-
-            return typeof(TValue) == typeof(string) ? (string)(object)value : value.ToString() ?? "";
+            return ReferenceText(value);
         }
 
         // A value type, where a null test would box it when the JIT has not optimized the method yet: only a
@@ -262,17 +301,9 @@ sealed class TableTextCache<TValue>
             return "";
         }
 
-        if (_values.Length != cache.Capacity || _generation != cache.Generation)
-        {
-            _values = new TValue[cache.Capacity];
-            _texts = new string?[cache.Capacity];
-            _rows = new int[cache.Capacity];
-            Array.Fill(_rows, -1);
-            _generation = cache.Generation;
-        }
-
+        EnsureStorage(cache);
         var index = slot.Index;
-        if (_rows[index] == slot.Row && _texts[index] is { } text
+        if (_keys[index] == slot.CacheKey && _texts[index] is { } text
                                      && EqualityComparer<TValue>.Default.Equals(_values[index], value))
         {
             return text;
@@ -283,7 +314,31 @@ sealed class TableTextCache<TValue>
         text = value!.ToString() ?? "";
         _values[index] = value;
         _texts[index] = text;
-        _rows[index] = slot.Row;
+        _keys[index] = slot.CacheKey;
         return text;
+    }
+
+    void EnsureStorage(TableCache cache)
+    {
+        if (_values.Length == cache.Capacity && _generation == cache.Generation)
+        {
+            return;
+        }
+
+        _values = new TValue[cache.Capacity];
+        _texts = new string?[cache.Capacity];
+        _keys = new long[cache.Capacity];
+        Array.Fill(_keys, -1);
+        _generation = cache.Generation;
+    }
+
+    static string ReferenceText(TValue value)
+    {
+        if (value is null)
+        {
+            return "";
+        }
+
+        return typeof(TValue) == typeof(string) ? (string)(object)value : value.ToString() ?? "";
     }
 }

@@ -21,6 +21,9 @@ public class TableOptions
     /// <summary>Rows kept built above and below the viewport, so a fast scroll has no gap.</summary>
     public int RowOverscan { get; init; } = 4;
 
+    /// <summary>Follow streaming rows at the end until scrolling away, and resume when scrolling back to the end.</summary>
+    public bool FollowTail { get; init; }
+
     /// <summary>Columns kept built beside the viewport when <see cref="VirtualizeColumns"/> is on.</summary>
     public int ColumnOverscan { get; init; } = 1;
 

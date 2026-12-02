@@ -38,11 +38,11 @@ public static partial class ControlsExtensions
     static void TableRow<TRow>(in TableBuild<TRow> b, int row)
     {
         var (gui, state, source, _, _, _, metrics, layout, firstColumn, lastColumn, _, _) = b;
-        var slot = state.Cache.Slot(row);
+        var (slot, stripe) = RowSlot(state.Cache, source, row);
         var key = TableCache.Key(slot, source);
         var item = source[row];
         var selection = state.Selection;
-        var states = (row % 2 == 1 ? OddBit : 0) | (selection.Contains(key) ? SelectedBit : 0)
+        var states = ((stripe & 1) == 1 ? OddBit : 0) | (selection.Contains(key) ? SelectedBit : 0)
                                                  | (selection.CurrentKey == key ? CurrentBit : 0);
         var modifiers = RowModifierSets[states];
         var rowNode = gui.StyledNode("table-row", id: TableCache.RowId(slot), modifiers: modifiers)
@@ -68,6 +68,17 @@ public static partial class ControlsExtensions
         {
             RowDetails(b, details, slot, item, row, height);
         }
+    }
+
+    static (TableRowSlot Slot, long Stripe) RowSlot<TRow>(TableCache cache, ITableViewSource<TRow> source, int row)
+    {
+        if (source is not StreamingTableSource<TRow> stream)
+        {
+            return (cache.Slot(row), row);
+        }
+
+        var sequence = stream.GetSequence(row);
+        return (cache.Slot(row, sequence, stream.HasSortedRows), stream.HasSortedRows ? row : sequence);
     }
 
     /// <summary>Builds absolute strips that stay beside the scrolling cells and follow the row vertically.</summary>

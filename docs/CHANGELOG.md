@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: Streaming table retention, follow-tail, and snapshot sorting #246
+
 ## [7.1.0] - 2026-12-01
 
 - Added: `TreeView` and `TextEditor` using table-features

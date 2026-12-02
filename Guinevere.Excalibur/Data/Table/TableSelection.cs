@@ -16,12 +16,13 @@ public enum TableSelectionMode
 /// <summary>
 /// The rows a table has selected, kept by row identity so a selection survives sorting, scrolling and refreshes.
 /// The table changes it from clicks, drags and keys; a host reads it, sets it, or clears it. It also remembers
-/// the row the keyboard is on. A key the source no longer has stays in the selection until it is removed or
-/// the selection is cleared, because a table never scans a dataset to find out.
+/// the row the keyboard is on. Keys stay until removed or cleared, except expired streaming rows are forgotten
+/// when the source advances its retention window.
 /// </summary>
 public sealed class TableSelection
 {
     readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+    readonly List<string> _dropped = [];
 
     /// <summary>The number of selected rows.</summary>
     public int Count => _keys.Count;
@@ -204,8 +205,13 @@ public sealed class TableSelection
     /// Keeps the remembered positions honest after the source's data changed: a position whose row no longer
     /// has the remembered identity is forgotten, so a range never starts from a row that moved away.
     /// </summary>
-    internal void Reconcile<TRow>(ITableViewSource<TRow> source)
+    internal void Reconcile<TRow>(ITableViewSource<TRow> source, bool pruneStream = false)
     {
+        if (source is StreamingTableSource<TRow> stream)
+        {
+            ReconcileStream(stream, pruneStream);
+            return;
+        }
         if (AnchorIndex >= 0 && !Holds(source, AnchorIndex, AnchorKey))
         {
             AnchorIndex = -1;
@@ -217,6 +223,49 @@ public sealed class TableSelection
             CurrentIndex = -1;
             CurrentKey = null;
         }
+    }
+
+    void ReconcileStream<TRow>(StreamingTableSource<TRow> stream, bool prune)
+    {
+        if (prune)
+        {
+            PruneStream(stream);
+        }
+
+        AnchorIndex = AnchorKey is null ? -1 : stream.IndexOf(new RowIdentity(AnchorKey));
+        CurrentIndex = CurrentKey is null ? -1 : stream.IndexOf(new RowIdentity(CurrentKey));
+        if (AnchorIndex < 0)
+        {
+            AnchorKey = null;
+        }
+
+        if (CurrentIndex < 0)
+        {
+            CurrentKey = null;
+        }
+    }
+
+    void PruneStream<TRow>(StreamingTableSource<TRow> stream)
+    {
+        foreach (var key in _keys)
+        {
+            if (stream.IsExpired(key))
+            {
+                _dropped.Add(key);
+            }
+        }
+
+        foreach (var key in _dropped)
+        {
+            _keys.Remove(key);
+        }
+
+        if (_dropped.Count > 0)
+        {
+            Version++;
+        }
+
+        _dropped.Clear();
     }
 
     void SetAnchor(int row, string key)

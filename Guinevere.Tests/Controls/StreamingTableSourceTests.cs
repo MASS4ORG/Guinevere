@@ -8,6 +8,61 @@ namespace Guinevere.Tests.Controls;
 /// </summary>
 public class StreamingTableSourceTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(37)]
+    [InlineData(5000)]
+    public void RetentionKeepsTheLatestRowsAndPublishedSnapshotStable(int cap)
+    {
+        var source = new StreamingTableSource<int>(cap);
+        source.AppendRange(Enumerable.Range(0, cap + 20));
+        source.BeginFrame(1);
+        var identity = source.GetRowIdentity(cap - 1);
+
+        source.AppendRange(Enumerable.Range(cap + 20, cap * 3 + 10));
+        Assert.Equal(20, source[0]);
+        Assert.Equal(cap + 19, source[cap - 1]);
+        Assert.Equal(cap - 1, source.IndexOf(identity));
+        source.BeginFrame(1);
+        Assert.Equal(20, source[0]);
+
+        source.BeginFrame(2);
+        Assert.Equal(cap, source.RowCount);
+        Assert.Equal(3L * cap + 30, source.FirstRetainedSequence);
+        Assert.Equal(4L * cap + 30, source.TotalAppendedCount);
+        Assert.Equal(3 * cap + 30, source[0]);
+        Assert.Equal(-1, source.IndexOf(identity));
+        Assert.Equal(cap - 1, source.IndexOf(source.GetRowIdentity(cap - 1)));
+    }
+
+    [Fact]
+    public void RetentionAcceptsOnlyPositiveLimits()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new StreamingTableSource<int>(0));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new StreamingTableSource<int>(-1));
+    }
+
+    [Fact]
+    public void ConcurrentProducersCannotChangePublishedCappedRows()
+    {
+        var source = new StreamingTableSource<int>(128);
+        source.AppendRange(Enumerable.Range(0, 128));
+        source.BeginFrame(1);
+
+        Parallel.For(0, 4, producer =>
+        {
+            for (var i = 0; i < 3000; i++)
+            {
+                source.Append(128 + producer * 3000 + i);
+            }
+        });
+
+        Assert.Equal(Enumerable.Range(0, 128), Enumerable.Range(0, 128).Select(i => source[i]));
+        source.BeginFrame(2);
+        Assert.Equal(12_000, source.FirstRetainedSequence);
+        Assert.Equal(128, Enumerable.Range(0, 128).Select(i => source[i]).Distinct().Count());
+    }
+
     [Fact]
     public void AppendedRowsAreInvisibleUntilAFramePublishesThem()
     {
@@ -247,14 +302,104 @@ public class StreamingTableSourceTests
     }
 
     [Fact]
-    public void ItIsNotSortableAndLoadingIsAFlag()
+    public void LoadingIsAFlag()
     {
         var source = new StreamingTableSource<int>();
 
-        Assert.False(typeof(ISortableTableViewSource<int>).IsAssignableFrom(typeof(StreamingTableSource<int>)));
         Assert.False(source.IsLoading);
         source.IsLoading = true;
         Assert.True(source.IsLoading);
+    }
+
+    [Fact]
+    public void SortIsStableAndNewRowsFollowUntilTheNextSort()
+    {
+        var source = new StreamingTableSource<int>(4);
+        var column = TableColumn<int>.Of("Number", static row => row);
+        source.AppendRange([3, 1, 1, 2]);
+        source.BeginFrame(1);
+        source.ApplySort([new TableSort(column)]);
+        source.BeginFrame(2);
+        Assert.Equal([1, 1, 2, 3], Enumerable.Range(0, 4).Select(i => source[i]));
+        Assert.Equal(["1", "2", "3", "0"], Enumerable.Range(0, 4).Select(i => source.GetRowIdentity(i).Key));
+
+        source.AppendRange([0, 4]);
+        source.BeginFrame(3);
+        Assert.Equal([1, 2, 0, 4], Enumerable.Range(0, 4).Select(i => source[i]));
+        Assert.Equal(0, source.IndexOf(new RowIdentity("2")));
+        Assert.Equal(-1, source.IndexOf(new RowIdentity("1")));
+        Assert.Equal(2, source.IndexOf(new RowIdentity("4")));
+
+        source.ApplySort([new TableSort(column, TableSortDirection.Descending)]);
+        source.BeginFrame(4);
+        Assert.Equal([4, 2, 1, 0], Enumerable.Range(0, 4).Select(i => source[i]));
+        source.ApplySort([]);
+        source.BeginFrame(5);
+        Assert.Equal([1, 2, 0, 4], Enumerable.Range(0, 4).Select(i => source[i]));
+    }
+
+    [Fact]
+    public void EmptyRangeDoesNotInvalidateAndFailedRangePublishesItsRows()
+    {
+        var source = new StreamingTableSource<int>();
+        var raised = 0;
+        source.Invalidated += (_, _) => raised++;
+        source.AppendRange([]);
+        Assert.Equal(0, raised);
+        Assert.Throws<InvalidOperationException>(() => source.AppendRange(FailingRows()));
+        Assert.Equal(1, raised);
+        source.BeginFrame(1);
+        Assert.Equal(7, source[0]);
+    }
+
+    [Fact]
+    public void FailedSortRestoresArrivalOrderAndAllowsLaterFrames()
+    {
+        var source = new StreamingTableSource<int>();
+        var column = TableColumn<int>.Of("Number", static row => row,
+            comparer: Comparer<int>.Create(static (_, _) => throw new InvalidOperationException()));
+        source.AppendRange([3, 1, 2]);
+        source.BeginFrame(1);
+        source.ApplySort([new TableSort(column)]);
+        Assert.Throws<InvalidOperationException>(() => source.BeginFrame(2));
+        source.BeginFrame(3);
+        Assert.Equal([3, 1, 2], Enumerable.Range(0, 3).Select(i => source[i]));
+        Assert.Equal(1, source.IndexOf(new RowIdentity("1")));
+    }
+
+    [Fact]
+    public void DescendingSortHandlesMinimumComparisonResult()
+    {
+        var source = new StreamingTableSource<int>();
+        var column = TableColumn<int>.Of("Number", static row => row,
+            comparer: Comparer<int>.Create(static (a, b) => a < b ? int.MinValue : a > b ? 1 : 0));
+        source.AppendRange([1, 3, 2]);
+        source.ApplySort([new TableSort(column, TableSortDirection.Descending)]);
+        source.BeginFrame(1);
+        Assert.Equal([3, 2, 1], Enumerable.Range(0, 3).Select(i => source[i]));
+    }
+
+    [Fact]
+    public void PublishingSortedCappedRowsAllocatesNothingAfterWarmup()
+    {
+        var source = new StreamingTableSource<int>(100);
+        var column = TableColumn<int>.Of("Number", static row => row);
+        source.AppendRange(Enumerable.Range(0, 100));
+        source.ApplySort([new TableSort(column)]);
+        source.BeginFrame(1);
+        var frame = 1L;
+        var allocated = AllocationProbe.Steady(() =>
+        {
+            source.Append(5);
+            source.BeginFrame(++frame);
+        });
+        Assert.Equal(0, allocated);
+    }
+
+    static IEnumerable<int> FailingRows()
+    {
+        yield return 7;
+        throw new InvalidOperationException();
     }
 
     [Fact]

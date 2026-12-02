@@ -171,9 +171,17 @@ public sealed class TableState
 
         _frameStamp = frame;
         source.BeginFrame(frame);
+        CaptureSourceSnapshot(source, replaced);
+    }
+
+    void CaptureSourceSnapshot<TRow>(ITableViewSource<TRow> source, bool replaced)
+    {
         FrameRowCount = source.RowCount;
         FrameLoading = source.IsLoading;
-        if (replaced || FrameRowCount != _lastCount)
+        var stream = source as StreamingTableSource<TRow>;
+        var expired = stream is not null && stream.FirstRetainedSequence > StreamFirst;
+        var reordered = stream is not null && stream.SortVersion != StreamSortVersion;
+        if (replaced || FrameRowCount != _lastCount || expired || reordered)
         {
             Interlocked.Increment(ref _sourceVersion);
         }
@@ -183,7 +191,7 @@ public sealed class TableState
         if (version != FrameSourceVersion)
         {
             FrameSourceVersion = version;
-            Selection.Reconcile(source);
+            Selection.Reconcile(source, expired);
         }
     }
 
@@ -191,7 +199,11 @@ public sealed class TableState
 
     void Bind<TRow>(Gui gui, ITableViewSource<TRow> source)
     {
+        Cache.InvalidateRows();
         _unbind?.Invoke();
+        StreamSource = null;
+        StreamFirst = 0;
+        StreamSortVersion = 0;
         var relay = new InvalidationRelay(gui, this);
         source.Invalidated += relay.Handle;
         _source = source;
@@ -226,6 +238,18 @@ public sealed class TableState
 
     /// <summary>Vertical scroll offset of the body.</summary>
     internal float FrameScrollY { get; set; }
+
+    internal object? StreamSource;
+    internal long StreamFirst;
+    internal int StreamCount;
+    internal float StreamStride;
+    internal bool FollowingTail = true;
+    internal long StreamAnchorSequence;
+    internal float StreamAnchorOffset;
+    internal long StreamSortVersion;
+    internal bool StreamHadSortedRows;
+    internal bool StreamFollowEnabled;
+    internal bool StreamLoading;
 
     /// <summary>The body's viewport width inside its padding; columns share it.</summary>
     internal float FrameViewportWidth { get; set; } = 800f;

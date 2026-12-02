@@ -91,8 +91,14 @@ public sealed class TableExpansion
         _rows.Count > 0 && _rows.TryGetValue(key, out var entry) && entry.Index == row ? entry.Height : 0f;
 
     /// <summary>The expanded rows with where they were last placed, copied so the table can resolve them while it edits.</summary>
-    internal KeyValuePair<string, int>[] Placed() =>
-        [.. _rows.Select(static pair => new KeyValuePair<string, int>(pair.Key, pair.Value.Index))];
+    internal void CopyPlacedTo(List<KeyValuePair<string, int>> rows)
+    {
+        rows.Clear();
+        foreach (var (key, entry) in _rows)
+        {
+            rows.Add(new KeyValuePair<string, int>(key, entry.Index));
+        }
+    }
 
     /// <summary>Records where a row is and how tall its details are, which does not change what the user chose.</summary>
     internal void Place(string key, int index, float height)
