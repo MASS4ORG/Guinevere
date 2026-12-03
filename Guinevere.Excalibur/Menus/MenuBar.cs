@@ -29,10 +29,13 @@ public static partial class ControlsExtensions
             FrameChecks.Clear();
         }
 
-        /// <summary>Starts a popup menu's frame on the build pass and snapshots its state.</summary>
+        /// <summary>
+        /// Starts a popup menu's frame on the build pass and snapshots its state; a menu opened right after a key press
+        /// or controller action focuses its first row.
+        /// </summary>
         public void BeginPopupFrame(Gui gui, string id, bool isOpen)
         {
-            Menu.BeginPopupFrame(gui, id, isOpen);
+            Menu.BeginPopupFrame(gui, id, isOpen, gui.IsKeyboardDriven);
             FrameChecks.Clear();
         }
     }
@@ -140,7 +143,7 @@ public static partial class ControlsExtensions
         if (RenderCompactMenuToggle(gui, label, side, fontSize) && builder.Menus.Count > 0)
         {
             state.Menu.Expanded = true;
-            state.Menu.OpenTitle(0);
+            state.Menu.OpenTitle(0, gui.IsKeyboardDriven);
         }
     }
 
@@ -239,7 +242,8 @@ public static partial class ControlsExtensions
                 gui.RequestFocus(FocusReason.Mouse);
             }
 
-            state.Menu.UpdateTitle(index, hovered, clicked || MenuKeyboardActivated(gui));
+            var viaKeyboard = !clicked && TitleKeyboardOpened(gui, state.Menu.FrameOpenIndex == index);
+            state.Menu.UpdateTitle(index, hovered, clicked || viaKeyboard, viaKeyboard);
             PublishMenuSemantics(gui, menu.Title.Label ?? "", true, false, ControlRole.Menu);
         }
 
@@ -248,6 +252,10 @@ public static partial class ControlsExtensions
 
     static bool MenuKeyboardActivated(Gui gui) => gui.HasFocus()
         && (gui.IsAcceptPressed);
+
+    /// <summary>Whether Accept toggles the focused title, or Down opens it while it is closed.</summary>
+    static bool TitleKeyboardOpened(Gui gui, bool isOpen) => MenuKeyboardActivated(gui)
+        || (!isOpen && gui.HasFocus() && gui.IsNavigationPressed(FocusDirection.Down));
 
     static void RenderMenuBarDropdown(Gui gui, MenuBarState state, MenuBarMenu menu, float fontSize, float padding)
     {

@@ -1,21 +1,5 @@
 namespace Guinevere;
 
-/// <summary>A component of an <see cref="Hsva"/> color, as edited by a one-dimensional strip.</summary>
-public enum HsvChannel
-{
-    /// <summary>Hue, around the color circle.</summary>
-    Hue,
-
-    /// <summary>Saturation, from gray to the pure hue.</summary>
-    Saturation,
-
-    /// <summary>Value, from black to full brightness.</summary>
-    Value,
-
-    /// <summary>Alpha, from transparent to opaque.</summary>
-    Alpha
-}
-
 /// <summary>
 /// The two-dimensional surface of a color picker, such as a saturation/value square or a hue wheel. Implement it to
 /// add a shape to <see cref="ControlsExtensions.ColorArea"/>; the area handles input, focus and the cursor ring.
@@ -75,15 +59,10 @@ public static class ColorPickerShapes
             ColorPaint.FillGradient(gui, rect, Color.Black, new Color(Color.Black, 0f), vertical: true);
         }
 
-        public Vector2 Cursor(Rect rect, Hsva value) =>
-            new(rect.X + Math.Clamp(value.S, 0f, 1f) * rect.W, rect.Y + (1f - Math.Clamp(value.V, 0f, 1f)) * rect.H);
+        public Vector2 Cursor(Rect rect, Hsva value) => ColorPickerGeometry.SaturationValuePoint(rect, value);
 
         public Hsva Pick(Rect rect, Vector2 point, Hsva value) =>
-            value with
-            {
-                S = rect.W > 0 ? Math.Clamp((point.X - rect.X) / rect.W, 0f, 1f) : value.S,
-                V = rect.H > 0 ? 1f - Math.Clamp((point.Y - rect.Y) / rect.H, 0f, 1f) : value.V
-            };
+            ColorPickerGeometry.PickSaturationValue(rect, point, value);
     }
 
     sealed class HueWheel : IColorPickerShape
@@ -98,40 +77,14 @@ public static class ColorPickerShapes
                 return;
             }
 
-            var (center, radius) = Disc(rect);
+            var (center, radius) = ColorPickerGeometry.WheelDisc(rect);
             ColorPaint.FillHueWheel(gui, center, radius);
             ColorPaint.FillRadial(gui, center, radius, Color.White, new Color(Color.White, 0f));
             gui.DrawCircle(center, radius, new Color(Color.Black, 1f - Math.Clamp(value.V, 0f, 1f)));
         }
 
-        public Vector2 Cursor(Rect rect, Hsva value)
-        {
-            var (center, radius) = Disc(rect);
-            var angle = value.H * MathF.PI / 180f;
-            var distance = Math.Clamp(value.S, 0f, 1f) * radius;
-            return center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-        }
+        public Vector2 Cursor(Rect rect, Hsva value) => ColorPickerGeometry.WheelPoint(rect, value);
 
-        public Hsva Pick(Rect rect, Vector2 point, Hsva value)
-        {
-            var (center, radius) = Disc(rect);
-            var offset = point - center;
-            var distance = offset.Length();
-            if (radius <= 0)
-            {
-                return value;
-            }
-
-            if (distance < 0.0001f)
-            {
-                return value with { S = 0f };
-            }
-
-            var hue = MathF.Atan2(offset.Y, offset.X) * 180f / MathF.PI;
-            return value with { H = hue < 0 ? hue + 360f : hue, S = Math.Min(1f, distance / radius) };
-        }
-
-        static (Vector2 Center, float Radius) Disc(Rect rect) =>
-            (new Vector2(rect.X + rect.W / 2f, rect.Y + rect.H / 2f), Math.Max(0f, Math.Min(rect.W, rect.H) / 2f));
+        public Hsva Pick(Rect rect, Vector2 point, Hsva value) => ColorPickerGeometry.PickWheel(rect, point, value);
     }
 }

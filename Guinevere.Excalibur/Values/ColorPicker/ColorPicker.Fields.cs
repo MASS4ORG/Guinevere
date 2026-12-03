@@ -79,7 +79,7 @@ public static partial class ControlsExtensions
     static Hsva ApplyTypedHex(ColorHexState state, string text, Hsva value, bool alpha)
     {
         state.Draft = text;
-        return HexDigits(text) is 6 or 8 && TryParseColorText(text, out var typed)
+        return ColorText.HexDigitCount(text) is 6 or 8&& TryParseColorText(text, out var typed)
             ? Hsva.Sync(value, KeepAlpha(typed, value, alpha))
             : value;
     }
@@ -138,40 +138,7 @@ public static partial class ControlsExtensions
     /// <param name="text">The text to parse.</param>
     /// <param name="color">The parsed color.</param>
     /// <returns>Whether the text holds a color.</returns>
-    public static bool TryParseColorText(string? text, out Color color)
-    {
-        color = default;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-
-        var span = text.AsSpan().Trim().Trim("\"'`").Trim();
-        if (span.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-        {
-            span = span[2..];
-        }
-
-        return Color.TryParseHex(span.ToString(), out color);
-    }
-
-    static int HexDigits(string text)
-    {
-        var count = 0;
-        foreach (var c in text)
-        {
-            if (Uri.IsHexDigit(c))
-            {
-                count++;
-            }
-            else if (c != '#' && !char.IsWhiteSpace(c))
-            {
-                return -1;
-            }
-        }
-
-        return count;
-    }
+    public static bool TryParseColorText(string? text, out Color color) => ColorText.TryParse(text, out color);
 
     /// <summary>
     /// One number field per channel of <paramref name="mode"/>, plus alpha in [0, 255]; a committed edit rebuilds the

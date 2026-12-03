@@ -76,18 +76,10 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var font = TextEditor.MeasuringFont(gui, fontSize);
-        var inner = gui.CurrentNode.InnerRect;
-
-        var start = Math.Clamp(state.SelectionStart, 0, text.Length);
-        var end = Math.Clamp(state.SelectionEnd, 0, text.Length);
-
-        var origin = TextEditor.TextOriginX(gui, font, text, inner);
-        var x1 = origin + TextEditor.MeasureWidth(font, text[..start]);
-        var x2 = origin + TextEditor.MeasureWidth(font, text[..end]);
-
-        gui.DrawRect(new Rect(x1, inner.Y, Math.Max(1f, x2 - x1), inner.H),
-            PartColor(gui, "selection", "background-color"));
+        if (TextGeometry.SelectionRect(gui, state, text, fontSize, gui.CurrentNode.InnerRect) is { } rect)
+        {
+            gui.DrawRect(rect, PartColor(gui, "selection", "background-color"));
+        }
     }
 
     /// <summary>Paints the selected run per line in a multi-line field, so text areas get the same highlight as inputs.</summary>
@@ -98,36 +90,11 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var font = TextEditor.MeasuringFont(gui, fontSize);
-        var lineHeight = fontSize * 1.2f;
-        var inner = gui.CurrentNode.InnerRect;
-
-        var start = Math.Clamp(state.SelectionStart, 0, text.Length);
-        var end = Math.Clamp(state.SelectionEnd, 0, text.Length);
-        if (start == end)
-        {
-            return;
-        }
-
-        var lines = text.Split('\n');
-        var (startRow, startCol) = TextEditor.LineAndColumn(lines, start);
-        var (endRow, endCol) = TextEditor.LineAndColumn(lines, end);
+        var rects = TextGeometry.SelectionRectsMultiline(gui, state, text, fontSize, gui.CurrentNode.InnerRect);
         var color = PartColor(gui, "selection", "background-color");
-
-        for (var row = startRow; row <= endRow && row < lines.Length; row++)
+        foreach (var rect in rects)
         {
-            var colStart = row == startRow ? startCol : 0;
-            var colEnd = row == endRow ? endCol : lines[row].Length;
-            if (colEnd <= colStart)
-            {
-                continue;
-            }
-
-            var x1 = inner.X + TextEditor.MeasureWidth(font, lines[row][..colStart]);
-            var x2 = inner.X + TextEditor.MeasureWidth(font, lines[row][..colEnd]);
-            var y = inner.Y + row * lineHeight;
-
-            gui.DrawRect(new Rect(x1, y, Math.Max(1f, x2 - x1), lineHeight), color);
+            gui.DrawRect(rect, color);
         }
     }
 
@@ -162,17 +129,8 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var font = TextEditor.MeasuringFont(gui, fontSize);
-        var textBeforeCursor = text.Substring(0, Math.Min(state.CursorPosition, text.Length));
-        var textWidth = TextEditor.MeasureWidth(font, textBeforeCursor);
-
-        var innerRect = gui.CurrentNode.InnerRect;
-        var cursorX = TextEditor.TextOriginX(gui, font, text, innerRect) + textWidth;
-        var cursorY1 = innerRect.Y;
-        var cursorY2 = innerRect.Y + innerRect.H;
-
-        gui.DrawRect(new Rect(cursorX, cursorY1, 1.5f, cursorY2 - cursorY1),
-            gui.CurrentNodeScope.Get<LayoutNodeScopeTextColor>().Value);
+        var rect = TextGeometry.CaretRect(gui, state, text, fontSize, gui.CurrentNode.InnerRect);
+        gui.DrawRect(rect, gui.CurrentNodeScope.Get<LayoutNodeScopeTextColor>().Value);
     }
 
     static void DrawCursorMultiline(Gui gui, TextEditState state, string text, float fontSize)
@@ -182,44 +140,16 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var (line, column, lineText) = CaretLineAndColumn(text, state.CursorPosition);
-        var lineHeight = fontSize * 1.2f;
-        var inner = gui.CurrentNode.InnerRect;
-        var cursorY = line * lineHeight + 2;
-        if (cursorY < 0 || cursorY >= inner.Height)
-        {
-            return;
-        }
-
         // Drawn straight into the area rather than into a caret node: a node built only in the render pass never
         // takes part in layout, so it had no size and the caret never showed.
-        var textWidth = TextEditor.MeasureWidth(TextEditor.MeasuringFont(gui, fontSize), lineText[..column]);
-        gui.DrawRect(new Rect(inner.X + textWidth, inner.Y + cursorY, 2, Math.Max(2, lineHeight - 4)),
-            gui.CurrentNodeScope.Get<LayoutNodeScopeTextColor>().Value);
-    }
-
-    /// <summary>
-    /// The line and column a caret offset falls on in newline-separated text, clamped to the text; the column
-    /// is at most the line's length.
-    /// </summary>
-    internal static (int Line, int Column, string LineText) CaretLineAndColumn(string text, int position)
-    {
-        var lineStart = 0;
-        var line = 0;
-        while (true)
+        if (TextGeometry.CaretRectMultiline(gui, state, text, fontSize, gui.CurrentNode.InnerRect) is { } rect)
         {
-            var lineEnd = text.IndexOf('\n', lineStart);
-            var isLast = lineEnd < 0;
-            var lineText = isLast ? text[lineStart..] : text[lineStart..lineEnd];
-            if (isLast || position <= lineEnd)
-            {
-                return (line, Math.Clamp(position - lineStart, 0, lineText.Length), lineText);
-            }
-
-            lineStart = lineEnd + 1;
-            line++;
+            gui.DrawRect(rect, gui.CurrentNodeScope.Get<LayoutNodeScopeTextColor>().Value);
         }
     }
+
+    internal static (int Line, int Column, string LineText) CaretLineAndColumn(string text, int position) =>
+        TextGeometry.LineAndColumn(text, position);
 
     /// <summary>
     /// A single-line text field styled by the <c>input</c> rules of the GUI's sheets (<c>:focus</c>,

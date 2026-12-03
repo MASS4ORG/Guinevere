@@ -1,8 +1,8 @@
 namespace Guinevere;
 
 /// <summary>
-/// Gradient and checkerboard painting shared by the color picker parts and by custom <see cref="IColorPickerShape"/>
-/// implementations. Call only in the render pass.
+/// Gradient and checkerboard painting shared by color picker parts and custom picker shapes. Call only in the render
+/// pass.
 /// </summary>
 public static class ColorPaint
 {
@@ -79,22 +79,20 @@ public static class ColorPaint
                 SKShaderTileMode.Clamp));
     }
 
-    /// <summary>
-    /// Fills <paramref name="rect"/> with the checkerboard drawn under translucent colors, in the current node's
-    /// <c>checker</c> part colors (<c>background-color</c> and <c>color</c>).
-    /// </summary>
+    /// <summary>Fills <paramref name="rect"/> with the checkerboard drawn under translucent colors.</summary>
     /// <param name="gui">The GUI drawing into the current node.</param>
     /// <param name="rect">The area to fill.</param>
-    /// <param name="cell">Side of one square.</param>
-    public static void FillChecker(Gui gui, Rect rect, float cell = 6f)
+    /// <param name="background">Color of the squares left unfilled.</param>
+    /// <param name="squares">Color of the alternating squares.</param>
+    /// <param name="cell">Side of one square, at least 2.</param>
+    public static void FillChecker(Gui gui, Rect rect, Color background, Color squares, float cell = 6f)
     {
         if (gui.Pass != Pass.Pass2Render || rect.W <= 0 || rect.H <= 0)
         {
             return;
         }
 
-        var style = gui.ResolvePart("checker");
-        gui.DrawRect(rect, style.GetColor("background-color") ?? Color.White);
+        gui.DrawRect(rect, background);
         cell = Math.Max(2f, cell);
         var builder = new SKPathBuilder();
         for (var y = 0; y * cell < rect.H; y++)
@@ -106,9 +104,9 @@ public static class ColorPaint
             }
         }
 
-        var squares = new PathShape(builder.Detach());
-        squares.SolidColor(style.GetColor("color") ?? Color.LightGray);
-        gui.DrawShape(Vector2.Zero, squares);
+        var shape = new PathShape(builder.Detach());
+        shape.SolidColor(squares);
+        gui.DrawShape(Vector2.Zero, shape);
     }
 
     static void Shade(Shape shape, SKShader shader)

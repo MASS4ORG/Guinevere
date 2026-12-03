@@ -6,8 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-- Added: headless popup, menu and toast #96
+- Added: more headless controls #96
 - Added: Streaming table retention, follow-tail, and snapshot sorting #246
+- Changed: keyboard-opened menus focus their first item
 
 ## [7.1.0] - 2026-12-01
 

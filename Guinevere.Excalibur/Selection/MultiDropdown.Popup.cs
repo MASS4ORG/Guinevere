@@ -161,13 +161,16 @@ public static partial class ControlsExtensions
 
             state.Active = position;
             gui.RequestFocus($"{id}/list", FocusReason.Mouse);
-            QueueChoice(state, options[index], !state.Checked[index] || state.Mixed[index], multiple);
+            QueueChoice(state, ToggleChoice(state, options[index], index, multiple), multiple);
         }
     }
 
-    static void QueueChoice<T>(ChoiceState<T> state, T item, bool selected, bool multiple)
+    static SelectionChange<T> ToggleChoice<T>(ChoiceState<T> state, T item, int index, bool multiple) =>
+        SelectionModel.Toggle(item, state.Checked[index], state.Mixed[index], multiple);
+
+    static void QueueChoice<T>(ChoiceState<T> state, SelectionChange<T> change, bool multiple)
     {
-        state.Pending.Add(new SelectionChange<T>(item, !multiple || selected));
+        state.Pending.Add(change);
         if (!multiple)
         {
             state.RequestedOpen = false;
@@ -226,7 +229,7 @@ public static partial class ControlsExtensions
         }
 
         var index = state.Filtered[state.Active];
-        QueueChoice(state, options[index], !state.Checked[index] || state.Mixed[index], multiple);
+        QueueChoice(state, ToggleChoice(state, options[index], index, multiple), multiple);
     }
 
     static bool ChoiceOwnsFocus(Gui gui, string id) => gui.Focus.ActiveScopeId == $"{id}/focus"

@@ -491,6 +491,71 @@ public class FocusManagerTests
         Assert.Equal("left", focusManager.CurrentFocusedId);
     }
 
+    /// <summary>Sequential navigation walks registration order and wraps at both ends.</summary>
+    [Fact]
+    public void NavigateSequentialWrapsInBothDirections()
+    {
+        var focus = new FocusManager();
+        Frame(() => focus.RequestFocus("a"));
+
+        Frame(() => focus.Navigate(FocusDirection.Previous));
+        Frame(() => { });
+        Assert.Equal("c", focus.CurrentFocusedId);
+
+        Frame(() => focus.Navigate(FocusDirection.Next));
+        Frame(() => { });
+        Assert.Equal("a", focus.CurrentFocusedId);
+
+        Frame(() => focus.Navigate(FocusDirection.Next));
+        Frame(() => { });
+        Assert.Equal("b", focus.CurrentFocusedId);
+
+        void Frame(Action act)
+        {
+            focus.EndFrame();
+            focus.BeginFrame();
+            focus.RegisterFocusableControl("a");
+            focus.RegisterFocusableControl("b");
+            focus.RegisterFocusableControl("c");
+            act();
+        }
+    }
+
+    /// <summary>Explicit previous links win over registration order and links to missing controls are ignored.</summary>
+    [Fact]
+    public void SetNavigationLinksControlsPreviousTarget()
+    {
+        var focus = new FocusManager();
+        Frame(() => focus.RequestFocus("b"));
+
+        Frame(() =>
+        {
+            focus.SetNavigationLinks("missing", "a", "c");
+            focus.SetNavigationLinks("b", previousId: "c");
+            focus.Navigate(FocusDirection.Previous);
+        });
+        Frame(() => { });
+        Assert.Equal("c", focus.CurrentFocusedId);
+
+        Frame(() =>
+        {
+            focus.SetNavigationLinks("c", nextId: "gone");
+            focus.Navigate(FocusDirection.Next);
+        });
+        Frame(() => { });
+        Assert.Equal("a", focus.CurrentFocusedId);
+
+        void Frame(Action act)
+        {
+            focus.EndFrame();
+            focus.BeginFrame();
+            focus.RegisterFocusableControl("a");
+            focus.RegisterFocusableControl("b");
+            focus.RegisterFocusableControl("c");
+            act();
+        }
+    }
+
     /// <summary>A control that uses the arrow keys keeps focus when they are pressed.</summary>
     [Fact]
     public void ArrowKeysDoNotMoveFocusAwayFromAControlThatClaimsThem()

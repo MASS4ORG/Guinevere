@@ -230,7 +230,7 @@ public static partial class ControlsExtensions
             if (ChoicePressed(gui, enabled))
             {
                 gui.RequestFocus(FocusReason.Mouse);
-                QueueChoice(state, option, !checkedValue || isMixed, multiple);
+                QueueChoice(state, SelectionModel.Toggle(option, checkedValue, isMixed, multiple), multiple);
             }
         }
     }
@@ -282,7 +282,7 @@ public static partial class ControlsExtensions
 
             gui.RequestFocus(FocusReason.Mouse);
             var next = NextEnumIndex(values, current, step);
-            QueueChoice(state, values[next], true, false);
+            QueueChoice(state, new SelectionChange<Enum>(values[next], true), multiple: false);
         }
     }
 

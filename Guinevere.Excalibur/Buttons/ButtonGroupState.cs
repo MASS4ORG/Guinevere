@@ -93,34 +93,11 @@ sealed class ButtonGroupState
     /// The enabled item reached from <paramref name="from"/> by <paramref name="step"/> (+1 or -1) while wrapping at
     /// the ends, or -1 when no item is enabled.
     /// </summary>
-    internal static int NextEnabled(ReadOnlySpan<bool> enabled, int from, int step)
-    {
-        for (var offset = 1; offset <= enabled.Length; offset++)
-        {
-            var index = ((from + (offset * step)) % enabled.Length + enabled.Length) % enabled.Length;
-            if (enabled[index])
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
+    internal static int NextEnabled(ReadOnlySpan<bool> enabled, int from, int step) =>
+        RovingFocus.NextEnabled(enabled, from, step);
 
     /// <summary>The first or last enabled item, or -1 when none is enabled.</summary>
-    internal static int EdgeEnabled(ReadOnlySpan<bool> enabled, bool last)
-    {
-        for (var i = 0; i < enabled.Length; i++)
-        {
-            var index = last ? enabled.Length - 1 - i : i;
-            if (enabled[index])
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
+    internal static int EdgeEnabled(ReadOnlySpan<bool> enabled, bool last) => RovingFocus.EdgeEnabled(enabled, last);
 
     /// <summary>
     /// Moves the tab stop with the arrows along the group's axis, Home and End; the cross-axis arrows are left to
@@ -128,7 +105,7 @@ sealed class ButtonGroupState
     /// </summary>
     void OnKey(KeyDownEvent e)
     {
-        var next = TargetFor(e.Key);
+        var next = RovingFocus.TargetFor(e.Key, Vertical, Enabled, Active);
         if (next < 0)
         {
             return;
@@ -139,29 +116,4 @@ sealed class ButtonGroupState
         e.PreventDefault();
         e.StopPropagation();
     }
-
-    /// <summary>The item <paramref name="key"/> moves the tab stop to, or -1 when the group leaves the key alone.</summary>
-    int TargetFor(KeyboardKey key)
-    {
-        var step = AxisStep(key);
-        if (step != 0)
-        {
-            return NextEnabled(Enabled, Active, step);
-        }
-
-        return key switch
-        {
-            KeyboardKey.Home => EdgeEnabled(Enabled, last: false),
-            KeyboardKey.End => EdgeEnabled(Enabled, last: true),
-            _ => -1
-        };
-    }
-
-    /// <summary>-1 or +1 for the previous or next arrow along the group's axis, otherwise 0.</summary>
-    int AxisStep(KeyboardKey key) => (key, Vertical) switch
-    {
-        (KeyboardKey.Left, false) or (KeyboardKey.Up, true) => -1,
-        (KeyboardKey.Right, false) or (KeyboardKey.Down, true) => 1,
-        _ => 0
-    };
 }

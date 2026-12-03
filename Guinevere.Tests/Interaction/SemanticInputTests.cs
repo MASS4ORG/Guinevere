@@ -68,6 +68,32 @@ public class SemanticInputTests
         Assert.Equal(InputDeviceKind.KeyboardMouse, harness.Gui.ActiveInputDevice.Kind);
     }
 
+    [Fact]
+    public void KeyboardDrivenFollowsTheLatestKeyControllerOrPointerActivity()
+    {
+        using var harness = new FrameHarness();
+        harness.Frame(static _ => { });
+        Assert.False(harness.Gui.IsKeyboardDriven);
+
+        harness.Input.PressKey(KeyboardKey.Tab);
+        harness.Frame(static _ => { });
+        Assert.True(harness.Gui.IsKeyboardDriven);
+        harness.Input.ReleaseKey(KeyboardKey.Tab);
+        harness.Frame(static _ => { });
+        Assert.True(harness.Gui.IsKeyboardDriven);
+
+        harness.Input.MoveTo(new Vector2(50, 50));
+        harness.Frame(static _ => { });
+        Assert.False(harness.Gui.IsKeyboardDriven);
+
+        var source = Substitute.For<ISemanticInputCapability>();
+        source.ActiveDevice.Returns(new InputDevice("pad", InputDeviceKind.Controller));
+        source.IsPressed(SemanticAction.Accept).Returns(true);
+        harness.Gui.Platform.Register(source);
+        harness.Frame(static _ => { });
+        Assert.True(harness.Gui.IsKeyboardDriven);
+    }
+
     [Theory]
     [InlineData(FocusDirection.Left, -10, 0)]
     [InlineData(FocusDirection.Right, 10, 0)]

@@ -26,6 +26,8 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
     List<Rect> _titleRects = [];
     List<Rect> _frameTitleRects = [];
     Vector2 _previousMouse;
+    bool _popupOpen;
+    bool _keyboardOpenPending;
 
     /// <summary>The open top-level menu, or -1 when none is open; a popup menu is open at index 0.</summary>
     public int OpenIndex { get; set; } = -1;
@@ -61,13 +63,13 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
     public Rect FrameBarRect { get; private set; }
 
     /// <summary>
-    /// Snapshots the live state for both passes, clears the panel rects and drops keyboard mode on mouse motion.
+    /// Snapshots the live state for both passes, clears the panel rects and drops keyboard mode when the pointer moves
+    /// over a menu panel or a menu bar title.
     /// </summary>
     public void BeginFrame(Gui gui, string scopeId)
     {
-        _submenuRects.Clear();
         var mouse = gui.LocalMousePosition;
-        if (Vector2.DistanceSquared(mouse, _previousMouse) > MotionEpsilon)
+        if (Vector2.DistanceSquared(mouse, _previousMouse) > MotionEpsilon && PointerOverMenu(gui))
         {
             KeyboardActive = false;
             if (gui.Focus.ClearFocusInScope($"{scopeId}/focus"))
@@ -76,6 +78,7 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
             }
         }
 
+        _submenuRects.Clear();
         _previousMouse = mouse;
         FrameOpenIndex = OpenIndex;
         FrameKeyboardActive = KeyboardActive;
@@ -88,9 +91,10 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
     }
 
     /// <summary>
-    /// Starts a popup menu's frame on the build pass: closed menus reset, open ones show their root menu.
+    /// Starts a popup menu's frame on the build pass: closed menus reset, open ones show their root menu. When the
+    /// menu opens this frame by keyboard or gamepad, <paramref name="viaKeyboard"/> selects its first row.
     /// </summary>
-    public void BeginPopupFrame(Gui gui, string scopeId, bool isOpen)
+    public void BeginPopupFrame(Gui gui, string scopeId, bool isOpen, bool viaKeyboard = false)
     {
         if (gui.Pass != Pass.Pass1Build)
         {
@@ -101,7 +105,13 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
         {
             Reset();
         }
+        else if (!_popupOpen && viaKeyboard)
+        {
+            KeyboardActive = true;
+            _keyboardOpenPending = true;
+        }
 
+        _popupOpen = isOpen;
         OpenIndex = isOpen ? 0 : -1;
         BeginFrame(gui, scopeId);
     }
@@ -112,23 +122,29 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
         OpenIndex = -1;
         KeyboardActive = false;
         Expanded = false;
+        _keyboardOpenPending = false;
         _keyboardPath.Clear();
         _branches.Clear();
     }
 
-    /// <summary>Opens the top-level menu at <paramref name="index"/> with a clean keyboard and hover state.</summary>
-    public void OpenTitle(int index)
+    /// <summary>
+    /// Opens the top-level menu at <paramref name="index"/> with a clean hover state; opened
+    /// <paramref name="viaKeyboard"/>, it selects its first row once the keyboard is handled.
+    /// </summary>
+    public void OpenTitle(int index, bool viaKeyboard = false)
     {
         OpenIndex = index;
         _branches.Clear();
         _keyboardPath.Clear();
-        KeyboardActive = false;
+        KeyboardActive = viaKeyboard;
+        _keyboardOpenPending = viaKeyboard;
     }
 
     /// <summary>
     /// Applies a title's input: activating toggles its menu, and hovering switches to it while another menu is open.
+    /// <paramref name="viaKeyboard"/> says the activation came from the keyboard or a gamepad.
     /// </summary>
-    public void UpdateTitle(int index, bool hovered, bool activated)
+    public void UpdateTitle(int index, bool hovered, bool activated, bool viaKeyboard = false)
     {
         var open = FrameOpenIndex == index;
         if (activated && open)
@@ -137,7 +153,7 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
         }
         else if (activated || (FrameOpenIndex >= 0 && !open && hovered))
         {
-            OpenTitle(index);
+            OpenTitle(index, activated && viaKeyboard);
         }
     }
 
@@ -201,6 +217,11 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
         }
 
         var items = ResolveKeyboardMenu(root);
+        if (SelectFirstOnKeyboardOpen(items))
+        {
+            return null;
+        }
+
         StepKeyboard(gui, items);
         if (_keyboardPath.Count == 0)
         {
@@ -348,6 +369,25 @@ public sealed class MenuBehavior(float switchDelay = MenuBehavior.DefaultSwitchD
         index >= 0 && index < items.Count && items[index].IsEnabled && HasSubmenu(items[index]);
 
     bool PointerInPanel(Gui gui) => _submenuRects.Any(gui.IsPointerIn);
+
+    bool PointerOverMenu(Gui gui) => PointerInPanel(gui) || _titleRects.Any(gui.IsPointerIn);
+
+    bool SelectFirstOnKeyboardOpen(IReadOnlyList<IMenuItem> items)
+    {
+        if (!_keyboardOpenPending)
+        {
+            return false;
+        }
+
+        _keyboardOpenPending = false;
+        KeyboardActive = true;
+        if (_keyboardPath.Count == 0)
+        {
+            _keyboardPath.Add(NextSelectableIndex(items, -1, 1));
+        }
+
+        return true;
+    }
 
     bool CloseAll()
     {

@@ -32,6 +32,7 @@ public class MenuBehaviorTests
         {
             menu.BeginPopupFrame(g, "menu", isOpen: true);
             result = menu.ResolveBranch(g, "menu", HoverMenu, HoverPanel, hovered, 0);
+            menu.AddSubmenuRect(HoverPanel);
         }), seconds);
         return result;
     }
@@ -242,6 +243,121 @@ public class MenuBehaviorTests
 
         Assert.False(menu.KeyboardActive);
         Assert.False(menu.FrameKeyboardActive);
+    }
+
+    [Fact]
+    public void AMenuOpenedByKeyboardSelectsItsFirstSelectableRow()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+
+        menu.OpenTitle(0, viaKeyboard: true);
+
+        Assert.True(menu.KeyboardActive);
+        Assert.Null(Press(h, menu));
+        Assert.Equal([0], menu.KeyboardPath);
+        Assert.True(menu.IsKeyboardTarget(0, 0));
+
+        Press(h, menu, KeyboardKey.Down);
+        Assert.Equal([3], menu.KeyboardPath);
+    }
+
+    [Fact]
+    public void AKeyboardOpenOverARowSetWithNothingSelectableSelectsNothing()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+        menu.OpenTitle(0, viaKeyboard: true);
+        IReadOnlyList<IMenuItem> disabled = [new Item("x", IsEnabled: false)];
+
+        h.Frame(BehaviorHarness.RenderPass(g => Assert.Null(menu.HandleKeyboard(g, disabled))));
+
+        Assert.Equal([-1], menu.KeyboardPath);
+    }
+
+    [Fact]
+    public void APointerOpenedMenuSelectsNoRow()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+
+        menu.OpenTitle(0);
+
+        Assert.False(menu.KeyboardActive);
+        Press(h, menu);
+        Assert.Empty(menu.KeyboardPath);
+        Assert.False(menu.KeyboardActive);
+    }
+
+    [Fact]
+    public void ActivatingATitleByKeyboardOpensItWithTheFirstRowSelectedButHoverDoesNot()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+
+        menu.UpdateTitle(0, hovered: false, activated: true, viaKeyboard: true);
+        Press(h, menu);
+        Assert.Equal([0], menu.KeyboardPath);
+
+        Snapshot(h, menu);
+        menu.UpdateTitle(1, hovered: true, activated: false, viaKeyboard: true);
+        Press(h, menu);
+
+        Assert.Equal(1, menu.OpenIndex);
+        Assert.Empty(menu.KeyboardPath);
+        Assert.False(menu.KeyboardActive);
+    }
+
+    [Fact]
+    public void APopupOpenedByKeyboardSelectsItsFirstRowOnlyWhenItOpens()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+        void Begin(bool isOpen, bool viaKeyboard) =>
+            h.Frame(BehaviorHarness.BuildPass(g => menu.BeginPopupFrame(g, "popup", isOpen, viaKeyboard)));
+
+        Begin(isOpen: false, viaKeyboard: true);
+        Press(h, menu);
+        Assert.Empty(menu.KeyboardPath);
+
+        Begin(isOpen: true, viaKeyboard: true);
+        Press(h, menu);
+        Assert.Equal([0], menu.KeyboardPath);
+        Press(h, menu, KeyboardKey.Down);
+        Begin(isOpen: true, viaKeyboard: true);
+        Press(h, menu);
+        Assert.Equal([3], menu.KeyboardPath);
+
+        Begin(isOpen: false, viaKeyboard: false);
+        Begin(isOpen: true, viaKeyboard: false);
+        Press(h, menu);
+        Assert.Empty(menu.KeyboardPath);
+        Assert.False(menu.KeyboardActive);
+    }
+
+    [Fact]
+    public void PointerMotionDropsKeyboardModeOnlyOverAMenuPanelOrTitle()
+    {
+        var h = new BehaviorHarness();
+        var menu = new MenuBehavior();
+        menu.SyncTitles(1);
+        menu.RecordTitle(0, new Rect(200, 0, 50, 20));
+        menu.Activate(C, 0, 3);
+        Assert.True(menu.KeyboardActive);
+        Resolve(h, menu, hovered: -1);
+
+        h.Mouse = new Vector2(350, 250);
+        Resolve(h, menu, hovered: -1);
+        Assert.True(menu.KeyboardActive);
+
+        h.Mouse = new Vector2(210, 10);
+        Resolve(h, menu, hovered: -1);
+        Assert.False(menu.KeyboardActive);
+
+        menu.Activate(C, 0, 3);
+        h.Mouse = new Vector2(20, 20);
+        Resolve(h, menu, hovered: -1);
+        Assert.False(menu.KeyboardActive);
     }
 
     [Fact]
