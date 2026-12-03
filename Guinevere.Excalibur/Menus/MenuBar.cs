@@ -13,55 +13,29 @@ public static partial class ControlsExtensions
     /// </summary>
     class MenuBarState
     {
-        public int OpenIndex { get; set; } = -1;
-        public bool KeyboardActive { get; set; }
+        /// <summary>The headless menu tree driver: open menu, keyboard path, hover intent and dismissal.</summary>
+        public MenuBehavior Menu { get; } = new();
 
-        /// <summary>An item ran its action during this frame's render pass; reported as the bar's click.</summary>
-        public bool Activated { get; set; }
-
-        public int FrameOpenIndex { get; set; } = -1;
-        public bool FrameKeyboardActive { get; set; }
-        public bool Expanded { get; set; }
-        public bool FrameExpanded { get; set; }
-        public List<int> KeyboardPath { get; set; } = [];
-        public List<int> FrameKeyboardPath { get; set; } = [];
-        public Dictionary<string, MenuBranch> Branches { get; } = [];
-        public Dictionary<string, int> FrameBranches { get; } = [];
         public Dictionary<string, bool> FrameChecks { get; } = [];
         public IReadOnlyList<string>? Classes { get; set; }
         public string? StyleId { get; set; }
         public string? PopupId { get; set; }
         public MenuAppearance Appearance { get; set; } = new(0f, 0f, 0f);
-        public Rect BarRect { get; set; }
-        public Rect FrameBarRect { get; set; }
-        public Vector2 PreviousMouse { get; set; }
-
-        public List<Rect> TitleRects { get; set; } = [];
-        public List<Rect> FrameTitleRects { get; set; } = [];
-        public List<Rect> SubmenuRects { get; set; } = [];
 
         /// <summary>Snapshots the live menu state for both passes.</summary>
         public void BeginFrame(Gui gui, string id)
         {
-            var mouse = gui.LocalMousePosition;
-            if (mouse != PreviousMouse)
-            {
-                KeyboardActive = false;
-                if (gui.Focus.ClearFocusInScope($"{id}/focus"))
-                {
-                    gui.RequestFrame();
-                }
-            }
+            Menu.BeginFrame(gui, id);
+            FrameChecks.Clear();
+        }
 
-            PreviousMouse = mouse;
-            FrameOpenIndex = OpenIndex;
-            FrameKeyboardActive = KeyboardActive;
-            FrameExpanded = Expanded;
-            FrameKeyboardPath = [.. KeyboardPath];
-            FrameTitleRects = [.. TitleRects];
-            FrameBarRect = BarRect;
-            Activated = false;
-            FrameBranches.Clear();
+        /// <summary>
+        /// Starts a popup menu's frame on the build pass and snapshots its state; a menu opened right after a key press
+        /// or controller action focuses its first row.
+        /// </summary>
+        public void BeginPopupFrame(Gui gui, string id, bool isOpen)
+        {
+            Menu.BeginPopupFrame(gui, id, isOpen, gui.IsKeyboardDriven);
             FrameChecks.Clear();
         }
     }
@@ -101,21 +75,20 @@ public static partial class ControlsExtensions
         var builder = new MenuBarBuilder();
         buildMenus(builder);
 
-        if (state.OpenIndex >= builder.Menus.Count)
+        if (state.Menu.OpenIndex >= builder.Menus.Count)
         {
-            state.OpenIndex = -1;
+            state.Menu.OpenIndex = -1;
         }
 
         if (gui.Pass == Pass.Pass1Build)
         {
-            state.SubmenuRects = [];
             state.BeginFrame(gui, id);
         }
 
         var bar = RenderMenuBar(gui, state, builder, fontSize, padding);
         RenderOpenMenuBar(gui, state, builder, id, fontSize, padding);
-        DismissMenuBarOutside(gui, state);
-        if (gui.Pass == Pass.Pass2Render && state.Activated)
+        state.Menu.DismissBarOutside(gui);
+        if (gui.Pass == Pass.Pass2Render && state.Menu.Activated)
         {
             bar.Raise(NodeSignals.Clicked);
         }
@@ -139,8 +112,7 @@ public static partial class ControlsExtensions
         {
             if (gui.Pass == Pass.Pass2Render)
             {
-                var bar = gui.CurrentNode.Rect;
-                state.BarRect = bar;
+                state.Menu.BarRect = gui.CurrentNode.Rect;
             }
 
             RenderMenuBarTitles(gui, state, builder, fontSize, padding);
@@ -152,12 +124,8 @@ public static partial class ControlsExtensions
     static void RenderMenuBarTitles(Gui gui, MenuBarState state, MenuBarBuilder builder, float fontSize,
         float padding)
     {
-        if (state.TitleRects.Count != builder.Menus.Count)
-        {
-            state.TitleRects = [.. builder.Menus.Select(static _ => new Rect())];
-        }
-
-        if (builder.CollapsedLabel is not null && !state.FrameExpanded)
+        state.Menu.SyncTitles(builder.Menus.Count);
+        if (builder.CollapsedLabel is not null && !state.Menu.FrameExpanded)
         {
             RenderCompactMenuBarToggle(gui, state, builder, builder.CollapsedLabel, fontSize);
         }
@@ -171,11 +139,11 @@ public static partial class ControlsExtensions
     static void RenderCompactMenuBarToggle(Gui gui, MenuBarState state, MenuBarBuilder builder, string label,
         float fontSize)
     {
-        var side = state.BarRect.H > 0 ? state.BarRect.H : gui.ControlStyle.FieldHeight;
+        var side = state.Menu.BarRect.H > 0 ? state.Menu.BarRect.H : gui.ControlStyle.FieldHeight;
         if (RenderCompactMenuToggle(gui, label, side, fontSize) && builder.Menus.Count > 0)
         {
-            state.Expanded = true;
-            OpenMenuBarTitle(state, 0);
+            state.Menu.Expanded = true;
+            state.Menu.OpenTitle(0, gui.IsKeyboardDriven);
         }
     }
 
@@ -243,12 +211,12 @@ public static partial class ControlsExtensions
     static void RenderOpenMenuBar(Gui gui, MenuBarState state, MenuBarBuilder builder, string id, float fontSize,
         float padding)
     {
-        if (state.FrameOpenIndex < 0)
+        if (state.Menu.FrameOpenIndex < 0)
         {
             return;
         }
 
-        var menu = builder.Menus[state.FrameOpenIndex];
+        var menu = builder.Menus[state.Menu.FrameOpenIndex];
         if (gui.Pass == Pass.Pass2Render)
         {
             HandleMenuKeyboard(gui, state, menu.Items);
@@ -259,26 +227,12 @@ public static partial class ControlsExtensions
         RenderMenuBarDropdown(gui, state, menu, fontSize, padding);
     }
 
-    static void DismissMenuBarOutside(Gui gui, MenuBarState state)
-    {
-        if (gui.Pass != Pass.Pass2Render || state.FrameOpenIndex < 0
-            || !gui.Input.IsMouseButtonPressed(MouseButton.Left))
-        {
-            return;
-        }
-
-        if (!state.TitleRects.Any(gui.IsPointerIn) && !state.SubmenuRects.Any(gui.IsPointerIn))
-        {
-            ResetMenuState(state);
-        }
-    }
-
     static void RenderMenuBarTitle(Gui gui, MenuBarState state, MenuBarMenu menu, int index, float padding)
     {
-        using var scope = gui.StyledNode("menu-title", modifiers: state.FrameOpenIndex == index ? OpenModifier : NoModifiers).ExpandHeight().Padding(padding, 0).AlignContentY(0.5f).Enter();
+        using var scope = gui.StyledNode("menu-title", modifiers: state.Menu.FrameOpenIndex == index ? OpenModifier : NoModifiers).ExpandHeight().Padding(padding, 0).AlignContentY(0.5f).Enter();
         if (gui.Pass == Pass.Pass2Render)
         {
-            state.TitleRects[index] = gui.CurrentNode.Rect;
+            state.Menu.RecordTitle(index, gui.CurrentNode.Rect);
             gui.RegisterFocusable(canReceiveFocus: true, isInteractable: true);
             var interaction = gui.GetInteractable();
             var hovered = interaction.OnHover();
@@ -288,7 +242,8 @@ public static partial class ControlsExtensions
                 gui.RequestFocus(FocusReason.Mouse);
             }
 
-            UpdateMenuBarTitle(state, index, hovered, clicked || MenuKeyboardActivated(gui));
+            var viaKeyboard = !clicked && TitleKeyboardOpened(gui, state.Menu.FrameOpenIndex == index);
+            state.Menu.UpdateTitle(index, hovered, clicked || viaKeyboard, viaKeyboard);
             PublishMenuSemantics(gui, menu.Title.Label ?? "", true, false, ControlRole.Menu);
         }
 
@@ -298,48 +253,13 @@ public static partial class ControlsExtensions
     static bool MenuKeyboardActivated(Gui gui) => gui.HasFocus()
         && (gui.IsAcceptPressed);
 
-    static void UpdateMenuBarTitle(MenuBarState state, int index, bool hovered, bool activated)
-    {
-        var open = state.FrameOpenIndex == index;
-        if (activated)
-        {
-            if (open)
-            {
-                ResetMenuState(state);
-            }
-            else
-            {
-                OpenMenuBarTitle(state, index);
-            }
-        }
-        else if (state.FrameOpenIndex >= 0 && !open && hovered)
-        {
-            OpenMenuBarTitle(state, index);
-        }
-    }
-
-    static void OpenMenuBarTitle(MenuBarState state, int index)
-    {
-        state.OpenIndex = index;
-        state.Branches.Clear();
-        state.KeyboardPath.Clear();
-        state.KeyboardActive = false;
-    }
+    /// <summary>Whether Accept toggles the focused title, or Down opens it while it is closed.</summary>
+    static bool TitleKeyboardOpened(Gui gui, bool isOpen) => MenuKeyboardActivated(gui)
+        || (!isOpen && gui.HasFocus() && gui.IsNavigationPressed(FocusDirection.Down));
 
     static void RenderMenuBarDropdown(Gui gui, MenuBarState state, MenuBarMenu menu, float fontSize, float padding)
     {
-        if (state.FrameOpenIndex >= state.FrameTitleRects.Count)
-        {
-            return;
-        }
-
-        var anchor = state.FrameTitleRects[state.FrameOpenIndex];
-        if (anchor.W <= 0 || anchor.H <= 0)
-        {
-            anchor = state.FrameBarRect;
-        }
-
-        if (anchor.W <= 0 || anchor.H <= 0)
+        if (DropdownAnchor(state.Menu) is not { } anchor)
         {
             return;
         }
@@ -348,6 +268,23 @@ public static partial class ControlsExtensions
             new Vector2(anchor.X, anchor.Y + anchor.H), depth: 0,
             fontSize, padding);
     }
+
+    /// <summary>
+    /// The rect an open menu hangs below: its title's, else the whole bar's when the title has no size yet, or null when
+    /// neither is known.
+    /// </summary>
+    internal static Rect? DropdownAnchor(MenuBehavior menu)
+    {
+        if (menu.FrameTitleRect(menu.FrameOpenIndex) is not { } title)
+        {
+            return null;
+        }
+
+        var anchor = HasSize(title) ? title : menu.FrameBarRect;
+        return HasSize(anchor) ? anchor : null;
+    }
+
+    static bool HasSize(Rect rect) => rect.W > 0 && rect.H > 0;
 
     static void RenderMenuGroup(Gui gui, MenuBarState state, string baseId, List<FlyoutItem> items,
         Vector2 position, int depth,
@@ -369,12 +306,12 @@ public static partial class ControlsExtensions
         var adjustedPosition = ConstrainToScreen(gui, position, menuWidth, menuHeight);
         var groupRect = new Rect(adjustedPosition.X, adjustedPosition.Y, menuWidth, menuHeight);
 
-        state.SubmenuRects.Add(groupRect);
+        state.Menu.AddSubmenuRect(groupRect);
 
         var mousePos = gui.LocalMousePosition;
-        var hoverIndex = HoveredRowIndex(items, groupRect, mousePos, itemHeight, separatorHeight);
+        var hoverIndex = MenuBehavior.HoveredRow(items, groupRect, mousePos, itemHeight, separatorHeight);
 
-        var openSubmenuIndex = ResolveMenuBranch(gui, state, baseId, items, groupRect, hoverIndex, depth);
+        var openSubmenuIndex = state.Menu.ResolveBranch(gui, baseId, items, groupRect, hoverIndex, depth);
 
         var nodeId = $"/menubar/{baseId}/v{depth}";
         var menuNode = gui.StyledNode("menu", state.Classes, depth == 0 ? state.PopupId ?? nodeId : nodeId);
@@ -396,7 +333,7 @@ public static partial class ControlsExtensions
 
         if (openSubmenuIndex >= 0 && items[openSubmenuIndex].Submenu is { } submenu)
         {
-            var rowOffset = RowOffset(items, openSubmenuIndex, itemHeight, separatorHeight);
+            var rowOffset = MenuBehavior.RowOffset(items, openSubmenuIndex, itemHeight, separatorHeight);
             RenderMenuGroup(gui, state, $"{baseId}/{items[openSubmenuIndex].Key}", submenu,
                 SubmenuPosition(gui, submenu, groupRect, rowOffset, fontSize, padding, appearance.MinWidth), depth + 1,
                 fontSize, padding, zIndex);
@@ -414,7 +351,7 @@ public static partial class ControlsExtensions
             return;
         }
         using var scope = gui.StyledNode("menu-item", id: $"{nodeId}/i{index}",
-            modifiers: MenuRowSelected(state, depth, index, false) ? ["highlighted"] : [], disabled: !item.Enabled)
+            modifiers: state.Menu.IsRowSelected(depth, index) ? ["highlighted"] : [], disabled: !item.Enabled)
             .Width(width).Height(itemHeight)
             .Padding(padding, 0).Direction(Axis.Horizontal).AlignContentY(0.5f).Enter();
         if (gui.Pass == Pass.Pass2Render)
@@ -443,7 +380,7 @@ public static partial class ControlsExtensions
     static void HandleMenuRow(Gui gui, MenuBarState state, FlyoutItem item, int index, int depth)
     {
         gui.RegisterFocusable(canReceiveFocus: item.Enabled, isInteractable: true, claimsArrowKeys: true);
-        if (IsKeyboardMenuTarget(state, index, depth))
+        if (state.Menu.IsKeyboardTarget(depth, index))
         {
             gui.RequestFocus(FocusReason.Keyboard);
         }
@@ -461,9 +398,6 @@ public static partial class ControlsExtensions
         }
     }
 
-    static bool IsKeyboardMenuTarget(MenuBarState state, int index, int depth) =>
-        state.KeyboardActive && state.KeyboardPath.Count == depth + 1 && state.KeyboardPath[depth] == index;
-
     static void PreviewMenuRow(FlyoutItem item)
     {
         if (item.Enabled)
@@ -471,10 +405,6 @@ public static partial class ControlsExtensions
             item.OnHover?.Invoke();
         }
     }
-
-    static bool MenuRowSelected(MenuBarState state, int depth, int index, bool hovered) => hovered
-        || (state.FrameKeyboardActive && state.FrameKeyboardPath.Count > depth
-            && state.FrameKeyboardPath[depth] == index);
 
     static void RenderMenuRowContent(Gui gui, MenuBarState state, FlyoutItem item, bool hasCheckColumn,
         float fontSize)
@@ -516,145 +446,12 @@ public static partial class ControlsExtensions
         }
     }
 
+    /// <summary>Applies keyboard navigation to the menu tree and runs the leaf row Accept activated, if any.</summary>
     static void HandleMenuKeyboard(Gui gui, MenuBarState state, List<FlyoutItem> root)
     {
-        if (gui.IsCancelPressed)
+        if (state.Menu.HandleKeyboard(gui, root) is FlyoutItem item)
         {
-            ResetMenuState(state);
-            return;
+            RunMenuItem(state, item);
         }
-
-        var items = KeyboardMenu(state, root);
-        StepMenuKeyboard(gui, state, items);
-        if (state.KeyboardPath.Count == 0)
-        {
-            return;
-        }
-
-        var index = state.KeyboardPath[^1];
-        if (index < 0 || index >= items.Count)
-        {
-            return;
-        }
-
-        HandleMenuKeyboardBranch(gui, state, items, index);
-    }
-
-    static void StepMenuKeyboard(Gui gui, MenuBarState state, List<FlyoutItem> items)
-    {
-        var down = gui.IsNavigationPressed(FocusDirection.Down);
-        var up = gui.IsNavigationPressed(FocusDirection.Up);
-        if (down || up)
-        {
-            state.KeyboardActive = true;
-            if (state.KeyboardPath.Count == 0)
-            {
-                state.KeyboardPath.Add(-1);
-            }
-
-            state.KeyboardPath[^1] = NextSelectableIndex(items, state.KeyboardPath[^1], down ? 1 : -1);
-        }
-    }
-
-    static void HandleMenuKeyboardBranch(Gui gui, MenuBarState state, List<FlyoutItem> items, int index)
-    {
-        if (gui.IsNavigationPressed(FocusDirection.Right) && items[index].HasSubmenu)
-        {
-            state.KeyboardActive = true;
-            state.KeyboardPath.Add(NextSelectableIndex(items[index].Submenu!, -1, 1));
-        }
-        else if (gui.IsNavigationPressed(FocusDirection.Left) && state.KeyboardPath.Count > 1)
-        {
-            state.KeyboardPath.RemoveAt(state.KeyboardPath.Count - 1);
-        }
-        else if (state.KeyboardActive
-                 && (gui.IsAcceptPressed))
-        {
-            ActivateMenuRow(state, items[index], state.KeyboardPath.Count - 1, index);
-        }
-    }
-
-    static void ActivateRow(MenuBarState state, FlyoutItem item)
-    {
-        if (!item.Enabled)
-        {
-            return;
-        }
-
-        if (item.IsChecked is not null && item.OnCheckChanged is not null)
-        {
-            item.OnCheckChanged(!item.IsChecked());
-        }
-        else
-        {
-            item.Action?.Invoke();
-        }
-
-        state.Activated = true;
-        ResetMenuState(state);
-    }
-
-    static void ResetMenuState(MenuBarState state)
-    {
-        state.OpenIndex = -1;
-        state.KeyboardActive = false;
-        state.Expanded = false;
-        state.KeyboardPath.Clear();
-        state.Branches.Clear();
-    }
-
-    static int HoveredRowIndex(List<FlyoutItem> items, Rect groupRect, Vector2 mousePos,
-        float itemHeight, float separatorHeight)
-    {
-        if (!IsMouseInRect(mousePos, groupRect))
-        {
-            return -1;
-        }
-
-        var relY = mousePos.Y - groupRect.Y;
-        var accY = 0f;
-        for (var i = 0; i < items.Count; i++)
-        {
-            var h = items[i].IsSeparator ? separatorHeight : itemHeight;
-            if (relY >= accY && relY < accY + h)
-            {
-                return i;
-            }
-
-            accY += h;
-        }
-
-        return -1;
-    }
-
-    static int NextSelectableIndex(List<FlyoutItem> items, int from, int delta)
-    {
-        var count = items.Count;
-        for (var step = 1; step <= count; step++)
-        {
-            var index = (from + delta * step) % count;
-            if (index < 0)
-            {
-                index += count;
-            }
-
-            if (!items[index].IsSeparator && items[index].Enabled)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    static float RowOffset(List<FlyoutItem> items, int index, float itemHeight, float separatorHeight)
-    {
-        var y = 0f;
-        for (var i = 0; i < index; i++)
-        {
-            y += items[i].IsSeparator ? separatorHeight : itemHeight;
-        }
-
-        return y;
     }
 }

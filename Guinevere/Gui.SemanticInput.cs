@@ -13,6 +13,12 @@ public partial class Gui
     /// <summary>The device currently used to resolve input prompts.</summary>
     public InputDevice ActiveInputDevice => _activeInputDevice;
 
+    /// <summary>
+    /// Whether the latest input was a key press or controller action rather than pointer activity, so a surface that
+    /// opens now can focus its first item.
+    /// </summary>
+    public bool IsKeyboardDriven { get; private set; }
+
     /// <summary>Returns a semantic action sampled once for both frame passes.</summary>
     public bool IsSemanticActionPressed(SemanticAction action) => _semanticActions.Contains(action);
 
@@ -75,6 +81,11 @@ public partial class Gui
             _activeInputDevice = source.ActiveDevice;
         }
 
+        if (_semanticActions.Count > 0)
+        {
+            IsKeyboardDriven = true;
+        }
+
         _lastSemanticDevice = source.ActiveDevice;
     }
 
@@ -113,7 +124,18 @@ public partial class Gui
         var input = RawInput;
         var moved = input.MousePosition != _promptPointerPosition;
         _promptPointerPosition = input.MousePosition;
-        return moved || input.MouseWheelDelta != 0 || AnyButtonPressed(input) || AnyKeyPressed(input);
+        var pointer = moved || input.MouseWheelDelta != 0 || AnyButtonPressed(input);
+        var keys = AnyKeyPressed(input);
+        if (keys)
+        {
+            IsKeyboardDriven = true;
+        }
+        else if (pointer)
+        {
+            IsKeyboardDriven = false;
+        }
+
+        return pointer || keys;
     }
 
     static bool AnyButtonPressed(IInputHandler input)

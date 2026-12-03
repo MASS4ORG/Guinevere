@@ -59,13 +59,11 @@ public static partial class ControlsExtensions
 {
     sealed class ToastState
     {
-        public List<ToastEntry> Entries { get; } = [];
-
-        /// <summary>The visible set captured during Pass1, so both passes of the frame render the same toasts.</summary>
-        public List<ToastEntry> Visible { get; } = [];
+        /// <summary>The queue and timing, whose visible set is captured during Pass1 for both passes.</summary>
+        public ToastQueue<ToastContent> Queue { get; } = new();
     }
 
-    sealed record ToastEntry(string Text, float ExpiresAt, float SpawnedAt, ToastOptions Options);
+    sealed record ToastContent(string Text, ToastOptions Options);
 
     const string ToastStateId = "Guinevere.Toast";
     const float ToastSpacing = 8f;
@@ -83,9 +81,7 @@ public static partial class ControlsExtensions
     {
         var state = gui.ControlState(ToastStateId, static () => new ToastState());
         var opts = options ?? new ToastOptions();
-        var now = gui.Clock.Elapsed;
-
-        state.Entries.Add(new ToastEntry(text, now + opts.Duration, now, opts));
+        state.Queue.Enqueue(gui, new ToastContent(text, opts), opts.Duration);
     }
 
     /// <summary>
@@ -95,17 +91,9 @@ public static partial class ControlsExtensions
     public static void Toasts(this Gui gui)
     {
         ExcaliburStyles.Ensure(gui);
-        var state = gui.ControlState(ToastStateId, () => new ToastState());
-        var now = gui.Clock.Elapsed;
-
-        if (gui.Pass == Pass.Pass1Build)
-        {
-            state.Entries.RemoveAll(e => e.ExpiresAt <= now);
-            state.Visible.Clear();
-            state.Visible.AddRange(state.Entries.Where(e => e.ExpiresAt > now));
-        }
-
-        RenderToasts(gui, state, now);
+        var state = gui.ControlState(ToastStateId, static () => new ToastState());
+        state.Queue.Update(gui);
+        RenderToasts(gui, state, gui.Clock.Elapsed);
     }
 
     /// <summary>
@@ -113,25 +101,25 @@ public static partial class ControlsExtensions
     /// </summary>
     public static void ClearToasts(this Gui gui)
     {
-        gui.ControlState(ToastStateId, static () => new ToastState()).Entries.Clear();
+        gui.ControlState(ToastStateId, static () => new ToastState()).Queue.Clear();
     }
 
     static void RenderToasts(Gui gui, ToastState state, float now)
     {
-        if (state.Visible.Count == 0)
+        if (state.Queue.Visible.Count == 0)
         {
             return;
         }
 
         var usedHeight = new Dictionary<ToastCorner, float>();
         var screen = gui.LayoutBounds;
-        var toRemove = new List<ToastEntry>();
 
-        foreach (var entry in state.Visible)
+        foreach (var entry in state.Queue.Visible)
         {
-            var opts = entry.Options;
+            var opts = entry.Payload.Options;
+            var text = entry.Payload.Text;
             using var font = new SKFont { Size = opts.FontSize };
-            font.MeasureText(entry.Text, out var textBounds);
+            font.MeasureText(text, out var textBounds);
 
             var width = Math.Min(textBounds.Width + opts.Padding * 2, opts.MaxWidth);
             var height = textBounds.Height + opts.Padding * 2;
@@ -140,7 +128,7 @@ public static partial class ControlsExtensions
             usedHeight[opts.Corner] = cornerOffset + height + ToastSpacing;
 
             var alpha = ToastAlpha(now, entry, opts);
-            RequestFadeFrame(gui, now, entry, opts);
+            entry.RequestFrames(gui, now, opts.FadeInSeconds, opts.FadeOutSeconds);
 
             using (gui.StyledNode("toast", opts.Classes).Width(width).Height(height)
                        .AbsoluteScreen(position.X, position.Y).AlignContentX(0.5f).AlignContentY(0.5f).Enter())
@@ -151,20 +139,12 @@ public static partial class ControlsExtensions
 
                 if (alpha > 0 && ClickedToDismiss(gui, opts))
                 {
-                    toRemove.Add(entry);
+                    state.Queue.Dismiss(entry);
                 }
 
                 // Built in both passes so the text node is measured during Pass1 layout; creating it
                 // only in Pass2 leaves its rect (0,0,0,0) and the glyphs draw at the canvas origin.
-                gui.DrawText(entry.Text, opts.FontSize, centerInRect: false);
-            }
-        }
-
-        if (toRemove.Count > 0)
-        {
-            foreach (var entry in toRemove)
-            {
-                state.Entries.Remove(entry);
+                gui.DrawText(text, opts.FontSize, centerInRect: false);
             }
         }
     }
@@ -191,37 +171,6 @@ public static partial class ControlsExtensions
         return new Vector2(x, y);
     }
 
-    static int ToastAlpha(float now, ToastEntry entry, ToastOptions opts)
-    {
-        var age = now - entry.SpawnedAt;
-        var remaining = entry.ExpiresAt - now;
-
-        var alpha = 1f;
-        if (age < opts.FadeInSeconds)
-        {
-            alpha = age / opts.FadeInSeconds;
-        }
-
-        if (remaining < opts.FadeOutSeconds)
-        {
-            alpha = Math.Min(alpha, remaining / opts.FadeOutSeconds);
-        }
-
-        return Math.Max(0, Math.Min(255, (int)(alpha * 255)));
-    }
-
-    /// <summary>Asks for frames while the toast fades, and for one when its fade-out starts.</summary>
-    static void RequestFadeFrame(Gui gui, float now, ToastEntry entry, ToastOptions opts)
-    {
-        var remaining = entry.ExpiresAt - now;
-        if (now - entry.SpawnedAt < opts.FadeInSeconds || remaining < opts.FadeOutSeconds)
-        {
-            gui.RequestFrame();
-        }
-        else
-        {
-            gui.RequestFrameIn(remaining - opts.FadeOutSeconds);
-        }
-    }
-
+    static int ToastAlpha(float now, ToastEntry<ToastContent> entry, ToastOptions opts) =>
+        (int)(entry.Opacity(now, opts.FadeInSeconds, opts.FadeOutSeconds) * 255f);
 }

@@ -47,7 +47,7 @@ public static partial class ControlsExtensions
 
         if (gui.Pass == Pass.Pass1Build)
         {
-            state.Selection = ApplyChoices(options, selected, changes, comparer);
+            state.Selection = SelectionModel.Apply(options, selected, changes, comparer);
         }
 
         var membership = new HashSet<T>(state.Selection, comparer);
@@ -77,41 +77,6 @@ public static partial class ControlsExtensions
         {
             trigger.Raise(NodeSignals.Changed);
         }
-    }
-
-    static IReadOnlyList<T> ApplyChoices<T>(IReadOnlyList<T> options, IEnumerable<T> selected,
-        IReadOnlyList<SelectionChange<T>> changes, IEqualityComparer<T> comparer)
-    {
-        var membership = new HashSet<T>(selected, comparer);
-        foreach (var change in changes)
-        {
-            if (change.Selected)
-            {
-                membership.Add(change.Item);
-            }
-            else
-            {
-                membership.Remove(change.Item);
-            }
-        }
-        var ordered = new List<T>(membership.Count);
-        foreach (var item in options)
-        {
-            if (membership.Remove(item))
-            {
-                ordered.Add(item);
-            }
-        }
-
-        foreach (var item in selected)
-        {
-            if (membership.Remove(item))
-            {
-                ordered.Add(item);
-            }
-        }
-
-        return ordered.AsReadOnly();
     }
 
     static string ChoiceSummary<T>(IReadOnlyList<T> selected, Func<T, Content> display,

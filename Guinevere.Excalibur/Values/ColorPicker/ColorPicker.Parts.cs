@@ -302,7 +302,8 @@ public static partial class ControlsExtensions
         gui.RegisterFocusable(claimsArrowKeys: true);
         if (Dragged(gui, drag))
         {
-            value = WithChannel(value, channel, StripFraction(rect, gui.LocalMousePosition, vertical));
+            value = ColorPickerGeometry.WithChannel(value, channel,
+                ColorPickerGeometry.StripFraction(rect, gui.LocalMousePosition, vertical));
         }
 
         if (ArrowDirection(gui) is not { } direction)
@@ -311,7 +312,7 @@ public static partial class ControlsExtensions
         }
 
         var step = (vertical ? -direction.Y : direction.X) / 100f;
-        return WithChannel(value, channel, ChannelFraction(value, channel) + step);
+        return ColorPickerGeometry.WithChannel(value, channel, ChannelFraction(value, channel) + step);
     }
 
     /// <summary>Starts a drag on a click and reports whether it is still held.</summary>
@@ -361,32 +362,8 @@ public static partial class ControlsExtensions
         return null;
     }
 
-    static float StripFraction(Rect rect, Vector2 pointer, bool vertical) =>
-        vertical
-            ? rect.H > 0 ? 1f - (pointer.Y - rect.Y) / rect.H : 0f
-            : rect.W > 0 ? (pointer.X - rect.X) / rect.W : 0f;
-
-    /// <summary>A channel's position in [0, 1]; hue maps 0–360 degrees onto it.</summary>
-    internal static float ChannelFraction(Hsva value, HsvChannel channel) => channel switch
-    {
-        HsvChannel.Hue => value.H / 360f,
-        HsvChannel.Saturation => value.S,
-        HsvChannel.Value => value.V,
-        _ => value.A
-    };
-
-    /// <summary>Sets one channel from a fraction, clamped; hue stops just short of 360 so it does not wrap to red.</summary>
-    internal static Hsva WithChannel(Hsva value, HsvChannel channel, float fraction)
-    {
-        fraction = Math.Clamp(fraction, 0f, 1f);
-        return channel switch
-        {
-            HsvChannel.Hue => value with { H = Math.Min(fraction * 360f, 359.9f) },
-            HsvChannel.Saturation => value with { S = fraction },
-            HsvChannel.Value => value with { V = fraction },
-            _ => value with { A = fraction }
-        };
-    }
+    internal static float ChannelFraction(Hsva value, HsvChannel channel) =>
+        ColorPickerGeometry.ChannelFraction(value, channel);
 
     static void DrawChannelGradient(Gui gui, Rect rect, Hsva value, HsvChannel channel, bool vertical)
     {

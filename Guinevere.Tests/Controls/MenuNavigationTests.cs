@@ -221,6 +221,75 @@ public class MenuNavigationTests
         }
     }
 
+    /// <summary>A popup menu opened right after a key press focuses its first enabled row.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void KeyboardOpenedPopupMenusFocusTheirFirstEnabledRow(bool contextMenu)
+    {
+        using var h = new FrameHarness();
+        var open = false;
+        void Draw(Gui gui)
+        {
+            if (gui.Pass == Pass.Pass2Render && gui.Input.IsKeyPressed(KeyboardKey.Enter))
+            {
+                open = true;
+            }
+
+            if (contextMenu)
+            {
+                gui.ContextMenu(ref open, static menu => menu.Item("Undo", static () => { }, enabled: false)
+                    .Separator().Item("Settings", static () => { }).Item("Shortcuts", static () => { }),
+                    new Vector2(30, 45));
+                return;
+            }
+
+            gui.Flyout(ref open, new Vector2(30, 45), static menu => menu.Item("Undo", enabled: false).Separator()
+                .Item("Settings").Item("Shortcuts"));
+        }
+
+        h.Frame(Draw);
+        h.Input.PressKey(KeyboardKey.Enter);
+        h.Frame(Draw);
+        h.Input.ReleaseKey(KeyboardKey.Enter);
+        h.Frame(Draw);
+        h.Frame(Draw);
+        h.Frame(Draw);
+
+        Assert.True(open);
+        var menu = Group(h, 0);
+        Assert.True(h.Gui.HasFocus(menu.Children[2].Id));
+        Assert.False(h.Gui.HasFocus(menu.Children[3].Id));
+    }
+
+    /// <summary>A menu bar title opened with Accept or Down focuses the first row of its menu.</summary>
+    [Theory]
+    [InlineData(KeyboardKey.Enter)]
+    [InlineData(KeyboardKey.Space)]
+    [InlineData(KeyboardKey.Down)]
+    public void KeyboardOpenedMenuBarTitlesFocusTheFirstRowOfTheirMenu(KeyboardKey key)
+    {
+        using var h = new FrameHarness();
+        static void Draw(Gui gui) => gui.MenuBar(static bar => bar
+            .Menu("File", static menu => menu.Item("Open").Item("Save"))
+            .Menu("Edit", static menu => menu.Item("Copy")));
+        h.Frame(Draw);
+        h.Gui.Focus.RequestFocus(h.Gui.RootNode!.Children[0].Children[0].Id);
+        h.Frame(Draw);
+        h.Frame(Draw);
+
+        h.Input.PressKey(key);
+        h.Frame(Draw);
+        h.Input.ReleaseKey(key);
+        h.Frame(Draw);
+        h.Frame(Draw);
+        h.Frame(Draw);
+
+        var menu = Group(h, 0);
+        Assert.True(h.Gui.HasFocus(menu.Children[0].Id));
+        Assert.False(h.Gui.HasFocus(menu.Children[1].Id));
+    }
+
     /// <summary>Expanded compact menus anchor their dropdown under the selected title.</summary>
     [Fact]
     public void ExpandedCompactMenuAnchorsUnderTheSelectedTitle()

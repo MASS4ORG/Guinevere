@@ -8,15 +8,13 @@ public static partial class ControlsExtensions
 
     sealed class DialogState
     {
-        public bool WasOpen { get; set; }
-        public bool JustOpened { get; set; }
+        /// <summary>The open flag, the opening-press guard and the laid-out size shared with other overlays.</summary>
+        public PopupBehavior Popup { get; } = new();
+
         public Vector2 DragOffset { get; set; }
         public bool IsDragging { get; set; }
         public Vector2 DragStartMouse { get; set; }
         public Vector2 DragStartOffset { get; set; }
-
-        /// <summary>The dialog's size as last laid out, which centers and clamps it before the next layout.</summary>
-        public Vector2 Size { get; set; }
     }
 
     /// <summary>
@@ -72,13 +70,13 @@ public static partial class ControlsExtensions
         var state = gui.ControlState(id, static () => new DialogState());
         var titleBarHeight = DialogTitleHeight(gui);
 
-        UpdateDialogState(gui, state, ref isOpen, closeOnEscape);
+        UpdateDialogState(gui, state, ref isOpen, closeOnEscape, closeOnClickOutside);
 
         // The overlay: dims the screen and, being a single node the size of it, blocks every click
         // meant for whatever is behind the dialog — not just the box itself.
         RenderOverlay(gui, isOpen, DialogZIndex, id + "/overlay");
 
-        var size = state.Size == default ? fallback : state.Size;
+        var size = state.Popup.HasSize ? state.Popup.Size : fallback;
         var position = DialogPosition(gui, state, size);
         HandleDialogDrag(gui, state, position, size.X, titleBarHeight, isOpen, draggable, showCloseButton);
 
@@ -102,18 +100,14 @@ public static partial class ControlsExtensions
             RecordDialogSize(gui, state, dialogNode);
         }
 
-        DismissDialogOutside(gui, state, ref isOpen, closeOnClickOutside, dialogNode);
+        DismissDialogOutside(gui, state, ref isOpen, dialogNode);
         return dialogNode;
     }
 
     /// <summary>Top-left corner that centers the dialog at its size, plus the drag offset, kept on screen.</summary>
-    static Vector2 DialogPosition(Gui gui, DialogState state, Vector2 size)
-    {
-        var centered = new Vector2(
-            gui.LayoutBounds.X + (gui.LayoutBounds.W - size.X) * 0.5f,
-            gui.LayoutBounds.Y + (gui.LayoutBounds.H - size.Y) * 0.5f);
-        return ConstrainToScreen(gui, centered + state.DragOffset, size.X, size.Y);
-    }
+    static Vector2 DialogPosition(Gui gui, DialogState state, Vector2 size) =>
+        OverlayPlacement.Clamp(gui.LayoutBounds, OverlayPlacement.Center(gui.LayoutBounds, size) + state.DragOffset,
+            size);
 
     /// <summary>Runs the title-bar drag on the render pass while the dialog is open and draggable.</summary>
     static void HandleDialogDrag(Gui gui, DialogState state, Vector2 position, float width, float titleBarHeight,
@@ -143,10 +137,8 @@ public static partial class ControlsExtensions
     /// <summary>Stores the laid-out size for next frame's centering and asks for a frame when it changed.</summary>
     static void RecordDialogSize(Gui gui, DialogState state, LayoutNode dialogNode)
     {
-        var laidOut = new Vector2(dialogNode.Rect.W, dialogNode.Rect.H);
-        if (Vector2.Distance(laidOut, state.Size) > 0.5f)
+        if (state.Popup.RecordSize(new Vector2(dialogNode.Rect.W, dialogNode.Rect.H), 0.5f))
         {
-            state.Size = laidOut;
             gui.RequestFrame();
         }
     }
@@ -157,16 +149,19 @@ public static partial class ControlsExtensions
     /// <summary>A dialog's footer row height, a field and a half.</summary>
     static float DialogFooterHeight(Gui gui) => gui.ControlStyle.FieldHeight * 1.5f;
 
-    static void UpdateDialogState(Gui gui, DialogState state, ref bool isOpen, bool closeOnEscape)
+    static void UpdateDialogState(Gui gui, DialogState state, ref bool isOpen, bool closeOnEscape,
+        bool closeOnClickOutside)
     {
         if (gui.Pass != Pass.Pass2Render)
         {
             return;
         }
 
-        state.JustOpened = isOpen && !state.WasOpen;
-        state.WasOpen = isOpen;
-        if (state.JustOpened)
+        var popup = state.Popup;
+        popup.CloseOnCancel = closeOnEscape;
+        popup.CloseOnOutsidePress = closeOnClickOutside;
+        popup.Sync(isOpen);
+        if (popup.JustOpened)
         {
             state.DragOffset = Vector2.Zero;
         }
@@ -176,10 +171,8 @@ public static partial class ControlsExtensions
             state.IsDragging = false;
         }
 
-        if (closeOnEscape && isOpen && gui.IsCancelPressed)
-        {
-            isOpen = false;
-        }
+        popup.HandleCancel(gui);
+        isOpen = popup.IsOpen;
     }
 
     static void DialogContent(Gui gui, bool isOpen, Action content, string id)
@@ -216,22 +209,16 @@ public static partial class ControlsExtensions
         }
     }
 
-    static void DismissDialogOutside(Gui gui, DialogState state, ref bool isOpen, bool closeOnClickOutside,
-        LayoutNode dialogNode)
+    static void DismissDialogOutside(Gui gui, DialogState state, ref bool isOpen, LayoutNode dialogNode)
     {
-        if (gui.Pass != Pass.Pass2Render || !isOpen || !closeOnClickOutside || state.JustOpened)
-        {
-            return;
-        }
-
-        if (!gui.Input.IsMouseButtonPressed(MouseButton.Left))
-        {
-            return;
-        }
-
-        if (!dialogNode.ContainsScreenPoint(gui.Input.MousePosition))
+        if (isOpen && state.Popup.DismissOutside(gui, dialogNode, includeChildOverlays: false))
         {
             isOpen = false;
+        }
+
+        if (gui.Pass == Pass.Pass2Render)
+        {
+            state.Popup.ConsumeJustOpened();
         }
     }
 
@@ -261,7 +248,7 @@ public static partial class ControlsExtensions
         }
 
         // The click that just opened the dialog is not also the click that starts dragging it.
-        if (state.JustOpened || !gui.Input.IsMouseButtonPressed(MouseButton.Left))
+        if (state.Popup.JustOpened || !gui.Input.IsMouseButtonPressed(MouseButton.Left))
         {
             return;
         }

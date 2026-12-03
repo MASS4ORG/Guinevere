@@ -48,7 +48,7 @@ static class GraphPlaygroundInput
         harness.Frame(playground.Draw);
         GraphCanvasTests.Key(harness, playground.Draw, KeyboardKey.Enter);
         harness.Frame(playground.Draw);
-        for (var row = 0; row <= rowIndex; row++)
+        for (var row = 0; row < rowIndex; row++)
         {
             GraphCanvasTests.Key(harness, playground.Draw, KeyboardKey.Down);
         }

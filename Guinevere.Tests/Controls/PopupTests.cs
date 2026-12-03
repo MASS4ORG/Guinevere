@@ -27,6 +27,9 @@ public class PopupTests
             _input.IsKeyPressed(Arg.Any<KeyboardKey>()).Returns(false);
         }
 
+        /// <summary>Drops every popup's remembered state.</summary>
+        public void Clear() => _gui.ClearPopupStates();
+
         /// <summary>Runs one frame with the popup asked to be open, and reports whether it still is.</summary>
         public bool Frame(bool open, Vector2 mouse, bool pressed = false)
         {
@@ -79,6 +82,19 @@ public class PopupTests
         h.Frame(open: true, outside, pressed: true);
 
         Assert.False(h.Frame(open: true, outside, pressed: true));
+    }
+
+    /// <summary>Clearing the popup states forgets an open popup, so the next press is again the one that opens it.</summary>
+    [Fact]
+    public void ClearingPopupStatesForgetsAnOpenPopup()
+    {
+        var h = new Harness();
+        var outside = new Vector2(300, 250);
+        h.Frame(open: true, outside, pressed: true);
+
+        h.Clear();
+
+        Assert.True(h.Frame(open: true, outside, pressed: true));
     }
 
     /// <summary>A press inside leaves it open, which is how its own content is clicked.</summary>
