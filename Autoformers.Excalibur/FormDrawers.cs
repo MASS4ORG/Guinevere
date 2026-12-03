@@ -177,6 +177,8 @@ public sealed class FormDrawers
         drawers.Add<TitleAttribute>(TitleDrawer.Instance);
         drawers.Add<RequiredAttribute>(RequiredDrawer.Instance);
         drawers.Add<GuiColorAttribute>(GuiColorDrawer.Instance);
+        drawers.Add<FilePathAttribute>(PathDrawer.Instance);
+        drawers.Add<FolderPathAttribute>(PathDrawer.Instance);
         drawers._frozen = true;
         return drawers;
     }

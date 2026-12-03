@@ -98,7 +98,12 @@ public sealed class FileDialogState
     public string? PendingOverwrite { get; set; }
 
     /// <summary>The shortcuts the sidebar lists, resolved once per showing.</summary>
-    public IReadOnlyList<FilePlace> Places { get; private set; } = [];
+    public IReadOnlyList<FilePlace> Places
+    {
+        get;
+        // Places are keyed by path in the sidebar, so a repeated path is listed once.
+        private set => field = value.DistinctBy(static place => place.Path).ToList();
+    } = [];
 
     /// <summary>
     /// Shows the dialog. Any showing already in progress is cancelled first, so a host that raises a

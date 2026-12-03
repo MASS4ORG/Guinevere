@@ -37,6 +37,23 @@ public sealed class FileDialogRenderTests : IDisposable
     }
 
     [Fact]
+    public async Task RepeatedPlacePathsRenderOnce()
+    {
+        using var harness = new FrameHarness(1000, 700);
+        var state = new FileDialogState();
+        await state.OpenAsync(new FileDialogRequest
+        {
+            Mode = FileDialogMode.OpenFile,
+            StartPath = _root,
+            Places = [new FilePlace("Home", _root), new FilePlace("Project", _root)],
+        }, TestContext.Current.CancellationToken);
+
+        harness.Frame(gui => gui.FileDialog(state).Width(840).Height(544));
+
+        Assert.Single(state.Places);
+    }
+
+    [Fact]
     public async Task EditingThePathKeepsTheDialogOpen()
     {
         using var harness = new FrameHarness(1000, 700);
