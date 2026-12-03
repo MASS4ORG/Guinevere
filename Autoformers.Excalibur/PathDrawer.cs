@@ -1,0 +1,60 @@
+namespace Autoformers;
+
+/// <summary>Adds a file or folder picker alongside the field's normal editor.</summary>
+sealed class PathDrawer : IAttributeDrawer
+{
+    internal static readonly PathDrawer Instance = new();
+    static readonly ConditionalWeakTable<Gui, Dictionary<string, FileDialogState>> Dialogs = new();
+
+    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
+    {
+        if (field.ValueType != typeof(string) || field.IsReadOnly)
+        {
+            next();
+            return;
+        }
+
+        var dialog = State(gui, id);
+        if (dialog is null)
+        {
+            dialog = new FileDialogState();
+            Dialogs.GetOrCreateValue(gui).Add(id, dialog);
+        }
+
+        using (gui.Node(-1, -1, $"{id}/path").ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
+        {
+            using (gui.Node(-1, -1).ExpandWidth().Enter())
+            {
+                next();
+            }
+
+            using (gui.Node(72f, new FormStyle(gui).RowHeight).Enter())
+            {
+                if (FormControls.TextButton(gui, "Browse…", $"{id}/browse"))
+                {
+                    var mode = attribute is FolderPathAttribute ? FileDialogMode.SelectFolder : FileDialogMode.OpenFile;
+                    var start = field.GetValue() as string;
+                    gui.Post(() => dialog.Open(Request(field, mode, start)));
+                }
+            }
+        }
+
+        gui.FileDialog(dialog, id: $"{id}/dialog");
+    }
+
+    internal static FileDialogState? State(Gui gui, string id) =>
+        Dialogs.GetOrCreateValue(gui).GetValueOrDefault(id);
+
+    internal static FileDialogRequest Request(FormField field, FileDialogMode mode, string? start) => new()
+    {
+        Mode = mode,
+        StartPath = string.IsNullOrEmpty(start) ? null : start,
+        OnComplete = path =>
+        {
+            if (path is not null && !field.IsReadOnly)
+            {
+                field.SetValue(path);
+            }
+        },
+    };
+}
