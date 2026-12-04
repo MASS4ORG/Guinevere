@@ -91,7 +91,7 @@ public static partial class EditorCommands
             moves.Add((blockStart, blockStart + blockText.Length, up ? -(otherText.Length + 1) : otherText.Length + 1));
         }
 
-        int Move(int offset)
+        int MoveOffset(int offset)
         {
             foreach (var (start, end, shift) in moves)
             {
@@ -105,7 +105,7 @@ public static partial class EditorCommands
         }
 
         var after = document.Selections.Select(selection =>
-            new TextSelection(Move(selection.Anchor), Move(selection.Caret))).ToList();
+            new TextSelection(MoveOffset(selection.Anchor), MoveOffset(selection.Caret))).ToList();
         document.Apply(edits, after, EditKind.Other, document.PrimaryIndex);
     }
 

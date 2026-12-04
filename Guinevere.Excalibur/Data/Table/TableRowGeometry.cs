@@ -36,7 +36,7 @@ sealed class TableRowGeometry
         var expansion = state.Expansion;
         var count = state.FrameRowCount;
         if (_ready && _expansion == expansion.Version && _source == state.FrameSourceVersion && _count == count
-            && _stride == stride && ReferenceEquals(_details, details))
+            && _stride.Equals(stride) && ReferenceEquals(_details, details))
         {
             return;
         }

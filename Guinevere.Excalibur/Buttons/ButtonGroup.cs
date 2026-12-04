@@ -121,11 +121,14 @@ public static partial class ControlsExtensions
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(items);
         ExcaliburStyles.Ensure(gui);
+        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
         var key = id ?? gui.AutomaticId(filePath, lineNumber);
         var state = gui.ControlState(key, static () => new ButtonGroupState());
         var vertical = orientation == Axis.Vertical;
+        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var group = gui.StyledControl("button-group", vertical ? WithClasses(VerticalClass, classes) : classes, key,
             NoModifiers, disabled: !enabled, filePath: filePath, lineNumber: lineNumber);
+        // ReSharper restore ExplicitCallerInfoArgument
         state.Begin(items, enabled, vertical, mode == ButtonGroupMode.Single ? selectedIndex : -1,
             gui.HasFocusWithin(group.Id));
         UseControlFontSize(gui, group);

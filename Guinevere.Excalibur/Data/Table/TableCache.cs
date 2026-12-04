@@ -116,8 +116,9 @@ sealed class TableCache
     public bool TryLayout(float width, float fontSize, float padding, out TableLayout layout)
     {
         layout = _layout!;
-        return _layout is not null && _layoutWidth == width && _layoutFontSize == fontSize
-               && _layoutPadding == padding;
+        // Exact match on purpose: a cache hit needs the same inputs, and a near-equal width is a different layout.
+        return _layout is not null && _layoutWidth.Equals(width) && _layoutFontSize.Equals(fontSize)
+               && _layoutPadding.Equals(padding);
     }
 
     /// <summary>Keeps a resolved layout for the inputs it was resolved from.</summary>

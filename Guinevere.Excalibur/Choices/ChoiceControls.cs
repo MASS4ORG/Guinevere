@@ -16,8 +16,10 @@ public static partial class ControlsExtensions
     {
         ExcaliburStyles.Ensure(gui);
         var spacing = gui.ControlStyle.Spacing;
+        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var row = gui.StyledControl(type, classes, id, NoModifiers, disabled: !enabled, filePath: filePath,
             lineNumber: lineNumber);
+        // ReSharper restore ExplicitCallerInfoArgument
         UseControlFontSize(gui, row);
         FitUnlessStyled(row);
         row.Direction(Axis.Horizontal).Gap(spacing).AlignContentY(0.5f);

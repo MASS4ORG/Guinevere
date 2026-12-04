@@ -124,7 +124,7 @@ public static partial class ControlsExtensions
             var bar = gui.GetInteractable();
             gui.ClipContent();
             gui.ScrollX();
-            var crumbs = gui.Breadcrumb(Crumbs(state, Open)).Height(height);
+            var crumbs = gui.Breadcrumb(Crumbs(state, OpenCrumb)).Height(height);
 
             if (gui.Pass == Pass.Pass2Render && bar.OnClick() && !crumbs.Rect.Contains(gui.Input.MousePosition))
             {
@@ -132,7 +132,7 @@ public static partial class ControlsExtensions
             }
         }
 
-        void Open(string path)
+        void OpenCrumb(string path)
         {
             _ = state.Browser.NavigateAsync(path).AsTask();
             state.Selected = null;

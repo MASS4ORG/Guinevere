@@ -99,7 +99,7 @@ public static partial class ControlsExtensions
 
     sealed class ChoiceState<T>
     {
-        internal bool Open;
+        internal bool IsOpen;
         internal bool? RequestedOpen;
         internal bool JustOpened;
 
@@ -133,16 +133,16 @@ public static partial class ControlsExtensions
         }
 
         state.Anchor = state.ButtonRect;
-        state.JustOpened = state.RequestedOpen == true && !state.Open;
+        state.JustOpened = state.RequestedOpen == true && !state.IsOpen;
         if (state.RequestedOpen is { } open)
         {
-            state.Open = open;
+            state.IsOpen = open;
         }
 
         state.RequestedOpen = null;
         if (!enabled)
         {
-            state.Open = false;
+            state.IsOpen = false;
         }
 
         if (state.JustOpened)
@@ -175,7 +175,7 @@ public static partial class ControlsExtensions
         }
 
         var trigger = ChoiceTrigger(gui, id, state, state.FrameSummary, chips, display, enabled, classes);
-        if (state.Open && state.Anchor.W > 0)
+        if (state.IsOpen && state.Anchor.W > 0)
         {
             ChoicePopup(gui, id, state, options, multiple, height, maxVisibleItems);
         }
@@ -220,7 +220,7 @@ public static partial class ControlsExtensions
         Func<T, Content> display, bool enabled, IReadOnlyList<string>? classes)
     {
         ExcaliburStyles.Ensure(gui);
-        var modifiers = state.Open && enabled ? OpenModifier : NoModifiers;
+        var modifiers = state.IsOpen && enabled ? OpenModifier : NoModifiers;
         var trigger = gui.StyledControl("dropdown", classes, $"{id}/button", modifiers, disabled: !enabled);
         UseControlFontSize(gui, trigger);
         SizeUnlessStyled(trigger, gui.ControlStyle.FieldWidth, gui.ControlStyle.FieldHeight);
@@ -238,7 +238,7 @@ public static partial class ControlsExtensions
                 {
                     gui.RequestFocus(gui.Input.IsMouseButtonPressed(MouseButton.Left)
                         ? FocusReason.Mouse : FocusReason.Keyboard);
-                    state.RequestedOpen = !state.Open;
+                    state.RequestedOpen = !state.IsOpen;
                 }
             }
             if (chips && state.Selection.Count > 0)

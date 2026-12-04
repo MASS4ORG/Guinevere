@@ -7,9 +7,7 @@ namespace Guinevere;
 /// <typeparam name="TRow">The type of a row, as the source's indexer returns it.</typeparam>
 public abstract class TableColumn<TRow> : TableColumn
 {
-    static readonly string[] CenterClass = ["center"];
-
-    private protected TableColumn(string title)
+    protected private TableColumn(string title)
         : base(title)
     {
     }
@@ -91,7 +89,7 @@ public abstract class TableColumn<TRow> : TableColumn
     public static TableColumn<TRow, TRow> Expander(string title = "", string id = "expander", float width = 32f,
         TablePin pin = TablePin.None)
     {
-        var column = Of(title, static (TRow row) => row, id, TableLength.Pixels(width), width, width, CenterClass, pin,
+        var column = Of(title, static row => row, id, TableLength.Pixels(width), width, width, ["center"], pin,
             renderer: new ExpanderRenderer<TRow>(), resizable: false);
         column.DisableSorting();
         return column;

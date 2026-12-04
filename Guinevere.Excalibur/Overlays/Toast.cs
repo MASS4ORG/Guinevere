@@ -118,7 +118,8 @@ public static partial class ControlsExtensions
         {
             var opts = entry.Payload.Options;
             var text = entry.Payload.Text;
-            using var font = new SKFont { Size = opts.FontSize };
+            using var font = new SKFont();
+            font.Size = opts.FontSize;
             font.MeasureText(text, out var textBounds);
 
             var width = Math.Min(textBounds.Width + opts.Padding * 2, opts.MaxWidth);

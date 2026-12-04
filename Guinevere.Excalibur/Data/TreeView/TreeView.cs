@@ -4,7 +4,6 @@ namespace Guinevere;
 
 public static partial class ControlsExtensions
 {
-    const float TreeDragThreshold = 4f;
     /// <summary>Rows kept built above and below the viewport, so a fast scroll has no gap.</summary>
     const int Overscan = 4;
 
@@ -399,7 +398,7 @@ public static partial class ControlsExtensions
 
             if (gui.Pass == Pass.Pass2Render)
             {
-                RenderRowInput(gui, state, theme, item, isSelected, isEditing, onClick, dropAccept, onDrop);
+                RenderRowInput(gui, state, item, isEditing, onClick, dropAccept, onDrop);
             }
 
             if (columns is { Count: > 0 })
@@ -504,8 +503,8 @@ public static partial class ControlsExtensions
         }
     }
 
-    static void RenderRowInput(Gui gui, TreeViewState state, TreeViewMetrics theme, TreeItem item,
-        bool isSelected, bool isEditing, Action<TreeViewEvent>? onClick,
+    static void RenderRowInput(Gui gui, TreeViewState state, TreeItem item,
+        bool isEditing, Action<TreeViewEvent>? onClick,
         Func<object, bool>? dropAccept, Action<TreeItem, object>? onDrop)
     {
         if (dropAccept is not null)
@@ -519,9 +518,9 @@ public static partial class ControlsExtensions
 
         if (!isEditing)
         {
-            Report(gui, state, theme, item, interactable, MouseButton.Left, onClick);
-            Report(gui, state, theme, item, interactable, MouseButton.Right, onClick);
-            Report(gui, state, theme, item, interactable, MouseButton.Middle, onClick);
+            Report(gui, state, item, interactable, MouseButton.Left, onClick);
+            Report(gui, state, item, interactable, MouseButton.Right, onClick);
+            Report(gui, state, item, interactable, MouseButton.Middle, onClick);
         }
     }
 
@@ -530,11 +529,11 @@ public static partial class ControlsExtensions
     /// that goes on to be a drag never selects the row; right and middle have no drag to be confused
     /// with, and a context menu wants its press immediately, so they stay on the press edge.
     /// </summary>
-    static void Report(Gui gui, TreeViewState state, TreeViewMetrics theme, TreeItem item,
+    static void Report(Gui gui, TreeViewState state, TreeItem item,
         InteractableElement interactable, MouseButton button, Action<TreeViewEvent>? onClick)
     {
         var clicked = button == MouseButton.Left
-            ? interactable.OnClickCompleted(out var clicks, button, TreeDragThreshold)
+            ? interactable.OnClickCompleted(out var clicks, button)
             : interactable.OnClick(out clicks, button);
         if (!clicked)
         {

@@ -7,7 +7,7 @@ public static partial class ControlsExtensions
     const float NavigationButtonWidth = 18f;
 
     /// <summary>What the user did to one strip tab this frame.</summary>
-    readonly record struct StripOutcome(string? Activated, string? Closed);
+    readonly record struct StripOutcome(string? ActivatedTab, string? Closed);
 
     /// <summary>
     /// A row of tabs with an active one, optional icons, unsaved markers and close affordances, built with the same
@@ -101,7 +101,7 @@ public static partial class ControlsExtensions
             CloseStripTab(state, tabs, closed);
         }
 
-        if (outcome.Activated is { } activated && activated != activeKey)
+        if (outcome.ActivatedTab is { } activated && activated != activeKey)
         {
             activeKey = activated;
             strip.Raise(NodeSignals.Changed);
@@ -266,7 +266,7 @@ public static partial class ControlsExtensions
 
         if (interactable.OnClick())
         {
-            outcome = outcome with { Activated = tab.Key };
+            outcome = outcome with { ActivatedTab = tab.Key };
         }
 
         if (tab.Closable && interactable.OnClick(MouseButton.Middle))

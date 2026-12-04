@@ -240,10 +240,10 @@ public static partial class ControlsExtensions
 
         var index = leaf.PanelIds.IndexOf(panelId);
         var drop = gui.DropTarget<DockTabPayload>(gui.CurrentNode.Rect, id,
-            canAccept: payload => ReferenceEquals(payload.Leaf, leaf) && payload.PanelId != panelId,
-            onDrop: payload =>
+            canAccept: dragged => ReferenceEquals(dragged.Leaf, leaf) && dragged.PanelId != panelId,
+            onDrop: dragged =>
             {
-                DockLayout.Reorder(leaf, leaf.PanelIds.IndexOf(payload.PanelId), index);
+                DockLayout.Reorder(leaf, leaf.PanelIds.IndexOf(dragged.PanelId), index);
                 context.Layout.MarkChanged();
             });
 
@@ -397,7 +397,7 @@ public static partial class ControlsExtensions
                             }
 
                             var moved = anchor + drag.TotalDelta;
-                            if (moved.X != bounds.X || moved.Y != bounds.Y)
+                            if (!moved.X.Equals(bounds.X) || !moved.Y.Equals(bounds.Y))
                             {
                                 window.Bounds = bounds with { X = moved.X, Y = moved.Y };
                                 context.Layout.MarkChanged();

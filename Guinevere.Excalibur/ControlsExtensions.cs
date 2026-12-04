@@ -139,6 +139,7 @@ public static partial class ControlsExtensions
     {
         ExcaliburStyles.Ensure(gui);
         var all = classes is null ? variant : variant is null ? classes : [.. variant, .. classes];
+        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
         return gui.StyledControl("button", all, id, disabled: !enabled, filePath: filePath, lineNumber: lineNumber);
     }
 

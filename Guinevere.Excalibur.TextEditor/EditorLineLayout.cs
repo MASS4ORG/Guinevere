@@ -68,7 +68,7 @@ sealed class EditorLineCache
             _buffer = null;
         }
 
-        if (!ReferenceEquals(buffer, _buffer) || tabSize != _tabSize || height != _height)
+        if (!ReferenceEquals(buffer, _buffer) || !tabSize.Equals(_tabSize) || !height.Equals(_height))
         {
             _lines.Clear();
             _characters = 0;

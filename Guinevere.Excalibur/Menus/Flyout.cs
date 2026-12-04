@@ -37,6 +37,7 @@ public static partial class ControlsExtensions
         ArgumentNullException.ThrowIfNull(buildMenu);
         var fontSize = gui.ControlStyle.CompactFontSize;
         var explicitId = id;
+        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
         id ??= gui.AutomaticId(filePath, lineNumber);
         ExcaliburStyles.Ensure(gui);
         var state = gui.ControlState(id, static () => new MenuBarState());
@@ -82,7 +83,8 @@ public static partial class ControlsExtensions
     static float CalculateFlyoutWidth(List<FlyoutItem> items, float fontSize, float padding, float minWidth,
         bool hasCheckColumn = false)
     {
-        using var font = new SKFont { Size = fontSize };
+        using var font = new SKFont();
+        font.Size = fontSize;
         var maxWidth = minWidth;
         var checkColumnWidth = hasCheckColumn ? 18f : 0f;
 
