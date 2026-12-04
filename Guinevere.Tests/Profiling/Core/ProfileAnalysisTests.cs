@@ -122,10 +122,10 @@ public sealed class ProfileAnalysisTests
         static string Phase(JsonElement entry) => entry.GetProperty("ph").GetString()!;
         Assert.Equal(3, events.Count(static entry => Phase(entry) == "X"));
         Assert.Contains(events, static entry => Phase(entry) == "X" && entry.GetProperty("name").GetString() == "update"
-            && entry.GetProperty("dur").GetDouble() == 100);
+            && Math.Abs(entry.GetProperty("dur").GetDouble() - 100) < 1e-9);
         Assert.Contains(events, static entry => Phase(entry) == "C"
             && entry.GetProperty("name").GetString() == "entities (count)"
-            && entry.GetProperty("args").GetProperty("value").GetDouble() == 42);
+            && Math.Abs(entry.GetProperty("args").GetProperty("value").GetDouble() - 42) < 1e-9);
         Assert.Contains(events, static entry => Phase(entry) == "i");
         Assert.Equal(["s", "f"], [.. events.Select(Phase).Where(static phase => phase is "s" or "t" or "f")]);
         Assert.Contains(events,

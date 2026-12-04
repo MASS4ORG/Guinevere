@@ -10,7 +10,7 @@ namespace Guinevere.Tests.Profiling;
 public sealed class VulkanRendererSmokeTests
 {
     /// <summary>Reports whether the current test run opts into native rendering.</summary>
-    public static bool NativeEnabled => Guinevere.Tests.Integrations.NativeOpenGlRendererTests.NativeEnabled;
+    public static bool NativeEnabled => Integrations.NativeOpenGlRendererTests.NativeEnabled;
 
     /// <summary>Draws one frame before resizing and another at the new size.</summary>
     [Theory(Skip = "Set MASS4_NATIVE_RENDER_TESTS=1 on Linux with an X11 display and Vulkan support.",
@@ -40,14 +40,14 @@ public sealed class VulkanRendererSmokeTests
             var draws = 0;
             renderer.Render(canvas =>
             {
-                canvas.DrawColor(SkiaSharp.SKColors.CornflowerBlue);
+                canvas.DrawColor(SKColors.CornflowerBlue);
                 draws++;
             });
             Assert.Equal(1, draws);
             renderer.Resize(96, 64);
             renderer.Render(canvas =>
             {
-                canvas.DrawColor(SkiaSharp.SKColors.CornflowerBlue);
+                canvas.DrawColor(SKColors.CornflowerBlue);
                 draws++;
             });
             Assert.Equal(2, draws);

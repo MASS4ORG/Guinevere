@@ -40,7 +40,7 @@ public sealed class LinuxAccessibilityTests
     public void DisposalPreservesReplacementServices()
     {
         var gui = new Gui();
-        using var bridge = new LinuxAccessibility(gui, "Test", static () => default, false);
+        var bridge = new LinuxAccessibility(gui, "Test", static () => default, false);
         gui.Platform.Register<IAccessibilityCapability>(bridge);
         gui.Platform.Register<IAccessibilityTreeSink>(bridge);
         gui.Platform.Register<IAccessibilityActionSource>(bridge);

@@ -66,7 +66,7 @@ public sealed class AtSpiProtocolTests
         }
         Publish();
         var path = Path("item");
-        WaitFor(() => client.Accessible(Window, "GetChildren").Contains(Path("parent"), StringComparison.Ordinal));
+        WaitFor(client, c => c.Accessible(Window, "GetChildren").Contains(Path("parent"), StringComparison.Ordinal));
         Assert.Contains("A", client.Property(path, "Accessible", "Name"), StringComparison.Ordinal);
         Assert.Contains("uint32 99", client.Accessible(path, "GetRole"), StringComparison.Ordinal);
         foreach (var method in new[] { "GetRoleName", "GetLocalizedRoleName", "GetState", "GetRelationSet",
@@ -107,17 +107,17 @@ public sealed class AtSpiProtocolTests
             Virtualized = true
         };
         Publish();
-        WaitFor(() => client.Property(path, "Accessible", "Name").Contains("Changed", StringComparison.Ordinal));
+        WaitFor(client, c => c.Property(path, "Accessible", "Name").Contains("Changed", StringComparison.Ordinal));
         Assert.Contains("false", client.Call(path, "org.a11y.atspi.Action", "DoAction", "(0,)"), StringComparison.Ordinal);
         Assert.Contains("false", client.Call(path, "org.a11y.atspi.Component", "Contains", "(15, 25, uint32 1)"), StringComparison.Ordinal);
         element = element with { State = ControlVisualState.None, Actions = [null!], Description = "Malformed action provider" };
         Publish();
-        WaitFor(() => client.Property(path, "Accessible", "Description").Contains("Malformed", StringComparison.Ordinal));
+        WaitFor(client, c => c.Property(path, "Accessible", "Description").Contains("Malformed", StringComparison.Ordinal));
         Assert.Throws<InvalidOperationException>(() => client.Call(path, "org.a11y.atspi.Action", "GetActions"));
         Assert.Contains("Changed", client.Property(path, "Accessible", "Name"), StringComparison.Ordinal);
         bridge.BeginFrame();
         bridge.EndFrame();
-        WaitFor(() => !client.Accessible(Window, "GetChildren").Contains(path, StringComparison.Ordinal));
+        WaitFor(client, c => !c.Accessible(Window, "GetChildren").Contains(path, StringComparison.Ordinal));
         Assert.Throws<InvalidOperationException>(() => client.Property(path, "Accessible", "Name"));
     }
 
@@ -140,5 +140,6 @@ public sealed class AtSpiProtocolTests
     }
 
     static string Path(string id) => "/org/a11y/atspi/accessible/e" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
-    static void WaitFor(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(3)));
+    static void WaitFor(AtSpiClient client, Func<AtSpiClient, bool> condition) =>
+        Assert.True(SpinWait.SpinUntil(() => condition(client), TimeSpan.FromSeconds(3)));
 }

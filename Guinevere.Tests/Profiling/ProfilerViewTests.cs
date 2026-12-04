@@ -116,7 +116,7 @@ public sealed class ProfilerViewTests
         Assert.False(view.Detach(two.Profiler.Source.Info.Id));
         Frame(view, host);
         Assert.Same(captured, view.Capture);
-        Assert.Contains(captured.Items, item => item.Value == "same" && item.Width == 20);
+        Assert.Contains(captured.Items, item => item.Value == "same" && Math.Abs((item.Width ?? 0) - 20) < 1e-6);
         Assert.Null(second.Gui.FrameController);
         Assert.Null(second.Gui.FrameObserver);
     }

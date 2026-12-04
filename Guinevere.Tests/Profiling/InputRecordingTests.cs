@@ -62,7 +62,7 @@ public sealed class InputRecordingTests
         var step = new InputScriptStep { Action = InputAction.Hold, Key = KeyboardKey.LeftShift };
         Assert.Equal(step, script.Steps[0]);
         Assert.Equal(script.Steps, InputScript.FromJson(script.ToJson())!.Steps);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"Schema\":2,\"Frames\":[]}"));
+        using var stream = new MemoryStream("{\"Schema\":2,\"Frames\":[]}"u8.ToArray());
         Assert.Throws<InvalidDataException>(() => InputRecording.Read(stream));
         Assert.Throws<ArgumentOutOfRangeException>(() => new RecordedInputFrame(double.NaN, 10, 10, 1,
             default, default, 0, "", [], [], [], []));
@@ -71,7 +71,7 @@ public sealed class InputRecordingTests
     [Fact]
     public void MissingFramesAndMalformedLegacyStepsAreRejected()
     {
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"Schema\":1,\"Frames\":[null]}"));
+        using var stream = new MemoryStream("{\"Schema\":1,\"Frames\":[null]}"u8.ToArray());
         Assert.Throws<InvalidDataException>(() => InputRecording.Read(stream));
         Assert.Throws<InvalidDataException>(() => InputScriptRecording.Compile(InputScript.FromJson("{\"steps\":null}")!));
         Assert.Throws<InvalidDataException>(() => InputScriptRecording.Compile(InputScript.FromJson("{\"steps\":[null]}")!));

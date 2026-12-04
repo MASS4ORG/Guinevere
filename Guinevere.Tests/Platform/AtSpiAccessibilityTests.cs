@@ -28,7 +28,7 @@ public sealed class AtSpiAccessibilityTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         var graph = Path("native-graph");
-        WaitFor(() => client.Accessible(Window, "GetChildren").Contains(graph, StringComparison.Ordinal));
+        WaitFor(client, c => c.Accessible(Window, "GetChildren").Contains(graph, StringComparison.Ordinal));
         Assert.Contains("uint32 75", client.Accessible(Root, "GetRole"), StringComparison.Ordinal);
         Assert.Contains("Guinevere", client.Property(Root, "Application", "ToolkitName"), StringComparison.Ordinal);
         Assert.Contains(Window, client.Accessible(Root, "GetChildAtIndex", "(0,)"), StringComparison.Ordinal);
@@ -55,7 +55,7 @@ public sealed class AtSpiAccessibilityTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         Assert.Equal(before - 1, scene.View.Editor.Document.Nodes.Count);
-        WaitFor(() => !client.Accessible(graph, "GetChildren").Contains(path, StringComparison.Ordinal));
+        WaitFor(client, c => !c.Accessible(graph, "GetChildren").Contains(path, StringComparison.Ordinal));
         var actions = client.Call(graph, "org.a11y.atspi.Action", "GetActions");
         Assert.Contains("Undo", actions, StringComparison.Ordinal);
         var undo = actions.Split("('").Skip(1)
@@ -72,5 +72,6 @@ public sealed class AtSpiAccessibilityTests
 
     static string Path(string id) => "/org/a11y/atspi/accessible/e" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
 
-    static void WaitFor(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(3)));
+    static void WaitFor(AtSpiClient client, Func<AtSpiClient, bool> condition) =>
+        Assert.True(SpinWait.SpinUntil(() => condition(client), TimeSpan.FromSeconds(3)));
 }

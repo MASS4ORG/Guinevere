@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere.Tests;
 
 /// <summary>Measures managed allocation of a repeatable workload once its steady state is reached.</summary>
@@ -9,7 +11,7 @@ public static class AllocationProbe
     /// before the pair agrees, while a per-call allocation repeats and shows in the result; a workload that never
     /// agrees within <paramref name="maxPasses"/> reports its smallest pass.
     /// </summary>
-    public static long Steady(Action workload, int maxPasses = 12, long tolerance = 0)
+    public static long Steady([InstantHandle] Action workload, int maxPasses = 12, long tolerance = 0)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxPasses, 2);
         workload();

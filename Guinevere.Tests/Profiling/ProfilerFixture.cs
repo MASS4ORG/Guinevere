@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere.Tests.Profiling;
 
 sealed class ProfilerFixture : IDisposable
@@ -13,7 +15,7 @@ sealed class ProfilerFixture : IDisposable
     internal Gui Gui { get; }
     internal SKSurface Surface { get; }
     internal Font Font { get; }
-    internal void Frame(Action draw, double delta = .016)
+    internal void Frame([InstantHandle] Action draw, double delta = .016)
     {
         Gui.UpdateFrameTime(delta);
         Gui.RenderFrame(Surface.Canvas, draw);
