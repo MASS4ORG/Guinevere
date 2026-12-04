@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -65,13 +66,13 @@ public class GuiDrawTextTests
     public void AWarmSpanFrameAllocatesLessThanTheStringFrame()
     {
         var buffer = new char[16];
-        const int Value = 123456;
+        const int value = 123456;
         var span = SteadyBytesPerFrame(gui =>
         {
-            Value.TryFormat(buffer, out var written);
+            value.TryFormat(buffer, out var written);
             gui.DrawText(buffer.AsSpan(0, written));
         });
-        var text = SteadyBytesPerFrame(gui => gui.DrawText(Value.ToString()));
+        var text = SteadyBytesPerFrame(gui => gui.DrawText(value.ToString()));
 
         Assert.True(span < text, $"span {span} B/frame, string {text} B/frame");
     }
@@ -104,9 +105,9 @@ public class GuiDrawTextTests
     [Fact]
     public void SelectableSpanTextSelectsAndCopies()
     {
-        const string Text = "hello world";
+        const string text = "hello world";
         using var h = new FrameHarness();
-        var buffer = Text.ToCharArray();
+        var buffer = text.ToCharArray();
         void Draw(Gui gui) => gui.DrawText(buffer.AsSpan(0, buffer.Length), selectable: true);
         TextEditState State() =>
             h.Gui.ControlState($"{h.Gui.RootNode!.Children[0].Id}/selection", static () => new TextEditState());
@@ -119,13 +120,13 @@ public class GuiDrawTextTests
         h.Frame(Draw);
         h.Input.ReleaseButton();
         h.Frame(Draw);
-        Assert.Equal(Text, State().SelectedText);
+        Assert.Equal(text, State().SelectedText);
         h.Input.PressKey(KeyboardKey.LeftControl);
         h.Input.PressKey(KeyboardKey.C);
         h.Frame(Draw);
 
-        Assert.Equal(Text, h.Input.GetClipboardText());
-        Assert.Equal(Text, State().Text);
+        Assert.Equal(text, h.Input.GetClipboardText());
+        Assert.Equal(text, State().Text);
     }
 
     /// <summary>A buffered text laid out to the fill width reflows exactly as the string does.</summary>
@@ -134,17 +135,17 @@ public class GuiDrawTextTests
     {
         using var harness = new FrameHarness();
         var buffer = Sentence.ToCharArray();
-        var width = 300f;
+        var width = new StrongBox<float>(300f);
         LayoutNode? fromString = null;
         LayoutNode? fromSpan = null;
         void Draw(Gui gui)
         {
-            using (gui.Node(width, 400).Enter())
+            using (gui.Node(width.Value, 400).Enter())
             {
                 fromString = gui.DrawText(Sentence, 14, wrapWidth: TextLayoutOptions.FillWidth);
             }
 
-            using (gui.Node(width, 400).Enter())
+            using (gui.Node(width.Value, 400).Enter())
             {
                 fromSpan = gui.DrawText(buffer, 14, wrapWidth: TextLayoutOptions.FillWidth);
             }
@@ -152,7 +153,7 @@ public class GuiDrawTextTests
 
         harness.Frame(Draw);
         var wideHeight = fromSpan!.Rect.H;
-        width = 120f;
+        width.Value = 120f;
         harness.Frame(Draw);
 
         Assert.True(fromSpan.Rect.H > wideHeight);
@@ -164,15 +165,15 @@ public class GuiDrawTextTests
     [Fact]
     public void AnUnchangedSpanValueAllocatesNoMoreThanAnExistingString()
     {
-        const int Value = 123456;
-        const string Existing = "123456";
+        const int value = 123456;
+        const string existing = "123456";
         var buffer = new char[16];
         var span = WarmFrameBytes(gui =>
         {
-            Value.TryFormat(buffer, out var written);
+            value.TryFormat(buffer, out var written);
             gui.DrawText(buffer.AsSpan(0, written));
         });
-        var text = WarmFrameBytes(gui => gui.DrawText(Existing));
+        var text = WarmFrameBytes(gui => gui.DrawText(existing));
 
         Assert.True(span <= text, $"span {span} B per 50 frames, existing string {text} B");
     }
@@ -185,14 +186,16 @@ public class GuiDrawTextTests
             harness.Frame(draw);
         }
 
-        return AllocationProbe.Steady(() =>
-        {
-            for (var frame = 0; frame < 50; frame++)
-            {
-                harness.Frame(draw);
-            }
-        });
+        return SteadyFrames(harness, draw);
     }
+
+    static long SteadyFrames(FrameHarness harness, Action<Gui> draw) => AllocationProbe.Steady(() =>
+    {
+        for (var frame = 0; frame < 50; frame++)
+        {
+            harness.Frame(draw);
+        }
+    });
 
     /// <summary>An empty or default span draws the same empty node as an empty string, sharing its layout.</summary>
     [Fact]
@@ -222,13 +225,13 @@ public class GuiDrawTextTests
     [Fact]
     public void LayingOutOtherTextDoesNotChangeALayoutAlreadyReturned()
     {
-        const string Other = "A different and much longer sentence that wraps in other places, and keeps going on.";
+        const string otherText = "A different and much longer sentence that wraps in other places, and keeps going on.";
         TextLayout? first = null;
         using var harness = new FrameHarness();
         harness.Frame(gui =>
         {
             first = Wrapped(gui, Sentence.ToCharArray(), 90f);
-            Wrapped(gui, Other.ToCharArray(), 140f);
+            Wrapped(gui, otherText.ToCharArray(), 140f);
             Wrapped(gui, "x".ToCharArray(), 0f);
         });
         TextLayout? fresh = null;
@@ -265,11 +268,11 @@ public class GuiDrawTextTests
     [Fact]
     public void AShaperThatBuildsAnotherLayoutLeavesBothAndLaterLayoutsCorrect()
     {
-        const string Inner = "Nested text laid out from inside the shaper.";
+        const string innerText = "Nested text laid out from inside the shaper.";
         using var harness = new FrameHarness();
         var fonts = harness.Gui.Fonts;
         var outerRequest = Request(Sentence, BasicTextShaper.Instance, 90f);
-        var innerRequest = Request(Inner, BasicTextShaper.Instance, 70f);
+        var innerRequest = Request(innerText, BasicTextShaper.Instance, 70f);
         var expectedOuter = TextLayoutEngine.Create(outerRequest, fonts);
         var expectedInner = TextLayoutEngine.Create(innerRequest, fonts);
         var before = BuildBytes(outerRequest, fonts);
@@ -295,8 +298,8 @@ public class GuiDrawTextTests
     [Fact]
     public void AShaperThatCallsLayoutTextBuildsBothLayoutsCorrectly()
     {
-        const string Inner = "Nested text laid out from inside the shaper.";
-        const string Later = "Another sentence entirely, laid out afterwards.";
+        const string innerText = "Nested text laid out from inside the shaper.";
+        const string laterText = "Another sentence entirely, laid out afterwards.";
         TextLayout? expectedOuter = null;
         TextLayout? expectedInner = null;
         TextLayout? expectedLater = null;
@@ -304,10 +307,11 @@ public class GuiDrawTextTests
         reference.Frame(gui =>
         {
             expectedOuter = gui.LayoutText(Sentence, 90, 14);
-            expectedInner = gui.LayoutText(Inner, 70, 14);
-            expectedLater = gui.LayoutText(Later, 90, 14);
+            expectedInner = gui.LayoutText(innerText, 70, 14);
+            expectedLater = gui.LayoutText(laterText, 90, 14);
         });
         using var harness = new FrameHarness();
+        var shapingGui = harness.Gui;
         TextLayout? nested = null;
         var entered = false;
         var shaper = new DelegatingShaper();
@@ -317,7 +321,7 @@ public class GuiDrawTextTests
             if (!entered)
             {
                 entered = true;
-                nested = harness.Gui.LayoutText(Inner, 70, 14);
+                nested = shapingGui.LayoutText(innerText, 70, 14);
             }
 
             return null;
@@ -328,7 +332,7 @@ public class GuiDrawTextTests
         harness.Frame(gui =>
         {
             outer = gui.LayoutText(Sentence, 90, 14);
-            later = gui.LayoutText(Later, 90, 14);
+            later = gui.LayoutText(laterText, 90, 14);
         });
 
         AssertSameLayout(expectedOuter!, outer!);

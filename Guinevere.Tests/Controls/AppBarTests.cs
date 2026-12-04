@@ -434,10 +434,10 @@ public class AppBarTests : IDisposable
         var window = new Window(h);
         h.Gui.Platform.Register<IWindowChromeCapability>(window);
         var native = new StrongBox<bool>(false);
-        var manage = true;
+        var manage = new StrongBox<bool>(true);
         void Toggle(Gui gui)
         {
-            using var bar = gui.AppBar(windowControls: manage, nativeTitlebar: native.Value);
+            using var bar = gui.AppBar(windowControls: manage.Value, nativeTitlebar: native.Value);
             if (gui.Button("Decorations").Width(100).Height(36).Clicked)
             {
                 native.Value = !native.Value;
@@ -451,7 +451,7 @@ public class AppBarTests : IDisposable
         h.Click(Toggle, Content(h).Children[0].Center);
         h.Frame(Toggle);
         Assert.Equal(4, Bar(h).Children.Count);
-        manage = false;
+        manage.Value = false;
         h.Frame(Toggle);
         Assert.Single(Bar(h).Children);
         Assert.Equal([false, true, false, true], window.Decorations);

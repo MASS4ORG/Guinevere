@@ -60,7 +60,7 @@ public class GalleryPageTests
         Assert.NotEmpty(harness.Gui.RootNode!.Children);
         Assert.True(harness.Gui.TextLayoutBuilds > 0);
         using var image = harness.Snapshot();
-        using var bitmap = SkiaSharp.SKBitmap.FromImage(image);
+        using var bitmap = SKBitmap.FromImage(image);
         Assert.Contains(bitmap.Pixels, static pixel => pixel.Alpha > 0);
     }
 

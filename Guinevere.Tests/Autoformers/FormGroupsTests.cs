@@ -256,7 +256,7 @@ public class FormGroupsTests
         public int Deep { get; set; }
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Middle
     {
         public int Level { get; set; }

@@ -265,7 +265,7 @@ public class FormBuilderTests
 
     sealed class InjectedAttribute : HideAttribute;
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Visibility
     {
         public int PublicField = 0;
@@ -287,7 +287,7 @@ public class FormBuilderTests
         public void Method() => _secret = _privateField + SecretProperty + _privateFrozen;
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Ordered
     {
         public int A { get; set; }
@@ -296,7 +296,7 @@ public class FormBuilderTests
         [SetOrder(-1)] public int First { get; set; }
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Unsupported
     {
         public int Valid { get; set; }
@@ -331,7 +331,7 @@ public class FormBuilderTests
         }
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Actions
     {
         public bool Fail;

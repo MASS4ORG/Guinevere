@@ -398,39 +398,39 @@ public class FormRendererTests
     static IEnumerable<LayoutNode> Walk(LayoutNode node) =>
         node.Children.SelectMany(Walk).Prepend(node);
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     enum Mode
     {
         Slow,
         [EnumLabel("Fast Mode")] Fast,
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     struct Bounds
     {
         public int Low { get; set; }
         public int High { get; set; }
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Inner
     {
         public int Value { get; set; }
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Named
     {
         public string Name { get; set; } = "";
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Broken
     {
         public string Name => throw new InvalidOperationException();
     }
 
-    [UsedImplicitly]
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Settings
     {
         public bool Enabled { get; set; }

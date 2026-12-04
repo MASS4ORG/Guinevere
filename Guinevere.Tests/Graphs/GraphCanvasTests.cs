@@ -32,7 +32,8 @@ public sealed class GraphCanvasTests
         Assert.Empty(render);
         harness.Frame(Draw);
         Assert.InRange(canvas.VisibleCount, 1, 20);
-        Assert.Equal(build.OrderBy(static entry => entry.Key), render.OrderBy(static entry => entry.Key));
+        Assert.Equal(build.OrderBy(static entry => entry.Key, StringComparer.Ordinal),
+            render.OrderBy(static entry => entry.Key, StringComparer.Ordinal));
         Assert.InRange(surface!.ChildNodes.Count, 1, 21);
         var tile0 = build["tile0"];
         build.Clear();
@@ -40,7 +41,8 @@ public sealed class GraphCanvasTests
         canvas.Camera.Pan(new Vector2(-50, 0));
         harness.Frame(Draw);
         Assert.Equal(tile0, build["tile0"]);
-        Assert.Equal(build.OrderBy(static entry => entry.Key), render.OrderBy(static entry => entry.Key));
+        Assert.Equal(build.OrderBy(static entry => entry.Key, StringComparer.Ordinal),
+            render.OrderBy(static entry => entry.Key, StringComparer.Ordinal));
     }
 
     [Theory]

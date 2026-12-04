@@ -20,7 +20,7 @@ public class FontRegistryTests
     [Fact]
     public void BundledTextTypefaceReportsItsStyle()
     {
-        var typeface = Typeface.FromFile(FontPath("font.ttf"));
+        var typeface = Typeface.FromFile(FontPath());
         try
         {
             Assert.Equal(FontStyle.Normal, typeface.Style);

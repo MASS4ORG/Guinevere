@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Layout;
@@ -119,7 +120,7 @@ public class ViewportOptionsTests
     public void SplitViewportsMapPointerAndKeepIndependentTextScalesAcrossFrames()
     {
         using var frame = new FrameHarness(800, 400);
-        var userScale = 1f;
+        var userScale = new StrongBox<float>(1f);
         var clicks = 0;
         LayoutNode? target = null;
         void Draw(Gui gui)
@@ -129,7 +130,7 @@ public class ViewportOptionsTests
                 Bounds = new Rect(400, 0, 400, 400),
                 ReferenceResolution = new Vector2(200),
                 Insets = new ViewportInsets(20, 20, 20, 20),
-                UiScale = userScale,
+                UiScale = userScale.Value,
                 TextScale = 1.5f
             }, "right"))
             {
@@ -165,7 +166,7 @@ public class ViewportOptionsTests
         Assert.Equal(380, initial.Y + initial.H, 3);
         frame.Click(Draw, target.LocalToScreen(target.Rect.Center));
         Assert.Equal(1, clicks);
-        userScale = 1.5f;
+        userScale.Value = 1.5f;
         frame.Frame(Draw);
         var enlarged = target!.LocalToScreen(target.Rect);
         Assert.True(enlarged.W > initial.W);

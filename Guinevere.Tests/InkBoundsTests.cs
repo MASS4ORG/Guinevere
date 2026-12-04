@@ -120,14 +120,12 @@ public class InkBoundsTests
         var icon = Icon.FromPicture(recorder.EndRecording());
         using var surface = SKSurface.Create(new SKImageInfo(40, 40));
         var gui = new Gui { Input = Substitute.For<IInputHandler>() };
-        LayoutNode? node = null;
-
         gui.SetStage(Pass.Pass1Build);
         gui.BeginFrame(surface.Canvas);
         gui.Icon(icon, 20);
         gui.CalculateLayout();
         gui.SetStage(Pass.Pass2Render);
-        node = gui.Icon(icon, 20);
+        var node = gui.Icon(icon, 20);
 
         Assert.Equal(new SKRect(0, 0, 20, 20), node.DrawList.InkBounds(node));
     }

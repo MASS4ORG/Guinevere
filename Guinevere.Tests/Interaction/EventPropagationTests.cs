@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Interaction;
@@ -162,7 +163,7 @@ public class EventPropagationTests
     public void LaterSiblingWinsAtEqualZAndHigherZWinsOverall()
     {
         string? target = null;
-        var raiseFirst = false;
+        var raiseFirst = new StrongBox<bool>(false);
         var harness = new Harness();
 
         void Draw(Gui gui)
@@ -172,7 +173,7 @@ public class EventPropagationTests
                 gui.On<ClickEvent>(e => target = e.TargetId);
                 using (gui.Node(100, 100, "first").Absolute(0, 0).Enter())
                 {
-                    if (raiseFirst)
+                    if (raiseFirst.Value)
                     {
                         gui.SetZIndex(5);
                     }
@@ -185,7 +186,7 @@ public class EventPropagationTests
         harness.Click(Draw, OnButton);
         Assert.Equal("second", target);
 
-        raiseFirst = true;
+        raiseFirst.Value = true;
         harness.Click(Draw, OnButton);
         Assert.Equal("first", target);
     }

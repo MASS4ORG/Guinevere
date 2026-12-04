@@ -9,7 +9,7 @@ namespace Guinevere.Tests.Autoformers;
 /// <summary>Verifies enum presentation attributes and per-owner flag edits in generated forms.</summary>
 public sealed class EnumDrawerTests
 {
-    [Flags, UsedImplicitly]
+    [Flags, UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     enum Bits { None = 0, A = 1, B = 2, C = 4, Both = 3 }
     enum Mode { First, Second, Third }
 

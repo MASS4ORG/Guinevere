@@ -108,6 +108,8 @@ public class TableAllocationTests
         var state = new TableState();
         var source = new RowSource(1_000_000);
         var harness = new FrameHarness(560, 400);
+        var scrollGui = harness.Gui;
+        Action<Action<Gui>, double> frame = harness.Frame;
         try
         {
             var options = select ? new TableOptions { Selection = TableSelectionMode.Multiple } : null;
@@ -117,7 +119,7 @@ public class TableAllocationTests
             {
                 if (scroll)
                 {
-                    harness.Gui.ScrollBy("table/body", new Vector2(0, 72));
+                    scrollGui.ScrollBy("table/body", new Vector2(0, 72));
                 }
 
                 if (resize)
@@ -125,7 +127,7 @@ public class TableAllocationTests
                     state.Columns.SetWidth(columns[0], TableLength.Pixels(100f + (tick++ % 2 * 10f)));
                 }
 
-                harness.Frame(Draw);
+                frame(Draw, 0.016);
             }
 
             return AllocationProbe.BytesPerFrame(Step);

@@ -103,9 +103,10 @@ public class GuiLayoutNodeTests
         using var harness = new FrameHarness();
         for (var frame = 0; frame < 3; frame++)
         {
+            var current = frame;
             var (build, render, root) = Frame(harness, (gui, nodes) =>
             {
-                if (gui.Pass == Pass.Pass2Render && frame == 1)
+                if (gui.Pass == Pass.Pass2Render && current == 1)
                 {
                     nodes.Add(gui.Node(4, 4, id: "extra"));
                 }

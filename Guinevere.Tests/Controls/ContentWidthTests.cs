@@ -42,7 +42,8 @@ public class ContentWidthTests
 
         var menu = Assert.Single(harness.Gui.RootNode!.Children);
         var style = harness.Gui.ControlStyle;
-        using var font = new SKFont { Size = style.CompactFontSize };
+        using var font = new SKFont();
+        font.Size = style.CompactFontSize;
         font.MeasureText(LongLabel, out var bounds);
         Assert.True(menu.Rect.W >= bounds.Width + style.Spacing * 2,
             $"menu {menu.Rect.W} narrower than label {bounds.Width} plus padding");

@@ -25,10 +25,9 @@ public class LayoutNodeReferencesTests
     public void SizeFollowsALaterNodeWithinTheSameFrame()
     {
         using var frame = new FrameHarness();
-        LayoutNode? follower = null;
-        frame.Frame(g =>
+        frame.Frame(static g =>
         {
-            follower = g.Node(-1, 10, "follower");
+            var follower = g.Node(-1, 10, "follower");
             var source = g.Node(200, 40, "source");
             follower.Width(Size.PercentOf(source, 0.5f));
         });

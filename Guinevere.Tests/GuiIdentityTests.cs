@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Autoformers;
 using Guinevere.Tests.Mocks;
 
@@ -43,11 +44,11 @@ public class GuiIdentityTests
     public void ConditionalSiblingDoesNotShiftAnotherCallSite()
     {
         using var harness = new FrameHarness();
-        var show = false;
+        var show = new StrongBox<bool>(false);
         LayoutNode? target = null;
         void Draw(Gui gui)
         {
-            if (show)
+            if (show.Value)
             {
                 gui.Node(20, 20);
             }
@@ -57,7 +58,7 @@ public class GuiIdentityTests
         harness.Frame(Draw);
         var identity = target!.Identity;
         var name = target.Id;
-        show = true;
+        show.Value = true;
         harness.Frame(Draw);
         Assert.Equal(identity, target!.Identity);
         Assert.Same(name, target.Id);
@@ -69,11 +70,11 @@ public class GuiIdentityTests
     public void KeyedItemsPreserveStateThroughCollectionChanges()
     {
         using var harness = new FrameHarness();
-        int[] items = [1, 2, 3];
+        var items = new StrongBox<int[]>([1, 2, 3]);
         var nodes = new Dictionary<int, LayoutNode>();
         void Draw(Gui gui)
         {
-            foreach (var item in items)
+            foreach (var item in items.Value!)
             {
                 using var key = gui.ItemKey(item);
                 using var row = gui.Node(80, 30).Enter();
@@ -85,14 +86,14 @@ public class GuiIdentityTests
         }
         harness.Frame(Draw);
         var original = nodes.ToDictionary(pair => pair.Key, pair => (pair.Value.Identity, pair.Value.Id));
-        items = [3, 4, 1];
+        items.Value = [3, 4, 1];
         harness.Frame(Draw);
         foreach (var item in new[] { 1, 3 })
         {
             Assert.Equal(original[item].Identity, nodes[item].Identity);
             Assert.Same(original[item].Id, nodes[item].Id);
         }
-        items = [2, 1, 3];
+        items.Value = [2, 1, 3];
         harness.Frame(Draw);
         Assert.Equal(original[2].Identity, nodes[2].Identity);
     }
@@ -134,10 +135,10 @@ public class GuiIdentityTests
     {
         using var harness = new FrameHarness();
         var values = new[] { "first", "second" };
-        int[] order = [0, 1];
+        var order = new StrongBox<int[]>([0, 1]);
         void Draw(Gui gui)
         {
-            foreach (var item in order)
+            foreach (var item in order.Value!)
             {
                 using var key = gui.ItemKey(item);
                 gui.TextInput(ref values[item]).Width(100).Height(30);
@@ -151,7 +152,7 @@ public class GuiIdentityTests
             harness.Gui.TryGetControlState<TextEditState>(second));
         harness.Gui.RequestFocus(second);
         harness.Frame(Draw);
-        order = [1, 0];
+        order.Value = [1, 0];
         harness.Frame(Draw);
         Assert.Equal(second, harness.Gui.RootNode.ChildNodes[0].Id);
         Assert.True(harness.Gui.HasFocus(second));
@@ -190,11 +191,11 @@ public class GuiIdentityTests
     public void PointerCaptureFollowsKeyedItem()
     {
         using var harness = new FrameHarness();
-        int[] items = [1, 2];
+        var items = new StrongBox<int[]>([1, 2]);
         var dragged = new List<int>();
         void Draw(Gui gui)
         {
-            foreach (var item in items)
+            foreach (var item in items.Value!)
             {
                 using var key = gui.ItemKey(item);
                 using var row = gui.Node(100, 30).Enter();
@@ -210,7 +211,7 @@ public class GuiIdentityTests
         harness.Frame(Draw);
         var captured = harness.Gui.PointerCapture;
         Assert.NotNull(captured);
-        items = [2, 1];
+        items.Value = [2, 1];
         dragged.Clear();
         harness.Input.MoveTo(new Vector2(150, 150));
         harness.Frame(Draw);

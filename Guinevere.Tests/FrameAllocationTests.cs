@@ -82,8 +82,10 @@ public class FrameAllocationTests
             harness.Gui.StyleSheets.Add(StyleSheet.Parse(sheet));
         }
 
-        return AllocationProbe.BytesPerFrame(() => harness.Frame(draw));
+        return Sample(harness, draw);
     }
+
+    static long Sample(FrameHarness harness, Action<Gui> draw) => AllocationProbe.BytesPerFrame(() => harness.Frame(draw));
 
     static void PlainGrid(Gui gui)
     {

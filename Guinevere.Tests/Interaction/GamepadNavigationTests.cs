@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Interaction;
@@ -39,14 +40,14 @@ public class GamepadNavigationTests
     {
         using var harness = new FrameHarness();
         harness.Gui.Platform.Register<IGameInputCapability>(harness.Input);
-        var claims = false;
+        var claims = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             using (gui.Node(40, 40, "origin").Absolute(100, 100).Enter())
             {
                 if (gui.Pass == Pass.Pass2Render)
                 {
-                    gui.RegisterFocusable(claimsArrowKeys: claims);
+                    gui.RegisterFocusable(claimsArrowKeys: claims.Value);
                 }
             }
 
@@ -65,7 +66,7 @@ public class GamepadNavigationTests
         harness.Input.SetControllerButton("pad", button, false);
         harness.Frame(Draw);
         Assert.Equal("target", harness.Gui.Focus.CurrentFocusedId);
-        claims = true;
+        claims.Value = true;
         harness.Gui.RequestFocus("origin");
         harness.Frame(Draw);
         harness.Input.SetControllerButton("pad", button, true);

@@ -26,7 +26,7 @@ public class ColorPickerGeometryTests
         var value = new Hsva(10f, 0.5f, 0.5f);
 
         var outside = ColorPickerGeometry.PickSaturationValue(Area, new Vector2(-50, 500), value);
-        var empty = ColorPickerGeometry.PickSaturationValue(new Rect(0, 0, 0, 0), new Vector2(5, 5), value);
+        var empty = ColorPickerGeometry.PickSaturationValue(new Rect(), new Vector2(5, 5), value);
 
         Assert.Equal(0f, outside.S, 3);
         Assert.Equal(0f, outside.V, 3);
@@ -68,7 +68,7 @@ public class ColorPickerGeometryTests
 
         var up = ColorPickerGeometry.PickWheel(Area, center + new Vector2(0, -radius * 3), value);
         var middle = ColorPickerGeometry.PickWheel(Area, center, value);
-        var degenerate = ColorPickerGeometry.PickWheel(new Rect(0, 0, 0, 0), new Vector2(3, 3), value);
+        var degenerate = ColorPickerGeometry.PickWheel(new Rect(), new Vector2(3, 3), value);
 
         Assert.Equal(270f, up.H, 2);
         Assert.Equal(1f, up.S, 3);
@@ -92,7 +92,7 @@ public class ColorPickerGeometryTests
     [Fact]
     public void StripFractionOfAnEmptyStripIsZero()
     {
-        var empty = new Rect(0, 0, 0, 0);
+        var empty = new Rect();
 
         Assert.Equal(0f, ColorPickerGeometry.StripFraction(empty, new Vector2(4, 4), vertical: false), 3);
         Assert.Equal(0f, ColorPickerGeometry.StripFraction(empty, new Vector2(4, 4), vertical: true), 3);

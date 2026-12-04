@@ -59,8 +59,9 @@ public sealed class NativeOpenGlRendererTests
         window.Initialize();
         using var gl = window.CreateOpenGL();
 
+        var context = gl;
         ExerciseBothPaths(static () => new CanvasRenderer(),
-            (renderer, width, height) => ((CanvasRenderer)renderer).Initialize(width, height, gl));
+            (renderer, width, height) => ((CanvasRenderer)renderer).Initialize(width, height, context));
     }
 
     /// <summary>Checks that locking a pointer takes precedence over visibility.</summary>

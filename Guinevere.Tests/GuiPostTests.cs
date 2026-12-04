@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -33,7 +34,8 @@ public class GuiPostTests
         harness.Frame(static _ => { });
         Assert.Equal(double.PositiveInfinity, harness.Gui.FrameWaitSeconds);
 
-        var worker = new Thread(() => harness.Gui.Post(static () => { }));
+        var gui = harness.Gui;
+        var worker = new Thread(() => gui.Post(static () => { }));
         worker.Start();
         worker.Join();
         Assert.Equal(1, wakes);
@@ -149,12 +151,13 @@ public class GuiPostTests
     {
         // Guards the wider gaps: a request lost after the re-check, ordering and counts across threads, and a realistic
         // host wait. The clear/check race itself is covered by ABeginFrameRequestsRacingAPostNeverLosesTheFrameRequest.
-        const int Rounds = 300;
+        const int rounds = 300;
         using var harness = new FrameHarness(64, 64);
         // Like a window host's wait, the signal does not accumulate counts.
         using var wake = new AutoResetEvent(false);
-        harness.Gui.WakeHost = () => wake.Set();
-        for (var round = 0; round < Rounds; round++)
+        var signal = wake;
+        harness.Gui.WakeHost = () => signal.Set();
+        for (var round = 0; round < rounds; round++)
         {
             RunPostRound(harness, wake);
         }
@@ -162,18 +165,19 @@ public class GuiPostTests
 
     static void RunPostRound(FrameHarness harness, AutoResetEvent wake)
     {
-        const int Threads = 4;
-        const int PerThread = 50;
+        const int threads = 4;
+        const int perThread = 50;
         var gui = harness.Gui;
-        var seen = Enumerable.Range(0, Threads).Select(static _ => new List<int>()).ToArray();
+        var seen = Enumerable.Range(0, threads).Select(static _ => new List<int>()).ToArray();
         var total = 0;
-        var posted = 0;
-        var running = Threads;
+        var posted = new StrongBox<int>(0);
+        var running = new StrongBox<int>(threads);
         using var go = new ManualResetEventSlim();
-        var posters = Enumerable.Range(0, Threads).Select(thread => new Thread(() =>
+        var start = go;
+        var posters = Enumerable.Range(0, threads).Select(thread => new Thread(() =>
         {
-            go.Wait();
-            for (var i = 0; i < PerThread; i++)
+            start.Wait();
+            for (var i = 0; i < perThread; i++)
             {
                 var n = i;
                 gui.Post(() =>
@@ -181,7 +185,7 @@ public class GuiPostTests
                     seen[thread].Add(n);
                     total++;
                 });
-                Interlocked.Increment(ref posted);
+                Interlocked.Increment(ref posted.Value);
                 if ((i + thread) % 7 == 0)
                 {
                     Thread.Yield();
@@ -192,7 +196,7 @@ public class GuiPostTests
                 }
             }
 
-            Interlocked.Decrement(ref running);
+            Interlocked.Decrement(ref running.Value);
             wake.Set();
         })
         { IsBackground = true }).ToArray();
@@ -200,7 +204,7 @@ public class GuiPostTests
         // A host asks again after every wake-up and sleeps only while no frame is due, so a lost request stalls it.
         void SleepUntilDue(bool untilPostersDone)
         {
-            while (gui.FrameWaitSeconds > 0 && !(untilPostersDone && Volatile.Read(ref running) == 0))
+            while (gui.FrameWaitSeconds > 0 && !(untilPostersDone && Volatile.Read(ref running.Value) == 0))
             {
                 Assert.True(wake.WaitOne(TimeSpan.FromSeconds(10)), $"wake-up lost with {total} actions run");
             }
@@ -216,12 +220,12 @@ public class GuiPostTests
             // A finished post that has not run yet is queued, so a frame must be due.
             void AssertFrameDueWhilePending()
             {
-                var finished = Volatile.Read(ref posted);
+                var finished = Volatile.Read(ref posted.Value);
                 Assert.True(total >= finished || !(gui.FrameWaitSeconds > 0), "actions pending but no frame is due");
             }
 
             go.Set();
-            while (Volatile.Read(ref running) > 0)
+            while (Volatile.Read(ref running.Value) > 0)
             {
                 SleepUntilDue(true);
                 harness.Frame(static _ => { });
@@ -234,15 +238,15 @@ public class GuiPostTests
             }
 
             AssertFrameDueWhilePending();
-            while (total < Threads * PerThread)
+            while (total < threads * perThread)
             {
                 SleepUntilDue(false);
                 harness.Frame(static _ => { });
                 AssertFrameDueWhilePending();
             }
 
-            Assert.Equal(Threads * PerThread, total);
-            Assert.All(seen, list => Assert.Equal(Enumerable.Range(0, PerThread), list));
+            Assert.Equal(threads * perThread, total);
+            Assert.All(seen, list => Assert.Equal(Enumerable.Range(0, perThread), list));
         }
         finally
         {
@@ -268,32 +272,32 @@ public class GuiPostTests
     [Fact(Skip = "Needs at least two processors to race the threads.", SkipUnless = nameof(HasSeveralProcessors))]
     public void ABeginFrameRequestsRacingAPostNeverLosesTheFrameRequest()
     {
-        const int MaxIterations = 1_000_000;
-        const int Stop = -2;
+        const int maxIterations = 1_000_000;
+        const int stop = -2;
         var budget = TimeSpan.FromSeconds(2);
         using var harness = new FrameHarness(16, 16);
         var gui = harness.Gui;
-        var uiGo = -1;
-        var posterGo = -1;
-        var posterDone = -1;
+        var uiGo = new StrongBox<int>(-1);
+        var posterGo = new StrongBox<int>(-1);
+        var posterDone = new StrongBox<int>(-1);
         var poster = new Thread(() =>
         {
             var rng = new Random(12345);
             for (var i = 0; ; i++)
             {
                 int seen;
-                while ((seen = Volatile.Read(ref uiGo)) != i)
+                while ((seen = Volatile.Read(ref uiGo.Value)) != i)
                 {
-                    if (seen == Stop)
+                    if (seen == stop)
                     {
                         return;
                     }
                 }
 
-                Volatile.Write(ref posterGo, i);
+                Volatile.Write(ref posterGo.Value, i);
                 Thread.SpinWait(rng.Next(0, 8));
                 gui.Post(static () => { });
-                Volatile.Write(ref posterDone, i);
+                Volatile.Write(ref posterDone.Value, i);
             }
         })
         { IsBackground = true };
@@ -304,15 +308,15 @@ public class GuiPostTests
         try
         {
             var clock = Stopwatch.StartNew();
-            while (iterations < MaxIterations && clock.Elapsed < budget)
+            while (iterations < maxIterations && clock.Elapsed < budget)
             {
-                Volatile.Write(ref uiGo, iterations);
-                while (Volatile.Read(ref posterGo) != iterations)
+                Volatile.Write(ref uiGo.Value, iterations);
+                while (Volatile.Read(ref posterGo.Value) != iterations)
                 {
                 }
 
                 gui.BeginFrameRequests();
-                while (Volatile.Read(ref posterDone) != iterations)
+                while (Volatile.Read(ref posterDone.Value) != iterations)
                 {
                 }
 
@@ -328,7 +332,7 @@ public class GuiPostTests
         }
         finally
         {
-            Volatile.Write(ref uiGo, Stop);
+            Volatile.Write(ref uiGo.Value, stop);
             poster.Join();
         }
 

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -58,11 +59,11 @@ public class ContentTests
     public void LazyTextIsAskedWhileBuilding()
     {
         using var harness = new FrameHarness();
-        var language = "Save";
-        var content = Content.Text(() => language);
+        var language = new StrongBox<string>("Save");
+        var content = Content.Text(() => language.Value!);
 
         var english = Build(harness, content).ChildNodes[0].Rect.W;
-        language = "Speichern";
+        language.Value = "Speichern";
         var german = Build(harness, content).ChildNodes[0].Rect.W;
 
         Assert.True(german > english);
@@ -73,10 +74,11 @@ public class ContentTests
     public void BuilderAndCustomBuildTheirOwnChildren()
     {
         using var harness = new FrameHarness();
+        var gui = harness.Gui;
         var built = Build(harness, Content.Build(() =>
         {
-            harness.Gui.Node(10, 10);
-            harness.Gui.Node(20, 10);
+            gui.Node(10, 10);
+            gui.Node(20, 10);
         }));
         Assert.Equal(2, built.ChildNodes.Count);
         Assert.Equal(30, built.Rect.W);

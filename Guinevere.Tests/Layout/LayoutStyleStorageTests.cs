@@ -4,11 +4,11 @@ namespace Guinevere.Tests.Layout;
 
 public class LayoutStyleStorageTests
 {
-    public static TheoryData<string> Values => new()
-    {
+    public static TheoryData<string> Values =>
+    [
         "pixels", "percentage", "ratio", "expand", "fit", "fit-largest", "percentage+pixels", "expand+pixels",
         "percentage+expand", "negative", "zero"
-    };
+    ];
 
     static Size Make(string name) => name switch
     {

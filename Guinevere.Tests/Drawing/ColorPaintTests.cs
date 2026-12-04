@@ -33,7 +33,7 @@ public class ColorPaintTests
         harness.Frame(static gui =>
         {
             ColorPaint.FillChecker(gui, new Rect(0, 0, 0, 8), Red, Blue);
-            ColorPaint.FillChecker(gui, new Rect(0, 0, 8, 0), Red, Blue);
+            ColorPaint.FillChecker(gui, new Rect(0, 0, 8), Red, Blue);
         });
 
         using var image = harness.Snapshot();

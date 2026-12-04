@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Layout;
@@ -46,12 +47,12 @@ public class ControlNodeTests
     public void ARetainedNodeOfTheOtherKindIsNotReused()
     {
         using var harness = new FrameHarness();
-        var control = true;
+        var control = new StrongBox<bool>(true);
         LayoutNode? first = null, second = null;
 
-        harness.Frame(g => first = Build(g, control));
-        control = false;
-        harness.Frame(g => second = Build(g, control));
+        harness.Frame(g => first = Build(g, control.Value));
+        control.Value = false;
+        harness.Frame(g => second = Build(g, control.Value));
 
         Assert.IsType<ControlNode>(first);
         Assert.IsNotType<ControlNode>(second);
