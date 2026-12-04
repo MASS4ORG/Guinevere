@@ -19,7 +19,7 @@ public static class RadarChart
         var center = area.Center;
         for (var i = 0; i < axes.Length && count < placed.Length; i++)
         {
-            if (DrawAxisLabel(gui, area, labelBounds, axes[i], labels[i], placed[..count], color, size, font,
+            if (DrawAxisLabel(gui, labelBounds, axes[i], labels[i], placed[..count], color, size, font,
                     center, radius, out var bounds))
             {
                 placed[count++] = bounds;
@@ -33,7 +33,7 @@ public static class RadarChart
         gui.Pass == Pass.Pass2Render && ChartArea.IsValid(area) && ChartArea.IsValid(labelBounds) &&
         axes.Length == labels.Length && float.IsFinite(gap) && gap >= 0;
 
-    static bool DrawAxisLabel(Gui gui, Rect area, Rect labelBounds, Vector2 axis, string label,
+    static bool DrawAxisLabel(Gui gui, Rect labelBounds, Vector2 axis, string label,
         ReadOnlySpan<Rect> placed, Color color, float size, Font? font, Vector2 center, float radius,
         out Rect bounds)
     {

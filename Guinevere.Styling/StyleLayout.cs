@@ -58,7 +58,10 @@ public static class StyleLayout
             groups[letter] = 2;
         }
 
-        groups['m'] = 3;
+        foreach (var letter in "m")
+        {
+            groups[letter] = 3;
+        }
         return groups;
     }
 

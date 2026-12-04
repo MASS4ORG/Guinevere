@@ -46,7 +46,7 @@ readonly record struct StyleColor(double R, double G, double B, double A)
             return 0d;
         }
 
-        var sector = max == R ? (G - B) / delta % 6d : max == G ? (B - R) / delta + 2d : (R - G) / delta + 4d;
+        var sector = max.Equals(R) ? (G - B) / delta % 6d : max.Equals(G) ? (B - R) / delta + 2d : (R - G) / delta + 4d;
         var hue = sector * 60d;
         return hue < 0d ? hue + 360d : hue;
     }

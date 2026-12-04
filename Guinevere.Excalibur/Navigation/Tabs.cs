@@ -113,8 +113,9 @@ public static partial class ControlsExtensions
         string filePath, int lineNumber)
     {
         ExcaliburStyles.Ensure(gui);
-        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
+        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var stateId = id ?? gui.AutomaticId(filePath, lineNumber);
+        // ReSharper restore ExplicitCallerInfoArgument
         var initial = activeTabIndex;
         var state = gui.ControlState(stateId, () => new TabsState { ActiveTabIndex = initial });
 

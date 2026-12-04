@@ -56,12 +56,14 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
     /// Filesystems that are mount points rather than places to store anything. Unix reports dozens of
     /// them from <see cref="DriveInfo.GetDrives"/>, and listing them would bury the real drives.
     /// </summary>
-    static readonly HashSet<string> PseudoFileSystems = new(
-        [
-            "autofs", "binfmt_misc", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts",
-            "devtmpfs", "efivarfs", "fuse.gvfsd-fuse", "fusectl", "hugetlbfs", "mqueue", "overlay",
-            "proc", "pstore", "ramfs", "securityfs", "squashfs", "sysfs", "tmpfs", "tracefs",
-        ], StringComparer.OrdinalIgnoreCase);
+    static readonly string[] PseudoFileSystemNames =
+    [
+        "autofs", "binfmt_misc", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts",
+        "devtmpfs", "efivarfs", "fuse.gvfsd-fuse", "fusectl", "hugetlbfs", "mqueue", "overlay",
+        "proc", "pstore", "ramfs", "securityfs", "squashfs", "sysfs", "tmpfs", "tracefs",
+    ];
+
+    static readonly HashSet<string> PseudoFileSystems = new(PseudoFileSystemNames, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Every mounted drive that answers, labelled by its volume name where it has one.</summary>
     /// <returns>The drives, or an empty list when they cannot be enumerated.</returns>

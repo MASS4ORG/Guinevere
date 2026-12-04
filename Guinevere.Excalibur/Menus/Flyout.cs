@@ -37,8 +37,9 @@ public static partial class ControlsExtensions
         ArgumentNullException.ThrowIfNull(buildMenu);
         var fontSize = gui.ControlStyle.CompactFontSize;
         var explicitId = id;
-        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
+        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         id ??= gui.AutomaticId(filePath, lineNumber);
+        // ReSharper restore ExplicitCallerInfoArgument
         ExcaliburStyles.Ensure(gui);
         var state = gui.ControlState(id, static () => new MenuBarState());
         state.Classes = classes;

@@ -22,7 +22,7 @@ public readonly record struct TimelinePlot(Rect Area, ChartRange Time, float Row
 
         var rightEdge = (double)Area.X + Area.W;
         var bottomEdge = (double)Area.Y + Area.H;
-        var top = (double)Area.Y + row * (double)RowHeight;
+        var top = Area.Y + row * (double)RowHeight;
         var bottom = Math.Min(bottomEdge, top + RowHeight - rowGap);
         var left = Area.X + Time.Normalize(Math.Max(start, Time.Min)) * Area.W;
         var right = Area.X + Time.Normalize(Math.Min(end, Time.Max)) * Area.W;

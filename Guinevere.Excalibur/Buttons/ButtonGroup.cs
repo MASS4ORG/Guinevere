@@ -121,8 +121,9 @@ public static partial class ControlsExtensions
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(items);
         ExcaliburStyles.Ensure(gui);
-        // ReSharper disable once ExplicitCallerInfoArgument - forwards the public caller's location
+        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var key = id ?? gui.AutomaticId(filePath, lineNumber);
+        // ReSharper restore ExplicitCallerInfoArgument
         var state = gui.ControlState(key, static () => new ButtonGroupState());
         var vertical = orientation == Axis.Vertical;
         // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location

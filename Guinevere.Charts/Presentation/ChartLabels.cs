@@ -75,18 +75,18 @@ public static class ChartLabels
         {
             return false;
         }
-        const float Padding = 4;
+        const float padding = 4;
         var layout = gui.LayoutPlainText(text, size: size, font: font);
-        var width = layout.Width + Padding * 2;
-        var height = layout.Height + Padding * 2;
+        var width = layout.Width + padding * 2;
+        var height = layout.Height + padding * 2;
         if (width > bounds.W || height > bounds.H)
         {
             return false;
         }
         var x = Math.Min(anchor.X + 12, bounds.X + (bounds.W - width));
         var y = Math.Min(anchor.Y + 12, bounds.Y + (bounds.H - height));
-        gui.DrawRect(new Rect(x, y, width, height), style.TooltipBackground, radius: Padding);
-        gui.DrawTextLayout(layout, new Vector2(x + Padding, y + Padding), style.TooltipText);
+        gui.DrawRect(new Rect(x, y, width, height), style.TooltipBackground, radius: padding);
+        gui.DrawTextLayout(layout, new Vector2(x + padding, y + padding), style.TooltipText);
         return true;
     }
 

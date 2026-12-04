@@ -22,24 +22,14 @@ public sealed class InputScriptRecording
         long maximumBytes = 64 * 1024 * 1024)
     {
         ArgumentNullException.ThrowIfNull(script);
-        if (script.Steps is null || script.Steps.Any(static step => step is null))
-        {
-            throw new InvalidDataException("Script steps are missing or malformed.");
-        }
         var input = new ScriptedInputHandler();
-        var frames = new List<RecordedInputFrame>();
+        var retained = new RetainedFrames(maximumFrames, maximumBytes);
         var checks = new Dictionary<int, InputScriptStep>();
-        long bytes = 0;
         void Capture()
         {
             var frame = InputFrameRecorder.Capture(input, 1d / 60, script.Width, script.Height,
                 game: input, touch: input);
-            bytes += frame.RetainedBytes;
-            if (frames.Count >= maximumFrames || bytes > maximumBytes)
-            {
-                throw new InvalidDataException("Script exceeds playback retention limits.");
-            }
-            frames.Add(frame);
+            retained.Add(frame);
             input.NewFrame();
         }
         foreach (var step in script.Steps)
@@ -49,10 +39,29 @@ public sealed class InputScriptRecording
                 for (var count = 0; count < Math.Max(1, step.Count); count++) { Capture(); }
                 continue;
             }
-            ApplyStep(input, step, Capture, checks, frames.Count);
+            ApplyStep(input, step, Capture, checks, retained.Frames.Count);
             Capture();
         }
-        return new InputScriptRecording(new InputRecording(frames), checks);
+        return new InputScriptRecording(new InputRecording(retained.Frames), checks);
+    }
+
+    /// <summary>The frames captured so far, refused once the frame or byte budget is exceeded.</summary>
+    sealed class RetainedFrames(int maximumFrames, long maximumBytes)
+    {
+        long _bytes;
+
+        public List<RecordedInputFrame> Frames { get; } = [];
+
+        public void Add(RecordedInputFrame frame)
+        {
+            _bytes += frame.RetainedBytes;
+            if (Frames.Count >= maximumFrames || _bytes > maximumBytes)
+            {
+                throw new InvalidDataException("Script exceeds playback retention limits.");
+            }
+
+            Frames.Add(frame);
+        }
     }
 
     static void ApplyStep(ScriptedInputHandler input, InputScriptStep step, Action capture,
