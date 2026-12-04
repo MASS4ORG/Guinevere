@@ -161,7 +161,7 @@ public sealed class GraphNativeAccessibilityTests
     [Fact]
     public void GraphRolesRejectUnknownElementRoles()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => GraphRoles.For((GraphElementRole)99));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => GraphRoles.For((GraphElementRole)99));
     }
 
     sealed class Sink : IAccessibilityTreeSink, IControlSemanticsSink

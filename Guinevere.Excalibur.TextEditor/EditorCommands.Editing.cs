@@ -140,7 +140,7 @@ public static partial class EditorCommands
     {
         var start = buffer.LineStart(buffer.LineOf(caret));
         var before = buffer.GetText(start, caret - start);
-        if (state.Settings.InsertSpaces && before.Length > 0 && before.All(c => c == ' '))
+        if (state.Settings.InsertSpaces && before.Length > 0 && before.All(static c => c == ' '))
         {
             var tab = state.Settings.TabSize;
             return (start + (before.Length - 1) / tab * tab, caret);

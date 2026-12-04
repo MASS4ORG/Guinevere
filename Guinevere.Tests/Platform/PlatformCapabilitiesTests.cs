@@ -105,7 +105,7 @@ public class PlatformCapabilitiesTests
 
         var throwingPlatform = new PlatformCapabilities();
         var throwingClipboard = Substitute.For<IClipboard>();
-        throwingClipboard.GetClipboardText().Returns(_ => throw new InvalidOperationException());
+        throwingClipboard.GetClipboardText().Returns(static _ => throw new InvalidOperationException());
         throwingPlatform.Register(throwingClipboard);
         Assert.Contains("IClipboard read failed: InvalidOperationException.", PlatformConformance.Validate(throwingPlatform));
     }

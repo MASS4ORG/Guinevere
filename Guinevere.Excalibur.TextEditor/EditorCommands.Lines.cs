@@ -148,7 +148,7 @@ public static partial class EditorCommands
 
     /// <summary>The smallest indentation among the block's lines, or zero for an empty block.</summary>
     static int BlockColumn(List<(int Line, string Text)> lines) =>
-        lines.Count == 0 ? 0 : lines.Min(line => TextNavigation.Indentation(line.Text).Length);
+        lines.Count == 0 ? 0 : lines.Min(static line => TextNavigation.Indentation(line.Text).Length);
 
     static TextEdit UncommentLine(ITextBuffer buffer, int line, string text, string marker)
     {
