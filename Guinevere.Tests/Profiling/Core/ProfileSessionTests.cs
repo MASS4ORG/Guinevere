@@ -16,11 +16,7 @@ public sealed class ProfileSessionTests
         engine.BeginFrame(42);
         using (var root = engine.BeginScope("update"))
         {
-            Parallel.For(0, 8, track =>
-            {
-                using var worker = engine.BeginScope("worker", track + 1, root.Id, 90);
-                engine.Counter("entities", track, "count", track + 1);
-            });
+            RunWorkers(engine, root.Id);
         }
         gui.Inspect(new ProfileItem("1", "", "layout", "button", "Accept", 1, 2, 100, 24));
         gui.Diagnostic("layout", "source.cs:12");
@@ -29,17 +25,17 @@ public sealed class ProfileSessionTests
         Assert.Equal(guiFrame.Session, engineFrame.Session);
         Assert.NotEqual(guiFrame.Source.Id, engineFrame.Source.Id);
         Assert.NotEqual(guiFrame.Source.Clock.Domain, engineFrame.Source.Clock.Domain);
-        Assert.Equal(8, engineFrame.Events.Count(entry => entry.FlowId == 90));
-        Assert.All(engineFrame.Events, entry => Assert.True(entry.End >= entry.Start));
+        Assert.Equal(8, engineFrame.Events.Count(static entry => entry.FlowId == 90));
+        Assert.All(engineFrame.Events, static entry => Assert.True(entry.End >= entry.Start));
         Assert.Equal("Accept", Assert.Single(guiFrame.Items).Value);
-        Assert.Contains(guiFrame.Events, entry => entry.Kind == "diagnostic" && entry.Message == "source.cs:12");
+        Assert.Contains(guiFrame.Events, static entry => entry.Kind == "diagnostic" && entry.Message == "source.cs:12");
     }
 
     [Fact]
     public void CountAndByteBudgetsExposeLossAndOwnedCapturesSurviveEviction()
     {
         using var session = new ProfileSession(new ProfileLimits { Frames = 1, Bytes = 2048, Events = 2, Items = 2 });
-        using var source = session.Register("UI", "gui");
+        var source = session.Register("UI", "gui");
         source.BeginFrame(1);
         source.Inspect(new ProfileItem("1", "", "state", "value", "original"));
         source.Counter("first", 1, "count");
@@ -90,7 +86,7 @@ public sealed class ProfileSessionTests
     public void ScopeCopiesAndAbandonedFramesCannotWriteIntoLaterFrames()
     {
         using var session = new ProfileSession();
-        using var source = session.Register("test", "engine");
+        var source = session.Register("test", "engine");
         Assert.Throws<InvalidOperationException>(() => source.Counter("invalid", 1, "count"));
         source.BeginFrame(1);
         Assert.Throws<InvalidOperationException>(() => source.BeginFrame(2));
@@ -121,7 +117,7 @@ public sealed class ProfileSessionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileSession(new ProfileLimits { Items = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileSession(new ProfileLimits { Sources = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileSession(new ProfileLimits { TextLength = 0 }));
-        using var session = new ProfileSession(new ProfileLimits { TextLength = 10 });
+        var session = new ProfileSession(new ProfileLimits { TextLength = 10 });
         Assert.Throws<ArgumentException>(() => session.Register("", "gui"));
         Assert.Throws<ArgumentException>(() => session.Register(new string('x', 11), "gui"));
         Assert.Throws<ArgumentException>(() => session.Register("x", "gui", new FakeClock(0)));
@@ -259,6 +255,12 @@ public sealed class ProfileSessionTests
         }
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
+
+    static void RunWorkers(ProfileSource engine, long rootId) => Parallel.For(0, 8, track =>
+    {
+        using var worker = engine.BeginScope("worker", track + 1, rootId, 90);
+        engine.Counter("entities", track, "count", track + 1);
+    });
 
     static ProfileCapture Capture()
     {

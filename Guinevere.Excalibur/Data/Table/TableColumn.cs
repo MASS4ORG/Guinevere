@@ -31,7 +31,7 @@ public abstract class TableColumn
     string? _positionalId;
 
     /// <summary>The hierarchy is closed: the table needs to call the typed members of its own subclasses.</summary>
-    private protected TableColumn(string title)
+    protected private TableColumn(string title)
     {
         ArgumentNullException.ThrowIfNull(title);
         Title = title;
@@ -114,7 +114,7 @@ public abstract class TableColumn
     /// Whether the column can be ordered by: its value type is comparable or a comparer was given when it was
     /// built. A column that cannot be sorted gets no sort marker and cannot be a sort key.
     /// </summary>
-    public bool Sortable { get; private protected set; }
+    public bool Sortable { get; protected private set; }
 
     /// <summary>The title in lower case with everything but letters and digits removed.</summary>
     internal static string DeriveId(string title)

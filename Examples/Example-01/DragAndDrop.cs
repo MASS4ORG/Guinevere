@@ -20,7 +20,7 @@ public partial class Example01
     static string? _boardMessage;
 
     /// <summary>A three-column board. Cards are typed payloads; "Done" refuses cards that still need review.</summary>
-    static void DragAndDrop(Gui gui, ColorPalette p)
+    internal static void DragAndDrop(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(12).Enter())
         {

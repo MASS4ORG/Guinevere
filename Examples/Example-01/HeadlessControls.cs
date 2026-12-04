@@ -9,7 +9,7 @@ public partial class Example01
     static ControlVisualState _lastState;
 
     /// <summary>The same Pressable and Toggleable behavior drawn by three unrelated skins.</summary>
-    static void HeadlessControls(Gui gui, ColorPalette p)
+    internal static void HeadlessControls(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(18).Enter())
         {
@@ -49,32 +49,37 @@ public partial class Example01
                         return;
                     }
 
-                    _lastState = state;
-                    var pressed = state.HasFlag(ControlVisualState.Pressed);
-                    var hovered = state.HasFlag(ControlVisualState.Hovered);
-                    var accent = state.HasFlag(ControlVisualState.Disabled) ? p.Border
-                        : pressed ? Color.Lerp(p.Warning, p.Negative, 0.5f) : hovered ? p.Warning : p.Series[2];
-                    switch (_skin)
-                    {
-                        case 0:
-                            gui.DrawBackgroundRect(accent, 12);
-                            break;
-                        case 1:
-                            gui.DrawBackgroundRect(pressed ? new Color(accent, 0.3f) : new Color(accent, 0.08f), 6);
-                            gui.DrawRectBorder(gui.CurrentNode.Rect, accent, 2f);
-                            break;
-                        default:
-                            gui.DrawBackgroundRect(accent, 23);
-                            break;
-                    }
-
-                    if (state.HasFlag(ControlVisualState.Focused))
-                    {
-                        gui.DrawRectBorder(gui.CurrentNode.Rect, p.Text, 2f);
-                    }
+                    DrawButtonSkin(gui, p, state);
                 });
             gui.DrawText(label, 18, enabled ? _skin == 1 ? p.Text : Color.White : p.TextDim);
             return result.Activated;
+        }
+    }
+
+    static void DrawButtonSkin(Gui gui, ColorPalette p, ControlVisualState state)
+    {
+        _lastState = state;
+        var pressed = state.HasFlag(ControlVisualState.Pressed);
+        var hovered = state.HasFlag(ControlVisualState.Hovered);
+        var accent = state.HasFlag(ControlVisualState.Disabled) ? p.Border
+            : pressed ? Color.Lerp(p.Warning, p.Negative, 0.5f) : hovered ? p.Warning : p.Series[2];
+        switch (_skin)
+        {
+            case 0:
+                gui.DrawBackgroundRect(accent, 12);
+                break;
+            case 1:
+                gui.DrawBackgroundRect(pressed ? new Color(accent, 0.3f) : new Color(accent, 0.08f), 6);
+                gui.DrawRectBorder(gui.CurrentNode.Rect, accent, 2f);
+                break;
+            default:
+                gui.DrawBackgroundRect(accent, 23);
+                break;
+        }
+
+        if (state.HasFlag(ControlVisualState.Focused))
+        {
+            gui.DrawRectBorder(gui.CurrentNode.Rect, p.Text, 2f);
         }
     }
 

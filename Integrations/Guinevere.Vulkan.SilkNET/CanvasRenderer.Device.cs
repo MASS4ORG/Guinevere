@@ -3,6 +3,7 @@ using Silk.NET.Core;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
+using Silk.NET.Windowing;
 
 namespace Guinevere;
 
@@ -19,8 +20,8 @@ public unsafe partial class CanvasRenderer
 #pragma warning disable CS8625 // assigned in CreateInstance / CreateDevice before first use
     KhrSurface? _surfaceExtension;
     KhrSwapchain? _swapchainExtension;
-    KhrSurface _khrSurface => _surfaceExtension ?? throw new InvalidOperationException("Surface extension is unavailable");
-    KhrSwapchain _khrSwapchain => _swapchainExtension ?? throw new InvalidOperationException("Swapchain extension is unavailable");
+    KhrSurface KhrSurface => _surfaceExtension ?? throw new InvalidOperationException("Surface extension is unavailable");
+    KhrSwapchain KhrSwapchain => _swapchainExtension ?? throw new InvalidOperationException("Swapchain extension is unavailable");
 #pragma warning restore CS8625
     uint _graphicsFamily;
     uint _presentFamily;
@@ -87,59 +88,74 @@ public unsafe partial class CanvasRenderer
             return;
         }
 
-        if (_window.Native?.X11 is { } x11)
-        {
-            if (!_vk.TryGetInstanceExtension(_instance, out KhrXlibSurface xlibSurface))
-            {
-                throw new InvalidOperationException("Failed to get X11 surface extension");
-            }
+        CreateNativeSurface();
+    }
 
-            var createInfo = new XlibSurfaceCreateInfoKHR
-            {
-                SType = StructureType.XlibSurfaceCreateInfoKhr,
-                Dpy = (nint*)x11.Display,
-                Window = (nint)x11.Window
-            };
-            Check(xlibSurface.CreateXlibSurface(_instance, in createInfo, null, out _surface), "create X11 surface");
-        }
-        else if (_window.Native?.Wayland is { } wayland)
+    void CreateNativeSurface()
+    {
+        if (IsX11(_window))
         {
-            if (!_vk.TryGetInstanceExtension(_instance, out KhrWaylandSurface waylandSurface))
-            {
-                throw new InvalidOperationException("Failed to get Wayland surface extension");
-            }
-
-            var createInfo = new WaylandSurfaceCreateInfoKHR
-            {
-                SType = StructureType.WaylandSurfaceCreateInfoKhr,
-                Display = (nint*)wayland.Display,
-                Surface = (nint*)wayland.Surface
-            };
-            Check(waylandSurface.CreateWaylandSurface(_instance, in createInfo, null, out _surface),
-                "create Wayland surface");
+            CreateX11Surface(X11Of(_window));
+            return;
         }
-        else
+
+        CreateWaylandSurface(WaylandOf(_window));
+    }
+
+    static bool IsX11(IWindow window) => window.Native?.X11 is not null;
+
+    static (nint Display, nuint Window) X11Of(IWindow window) => window.Native?.X11 ?? default;
+
+    static (nint Display, nint Surface) WaylandOf(IWindow window) => window.Native?.Wayland ?? default;
+
+    void CreateX11Surface((nint Display, nuint Window) x11)
+    {
+        if (!_vk.TryGetInstanceExtension(_instance, out KhrXlibSurface xlibSurface))
+        {
+            throw new InvalidOperationException("Failed to get X11 surface extension");
+        }
+
+        var createInfo = new XlibSurfaceCreateInfoKHR
+        {
+            SType = StructureType.XlibSurfaceCreateInfoKhr,
+            Dpy = (nint*)x11.Display,
+            Window = (nint)x11.Window
+        };
+        Check(xlibSurface.CreateXlibSurface(_instance, in createInfo, null, out _surface), "create X11 surface");
+    }
+
+    void CreateWaylandSurface((nint Display, nint Surface) wayland)
+    {
+        // A zero handle means the window exposed neither X11 nor Wayland.
+        if (wayland.Display == 0)
         {
             throw new InvalidOperationException("No supported native window handle available (X11 or Wayland)");
         }
+
+        var waylandSurface = WaylandExtension();
+        var createInfo = new WaylandSurfaceCreateInfoKHR
+        {
+            SType = StructureType.WaylandSurfaceCreateInfoKhr,
+            Display = (nint*)wayland.Display,
+            Surface = (nint*)wayland.Surface
+        };
+        Check(waylandSurface.CreateWaylandSurface(_instance, in createInfo, null, out _surface),
+            "create Wayland surface");
+    }
+
+    KhrWaylandSurface WaylandExtension()
+    {
+        if (!_vk.TryGetInstanceExtension(_instance, out KhrWaylandSurface waylandSurface))
+        {
+            throw new InvalidOperationException("Failed to get Wayland surface extension");
+        }
+
+        return waylandSurface;
     }
 
     void PickPhysicalDevice()
     {
-        uint deviceCount = 0;
-        _vk.EnumeratePhysicalDevices(_instance, ref deviceCount, null);
-        if (deviceCount == 0)
-        {
-            throw new InvalidOperationException("Failed to find GPUs with Vulkan support");
-        }
-
-        var devices = new PhysicalDevice[deviceCount];
-        fixed (PhysicalDevice* devicesPtr = devices)
-        {
-            _vk.EnumeratePhysicalDevices(_instance, ref deviceCount, devicesPtr);
-        }
-
-        foreach (var device in devices)
+        foreach (var device in EnumeratePhysicalDevices())
         {
             if (!IsDeviceSuitable(device))
             {
@@ -153,13 +169,45 @@ public unsafe partial class CanvasRenderer
         throw new InvalidOperationException("Failed to find a suitable GPU");
     }
 
+    PhysicalDevice[] EnumeratePhysicalDevices()
+    {
+        uint deviceCount = 0;
+        _vk.EnumeratePhysicalDevices(_instance, ref deviceCount, null);
+        if (deviceCount == 0)
+        {
+            throw new InvalidOperationException("Failed to find GPUs with Vulkan support");
+        }
+
+        var devices = new PhysicalDevice[deviceCount];
+        ReadPhysicalDevices(devices, ref deviceCount);
+        return devices;
+    }
+
+    void ReadPhysicalDevices(PhysicalDevice[] devices, ref uint deviceCount)
+    {
+        fixed (PhysicalDevice* devicesPtr = devices)
+        {
+            _vk.EnumeratePhysicalDevices(_instance, ref deviceCount, devicesPtr);
+        }
+    }
+
     bool IsDeviceSuitable(PhysicalDevice device)
     {
-        if (!FindQueueFamilies(device, out _, out _) || !SupportsDeviceExtensions(device))
+        if (!FindQueueFamilies(device, out _, out _))
         {
             return false;
         }
 
+        if (!SupportsDeviceExtensions(device))
+        {
+            return false;
+        }
+
+        return HasSwapchainSupport(device);
+    }
+
+    bool HasSwapchainSupport(PhysicalDevice device)
+    {
         var support = QuerySwapchainSupport(device);
         return support.Formats.Length > 0 && support.PresentModes.Length > 0;
     }
@@ -174,27 +222,54 @@ public unsafe partial class CanvasRenderer
             _vk.GetPhysicalDeviceQueueFamilyProperties(device, ref familyCount, familiesPtr);
         }
 
-        uint? graphicsFamily = null, presentFamily = null;
-        for (uint i = 0; i < familyCount && (graphicsFamily is null || presentFamily is null); i++)
+        var foundGraphics = FindGraphicsFamily(families.AsSpan(0, (int)familyCount), out graphics);
+        var foundPresent = FindPresentFamily(device, familyCount, out present);
+        return foundGraphics && foundPresent;
+    }
+
+    static bool FindGraphicsFamily(ReadOnlySpan<QueueFamilyProperties> families, out uint graphics)
+    {
+        for (var i = 0; i < families.Length; i++)
         {
             if (families[i].QueueFlags.HasFlag(QueueFlags.GraphicsBit))
             {
-                graphicsFamily ??= i;
-            }
-
-            _khrSurface.GetPhysicalDeviceSurfaceSupport(device, i, _surface, out var presentSupport);
-            if (presentSupport)
-            {
-                presentFamily ??= i;
+                graphics = (uint)i;
+                return true;
             }
         }
 
-        graphics = graphicsFamily ?? 0;
-        present = presentFamily ?? 0;
-        return graphicsFamily is not null && presentFamily is not null;
+        graphics = 0;
+        return false;
+    }
+
+    bool FindPresentFamily(PhysicalDevice device, uint familyCount, out uint present)
+    {
+        for (uint i = 0; i < familyCount; i++)
+        {
+            KhrSurface.GetPhysicalDeviceSurfaceSupport(device, i, _surface, out var presentSupport);
+            if (presentSupport)
+            {
+                present = i;
+                return true;
+            }
+        }
+
+        present = 0;
+        return false;
     }
 
     bool SupportsDeviceExtensions(PhysicalDevice device)
+    {
+        var required = new HashSet<string>(_deviceExtensions);
+        foreach (var extension in GetAvailableDeviceExtensions(device))
+        {
+            required.Remove(Marshal.PtrToStringAnsi((IntPtr)extension.ExtensionName)!);
+        }
+
+        return required.Count == 0;
+    }
+
+    ExtensionProperties[] GetAvailableDeviceExtensions(PhysicalDevice device)
     {
         uint extensionCount = 0;
         _vk.EnumerateDeviceExtensionProperties(device, (byte*)null, ref extensionCount, null);
@@ -203,14 +278,7 @@ public unsafe partial class CanvasRenderer
         {
             _vk.EnumerateDeviceExtensionProperties(device, (byte*)null, ref extensionCount, availablePtr);
         }
-
-        var required = new HashSet<string>(_deviceExtensions);
-        foreach (var extension in available)
-        {
-            required.Remove(Marshal.PtrToStringAnsi((IntPtr)extension.ExtensionName)!);
-        }
-
-        return required.Count == 0;
+        return available;
     }
 
     void CreateLogicalDevice()

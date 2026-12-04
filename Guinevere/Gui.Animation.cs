@@ -70,7 +70,8 @@ public partial class Gui
 
     void SampleScopedBool(ScopedBoolAnimation state, bool target, float duration, Func<float, float> easing)
     {
-        if (state.Animation.TargetValue != (target ? 1f : 0f))
+        // Targets are exactly 0 or 1, so the midpoint tells them apart without comparing floats for equality.
+        if ((state.Animation.TargetValue > 0.5f) != target)
         {
             state.Animation.AnimateTo(target ? 1f : 0f, ReduceMotion ? 0f : duration, easing);
         }

@@ -69,9 +69,14 @@ public partial class Gui
             return;
         }
 
-        var raw = input.Source;
         DispatchFocusChange(root);
+        DispatchPointerEvents(input, root);
+        DispatchKeyboardEvents(input, root);
+    }
 
+    void DispatchPointerEvents(FrameInput input, LayoutNode root)
+    {
+        var raw = input.Source;
         var position = raw.MousePosition;
         var hit = HitTest(root, position);
         var pointerTarget = _pointerCapture is { } held ? FindNode(root, held.Id) ?? hit : hit;
@@ -87,12 +92,22 @@ public partial class Gui
             DispatchButton(input, raw, root, button, position, frameDelta, pointerTarget, hit);
         }
 
-        if (raw.MouseWheelDelta != 0f && hit is not null &&
-            Dispatch(new ScrollEvent { Position = position, Delta = raw.MouseWheelDelta }, hit).DefaultPrevented)
+        DispatchWheel(input, hit, position);
+    }
+
+    void DispatchWheel(FrameInput input, LayoutNode? hit, Vector2 position)
+    {
+        var raw = input.Source;
+        if (raw.MouseWheelDelta != 0f && hit is not null
+            && Dispatch(new ScrollEvent { Position = position, Delta = raw.MouseWheelDelta }, hit).DefaultPrevented)
         {
             input.SuppressWheel();
         }
+    }
 
+    void DispatchKeyboardEvents(FrameInput input, LayoutNode root)
+    {
+        var raw = input.Source;
         var focusTarget = Focus.CurrentFocusedId is { } focused ? FindNode(root, focused) ?? root : root;
         foreach (var key in AllKeys)
         {
@@ -111,6 +126,11 @@ public partial class Gui
             }
         }
 
+        DispatchTextInput(input, focusTarget);
+    }
+
+    void DispatchTextInput(FrameInput input, LayoutNode focusTarget)
+    {
         var text = input.PeekText();
         if (text.Length > 0 && Dispatch(new TextInputEvent { Text = text }, focusTarget).DefaultPrevented)
         {
@@ -129,66 +149,94 @@ public partial class Gui
 
         if (raw.IsMouseButtonPressed(button) && pointerTarget is not null)
         {
-            if (Dispatch(new PointerDownEvent { Position = position, Button = button }, pointerTarget)
-                .DefaultPrevented)
-            {
-                input.SuppressPress(button);
-            }
-
-            gesture = new PointerGesture(pointerTarget.Id, PathIds(pointerTarget), position);
+            gesture = BeginPointerGesture(input, pointerTarget, button, position);
             wasDown = true;
         }
 
-        if (gesture is { } active && down)
+        if (down)
         {
-            var owner = FindNode(root, active.OwnerId);
-            if (owner is null)
+            if (gesture is { } active)
             {
-                gesture = null;
-                return;
-            }
-
-            // A drag only takes the pointer when something on the path listens for it; otherwise a press that
-            // drifts past the threshold is still a click.
-            if (!active.Dragging && Vector2.Distance(position, active.Origin) >= DragThreshold &&
-                PathListens<DragStartEvent>(owner) && TryCapturePointer(active.OwnerId, button))
-            {
-                active.Dragging = true;
-                Dispatch(DragArgsFor<DragStartEvent>(active, button, position, frameDelta), owner);
-            }
-            else if (active.Dragging && frameDelta != Vector2.Zero)
-            {
-                Dispatch(DragArgsFor<DragMoveEvent>(active, button, position, frameDelta), owner);
+                if (FindNode(root, active.OwnerId) is { } owner)
+                {
+                    DispatchDrag(active, owner, button, position, frameDelta);
+                }
+                else
+                {
+                    gesture = null;
+                }
             }
 
             return;
         }
 
-        if (!wasDown || down)
+        if (wasDown)
         {
-            return;
+            ReleasePointerGesture(root, button, position, frameDelta, pointerTarget ?? hit, hit, ref gesture);
+        }
+    }
+
+    PointerGesture BeginPointerGesture(FrameInput input, LayoutNode target, MouseButton button, Vector2 position)
+    {
+        if (Dispatch(new PointerDownEvent { Position = position, Button = button }, target).DefaultPrevented)
+        {
+            input.SuppressPress(button);
         }
 
-        var upTarget = pointerTarget ?? hit;
+        return new PointerGesture(target.Id, PathIds(target), position);
+    }
+
+    void DispatchDrag(PointerGesture active, LayoutNode owner, MouseButton button, Vector2 position, Vector2 frameDelta)
+    {
+        // A press can still become a click past the threshold if nothing on the path handles drags.
+        if (!active.Dragging && Vector2.Distance(position, active.Origin) >= DragThreshold &&
+            PathListens<DragStartEvent>(owner) && TryCapturePointer(active.OwnerId, button))
+        {
+            active.Dragging = true;
+            Dispatch(DragArgsFor<DragStartEvent>(active, button, position, frameDelta), owner);
+        }
+        else if (active.Dragging && frameDelta != Vector2.Zero)
+        {
+            Dispatch(DragArgsFor<DragMoveEvent>(active, button, position, frameDelta), owner);
+        }
+    }
+
+    void ReleasePointerGesture(LayoutNode root, MouseButton button, Vector2 position, Vector2 frameDelta,
+        LayoutNode? upTarget, LayoutNode? hit, ref PointerGesture? gesture)
+    {
         if (upTarget is not null)
         {
             Dispatch(new PointerUpEvent { Position = position, Button = button }, upTarget);
         }
 
-        if (gesture is not { } ended)
+        var ended = gesture;
+        gesture = null;
+        if (ended is null)
         {
             return;
         }
 
-        gesture = null;
         if (ended.Dragging)
         {
-            if (FindNode(root, ended.OwnerId) is { } owner)
-            {
-                Dispatch(DragArgsFor<DragEndEvent>(ended, button, position, frameDelta), owner);
-            }
+            DispatchDragEnd(root, ended, button, position, frameDelta);
         }
-        else if (hit is not null && SharedAncestor(ended.PathIds, hit) is { } clicked)
+        else
+        {
+            DispatchGestureClick(ended, hit, button, position);
+        }
+    }
+
+    void DispatchDragEnd(LayoutNode root, PointerGesture ended, MouseButton button, Vector2 position, Vector2 frameDelta)
+    {
+        if (FindNode(root, ended.OwnerId) is { } owner)
+        {
+            Dispatch(DragArgsFor<DragEndEvent>(ended, button, position, frameDelta), owner);
+        }
+    }
+
+    void DispatchGestureClick(PointerGesture gesture, LayoutNode? hit, MouseButton button, Vector2 position)
+    {
+        if (hit is not null && SharedAncestor(gesture.Route, hit) is { } clicked)
         {
             Dispatch(new ClickEvent
             {
@@ -414,6 +462,14 @@ public partial class Gui
     /// </summary>
     void ApplyCursorAndPointerMode()
     {
+        ApplyCursor();
+        ApplyPointerMode();
+        _requestedCursor = null;
+        _requestedPointerMode = null;
+    }
+
+    void ApplyCursor()
+    {
         if (Platform.TryGet<ICursorCapability>(out var cursorCapability) && cursorCapability is not null)
         {
             var cursor = _requestedCursor ?? ResolveNodeCursor();
@@ -423,7 +479,10 @@ public partial class Gui
                 _appliedCursor = cursor;
             }
         }
+    }
 
+    void ApplyPointerMode()
+    {
         var mode = _requestedPointerMode ?? PointerMode.Normal;
         if (Platform.TryGet<IPointerCapability>(out var pointer) && pointer is not null)
         {
@@ -439,9 +498,6 @@ public partial class Gui
                 WrapPointer(pointer);
             }
         }
-
-        _requestedCursor = null;
-        _requestedPointerMode = null;
     }
 
     PointerCursor ResolveNodeCursor()
@@ -510,7 +566,7 @@ public partial class Gui
     sealed class PointerGesture(string ownerId, List<string> pathIds, Vector2 origin)
     {
         public string OwnerId { get; } = ownerId;
-        public List<string> PathIds { get; } = pathIds;
+        public List<string> Route { get; } = pathIds;
         public Vector2 Origin { get; set; } = origin;
         public bool Dragging { get; set; }
     }

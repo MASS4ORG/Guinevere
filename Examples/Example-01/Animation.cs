@@ -4,12 +4,17 @@ public partial class Example01
 {
     static readonly string[] EasingDurations = ["1s", "2s", "4s"];
     static readonly float[] EasingSeconds = [1f, 2f, 4f];
+    static readonly Func<float, float> LinearCurve = Easing.Linear;
+    static readonly Func<float, float> EaseInOutSineCurve = Easing.EaseInOutSine;
+    static readonly Func<float, float> SmoothStepCurve = Easing.SmoothStep;
+    static readonly Func<float, float> EaseOutBackCurve = Easing.EaseOutBack;
+    static readonly Func<float, float> EaseOutElasticCurve = Easing.EaseOutElastic;
     static int _easingDuration = 1;
     static bool _blendWide;
     static bool _springTarget;
 
     /// <summary>A layout unit blended between pixels and a percentage, and six easing curves racing on a loop.</summary>
-    static void Easings(Gui gui, ColorPalette p)
+    internal static void Easings(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(16).Enter())
         {
@@ -48,9 +53,9 @@ public partial class Example01
         Easing.TryParse("ease", out var cssEase);
         (string Name, Func<float, float> Curve)[] curves =
         [
-            ("Linear", Easing.Linear), ("EaseInOutSine", Easing.EaseInOutSine), ("CSS ease", cssEase),
-            ("SmoothStep", Easing.SmoothStep), ("EaseOutBack", Easing.EaseOutBack),
-            ("EaseOutElastic", Easing.EaseOutElastic),
+            ("Linear", LinearCurve), ("EaseInOutSine", EaseInOutSineCurve), ("CSS ease", cssEase),
+            ("SmoothStep", SmoothStepCurve), ("EaseOutBack", EaseOutBackCurve),
+            ("EaseOutElastic", EaseOutElasticCurve),
         ];
 
         var seconds = EasingSeconds[_easingDuration];
@@ -67,35 +72,40 @@ public partial class Example01
                     static index => _easingDuration = index);
             }
 
-            for (var i = 0; i < curves.Length; i++)
-            {
-                var (name, curve) = curves[i];
-                var eased = curve(time);
-                using var key = gui.ItemKey(name);
-                using (gui.Node().ExpandWidth().Height(26).Direction(Axis.Horizontal).Gap(14).AlignContentY(0.5f)
-                           .Enter())
-                {
-                    using (gui.Node(width: 120).Enter())
-                    {
-                        Label(gui, p, name);
-                    }
+            EasingTracks(gui, p, curves, time);
+        }
+    }
 
-                    using (gui.Node(height: 10).Expand().Enter())
-                    {
-                        var track = gui.CurrentNode.Rect;
-                        gui.DrawBackgroundRect(p.Track, 5);
-                        gui.DrawRect(new Rect(track.X, track.Y, Math.Max(2, track.W * Math.Clamp(eased, 0f, 1f)), track.H),
-                            new Color(p.Pick(i), 0.45f), 5);
-                        gui.DrawCircle(new Vector2(track.X + 8 + (track.W - 16) * eased, track.Y + track.H * 0.5f), 8,
-                            p.Pick(i));
-                    }
+    static void EasingTracks(Gui gui, ColorPalette p, (string Name, Func<float, float> Curve)[] curves, float time)
+    {
+        for (var i = 0; i < curves.Length; i++)
+        {
+            var (name, curve) = curves[i];
+            var eased = curve(time);
+            using var key = gui.ItemKey(name);
+            using (gui.Node().ExpandWidth().Height(26).Direction(Axis.Horizontal).Gap(14).AlignContentY(0.5f)
+                       .Enter())
+            {
+                using (gui.Node(width: 120).Enter())
+                {
+                    Label(gui, p, name);
+                }
+
+                using (gui.Node(height: 10).Expand().Enter())
+                {
+                    var track = gui.CurrentNode.Rect;
+                    gui.DrawBackgroundRect(p.Track, 5);
+                    gui.DrawRect(new Rect(track.X, track.Y, Math.Max(2, track.W * Math.Clamp(eased, 0f, 1f)), track.H),
+                        new Color(p.Pick(i), 0.45f), 5);
+                    gui.DrawCircle(new Vector2(track.X + 8 + (track.W - 16) * eased, track.Y + track.H * 0.5f), 8,
+                        p.Pick(i));
                 }
             }
         }
     }
 
     /// <summary>Keyed springs and tweens chasing one target, a color/pointer follower and spinning transform cards.</summary>
-    static void Motion(Gui gui, ColorPalette p)
+    internal static void Motion(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(16).Enter())
         {
@@ -109,35 +119,45 @@ public partial class Example01
         using (gui.Node().ExpandWidth().Height(250).Direction(Axis.Vertical).Padding(16).Gap(10).Enter())
         {
             gui.DrawBackgroundRect(p.SurfaceRaised, 12);
-            using (gui.Node().Direction(Axis.Horizontal).Gap(10).AlignContentY(0.5f).Enter())
-            {
-                if (Button(gui, p, "Flip target", id: "spring/flip"))
-                {
-                    Common.Later(() => _springTarget = !_springTarget);
-                }
+            SpringControls(gui, p);
 
-                if (Button(gui, p, gui.ReduceMotion ? "Reduce motion: on" : "Reduce motion: off", gui.ReduceMotion,
-                        "spring/reduce"))
-                {
-                    Common.Later(() => gui.ReduceMotion = !gui.ReduceMotion);
-                }
+            SpringFollowers(gui, p);
+        }
+    }
+
+    static void SpringFollowers(Gui gui, ColorPalette p)
+    {
+        var target = _springTarget ? 1f : 0f;
+        Follower(gui, p, "Smoothdamp", gui.Smoothdamp(target, 8f), 0);
+        Follower(gui, p, "AnimateSpring (bouncy)", gui.AnimateSpring(target, 14f, 0.25f), 1);
+        Follower(gui, p, "AnimateFloat (sine)", gui.AnimateFloat(target, 0.6f, Easing.EaseInOutSine), 2);
+
+        var color = gui.SmoothdampColor(_springTarget ? p.Warning : p.Accent, 6f);
+        var pointer = gui.Smoothdamp(gui.LocalMousePosition, 10f);
+        using (gui.Node().Expand().Padding(8).Enter())
+        {
+            var area = gui.CurrentNode.Rect;
+            gui.DrawRect(area, p.Track, 8);
+            var dot = Vector2.Clamp(pointer, new Vector2(area.X + 12, area.Y + 12),
+                new Vector2(area.X + area.W - 12, area.Y + area.H - 12));
+            gui.DrawCircle(dot, 10, color);
+            Label(gui, p, "Smoothdamp(Vector2) and SmoothdampColor follow the pointer");
+        }
+    }
+
+    static void SpringControls(Gui gui, ColorPalette p)
+    {
+        using (gui.Node().Direction(Axis.Horizontal).Gap(10).AlignContentY(0.5f).Enter())
+        {
+            if (Button(gui, p, "Flip target", id: "spring/flip"))
+            {
+                Common.Later(() => _springTarget = !_springTarget);
             }
 
-            var target = _springTarget ? 1f : 0f;
-            Follower(gui, p, "Smoothdamp", gui.Smoothdamp(target, 8f), 0);
-            Follower(gui, p, "AnimateSpring (bouncy)", gui.AnimateSpring(target, 14f, 0.25f), 1);
-            Follower(gui, p, "AnimateFloat (sine)", gui.AnimateFloat(target, 0.6f, Easing.EaseInOutSine), 2);
-
-            var color = gui.SmoothdampColor(_springTarget ? p.Warning : p.Accent, 6f);
-            var pointer = gui.Smoothdamp(gui.LocalMousePosition, 10f);
-            using (gui.Node().Expand().Padding(8).Enter())
+            if (Button(gui, p, gui.ReduceMotion ? "Reduce motion: on" : "Reduce motion: off", gui.ReduceMotion,
+                    "spring/reduce"))
             {
-                var area = gui.CurrentNode.Rect;
-                gui.DrawRect(area, p.Track, 8);
-                var dot = Vector2.Clamp(pointer, new Vector2(area.X + 12, area.Y + 12),
-                    new Vector2(area.X + area.W - 12, area.Y + area.H - 12));
-                gui.DrawCircle(dot, 10, color);
-                Label(gui, p, "Smoothdamp(Vector2) and SmoothdampColor follow the pointer");
+                Common.Later(() => gui.ReduceMotion = !gui.ReduceMotion);
             }
         }
     }

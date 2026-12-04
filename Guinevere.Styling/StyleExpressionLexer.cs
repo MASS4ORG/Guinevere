@@ -1,4 +1,5 @@
 using System.Globalization;
+using JetBrains.Annotations;
 
 namespace Guinevere;
 
@@ -7,6 +8,7 @@ enum StyleTokenKind { Number, Word, Color, Opaque, Open, Close, Comma, Operator,
 enum StyleNumberUnit { None, Percent, Em }
 
 /// <summary>One lexeme of a declaration value; <see cref="Start"/>/<see cref="End"/> index the value text.</summary>
+[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 readonly record struct StyleToken(StyleTokenKind Kind, int Start, int End, bool SpaceBefore,
     double Number = 0d, StyleNumberUnit Unit = StyleNumberUnit.None);
 

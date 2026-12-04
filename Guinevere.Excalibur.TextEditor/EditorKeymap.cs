@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere;
 
 /// <summary>Modifier keys held with a key.</summary>
@@ -20,6 +22,7 @@ public enum KeyModifiers
 /// <summary>A key pressed with a set of modifiers.</summary>
 /// <param name="Key">The key.</param>
 /// <param name="Modifiers">The modifiers held with it.</param>
+[PublicAPI]
 public readonly record struct KeyChord(KeyboardKey Key, KeyModifiers Modifiers = KeyModifiers.None)
 {
     /// <summary>The modifiers held now; Command counts as Control on macOS.</summary>

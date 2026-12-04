@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -29,14 +30,14 @@ public class LayoutNodeRetentionTests
     public void ReusedNodeStartsFromANewNodesState()
     {
         using var harness = new FrameHarness();
-        var decorate = true;
+        var decorate = new StrongBox<bool>(true);
         LayoutNode? box = null, sibling = null;
         void Draw(Gui gui)
         {
             using (gui.Node(200, 100, "row").Direction(Axis.Horizontal).Enter())
             {
                 box = gui.Node(40, 20, "box");
-                if (decorate)
+                if (decorate.Value)
                 {
                     box.Padding(5).Absolute(150, 50).Cursor(PointerCursor.Hand).HitTestVisible(false);
                     box.Scope.SetZIndex(7);
@@ -50,7 +51,7 @@ public class LayoutNodeRetentionTests
         harness.Frame(Draw);
         var first = box!;
         Assert.True(first.Style.IsAbsolute);
-        decorate = false;
+        decorate.Value = false;
         harness.Frame(Draw);
 
         Assert.Same(first, box);
@@ -71,7 +72,7 @@ public class LayoutNodeRetentionTests
     public void RemovedNodeIsNeverReusedForAnotherElement()
     {
         using var harness = new FrameHarness();
-        var showFirst = true;
+        var showFirst = new StrongBox<bool>(true);
         var nodes = new List<LayoutNode>();
         void Draw(Gui gui)
         {
@@ -81,7 +82,7 @@ public class LayoutNodeRetentionTests
             }
 
             nodes.Clear();
-            if (showFirst)
+            if (showFirst.Value)
             {
                 var first = gui.Node(40, 20, "first").Absolute(100, 10);
                 first.Scope.SetZIndex(9);
@@ -98,7 +99,7 @@ public class LayoutNodeRetentionTests
         harness.Frame(Draw);
         var removed = nodes[0];
         var kept = nodes[1];
-        showFirst = false;
+        showFirst.Value = false;
         harness.Frame(Draw);
 
         Assert.NotSame(removed, nodes[0]);
@@ -113,14 +114,14 @@ public class LayoutNodeRetentionTests
     public void InheritedValuesFollowTheParentEachFrame()
     {
         using var harness = new FrameHarness();
-        Color? parentColor = Color.Red;
+        var parentColor = new StrongBox<Color?>(Color.Red);
         var childColor = Color.Black;
         var fresh = Color.Black;
         void Draw(Gui gui)
         {
             using (gui.Node(100, 100, "parent").Enter())
             {
-                if (parentColor is { } color)
+                if (parentColor.Value is { } color)
                 {
                     gui.SetTextColor(color);
                 }
@@ -132,10 +133,10 @@ public class LayoutNodeRetentionTests
 
         harness.Frame(Draw);
         Assert.Equal(Color.Red, childColor);
-        parentColor = null;
+        parentColor.Value = null;
         harness.Frame(Draw);
         Assert.Equal(fresh, childColor);
-        parentColor = Color.Blue;
+        parentColor.Value = Color.Blue;
         harness.Frame(Draw);
         Assert.Equal(Color.Blue, childColor);
     }
@@ -166,11 +167,11 @@ public class LayoutNodeRetentionTests
     public void ReorderedItemsKeepTheirNodes()
     {
         using var harness = new FrameHarness();
-        int[] order = [1, 2, 3];
+        var order = new StrongBox<int[]>([1, 2, 3]);
         var byKey = new Dictionary<int, LayoutNode>();
         void Draw(Gui gui)
         {
-            foreach (var key in order)
+            foreach (var key in order.Value!)
             {
                 using var item = gui.ItemKey(key);
                 byKey[key] = gui.Node(10, 10);
@@ -179,15 +180,15 @@ public class LayoutNodeRetentionTests
 
         harness.Frame(Draw);
         var before = new Dictionary<int, LayoutNode>(byKey);
-        order = [3, 1, 2];
+        order.Value = [3, 1, 2];
         harness.Frame(Draw);
 
-        foreach (var key in order)
+        foreach (var key in order.Value)
         {
             Assert.Same(before[key], byKey[key]);
         }
 
-        Assert.Equal(order.Select(key => before[key]), harness.Gui.RootNode!.Children);
+        Assert.Equal(order.Value.Select(key => before[key]), harness.Gui.RootNode!.Children);
     }
 
     /// <summary>A node built only in the render pass is reused too.</summary>

@@ -113,17 +113,26 @@ public sealed partial class ProfilerView
         var lanes = _flameLanes[row];
         for (var lane = lanes.Length - 1; lane >= 0; lane--)
         {
-            var visible = Visible(lanes[lane].Span, window.IsValid ? window : plot.Time);
-            for (var i = visible.Length - 1; i >= 0; i--)
+            var index = TopmostFlameIn(plot, Visible(lanes[lane].Span, window.IsValid ? window : plot.Time), slot, pointer);
+            if (index >= 0)
             {
-                var index = visible[i].SourceIndex;
-                var span = _flameIntervals[index];
-                if (plot.TryProject(span.Start, span.End, slot, out var bounds,
-                    FlameMinimumWidth, FlameHorizontalGap, FlameRowGap) &&
-                    ContainsFlame(bounds, pointer))
-                {
-                    return index;
-                }
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    int TopmostFlameIn(TimelinePlot plot, ReadOnlySpan<FlameInterval> visible, int slot, Vector2 pointer)
+    {
+        for (var i = visible.Length - 1; i >= 0; i--)
+        {
+            var index = visible[i].SourceIndex;
+            var span = _flameIntervals[index];
+            if (plot.TryProject(span.Start, span.End, slot, out var bounds,
+                FlameMinimumWidth, FlameHorizontalGap, FlameRowGap) &&
+                ContainsFlame(bounds, pointer))
+            {
+                return index;
             }
         }
         return -1;

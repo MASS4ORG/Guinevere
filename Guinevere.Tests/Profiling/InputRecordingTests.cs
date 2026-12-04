@@ -62,7 +62,7 @@ public sealed class InputRecordingTests
         var step = new InputScriptStep { Action = InputAction.Hold, Key = KeyboardKey.LeftShift };
         Assert.Equal(step, script.Steps[0]);
         Assert.Equal(script.Steps, InputScript.FromJson(script.ToJson())!.Steps);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"Schema\":2,\"Frames\":[]}"));
+        using var stream = new MemoryStream([.. "{\"Schema\":2,\"Frames\":[]}"u8]);
         Assert.Throws<InvalidDataException>(() => InputRecording.Read(stream));
         Assert.Throws<ArgumentOutOfRangeException>(() => new RecordedInputFrame(double.NaN, 10, 10, 1,
             default, default, 0, "", [], [], [], []));
@@ -71,10 +71,16 @@ public sealed class InputRecordingTests
     [Fact]
     public void MissingFramesAndMalformedLegacyStepsAreRejected()
     {
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"Schema\":1,\"Frames\":[null]}"));
+        using var stream = new MemoryStream([.. "{\"Schema\":1,\"Frames\":[null]}"u8]);
         Assert.Throws<InvalidDataException>(() => InputRecording.Read(stream));
         Assert.Throws<InvalidDataException>(() => InputScriptRecording.Compile(InputScript.FromJson("{\"steps\":null}")!));
         Assert.Throws<InvalidDataException>(() => InputScriptRecording.Compile(InputScript.FromJson("{\"steps\":[null]}")!));
+    }
+
+    [Fact]
+    public void CompileRejectsScriptWithNullStepList()
+    {
+        Assert.Throws<InvalidDataException>(static () => InputScriptRecording.Compile(new InputScript { Steps = null! }));
     }
 
     [Fact]
@@ -83,9 +89,9 @@ public sealed class InputRecordingTests
         var input = Substitute.For<IInputHandler>();
         input.GetTypedCharacters().Returns("");
         input.IsKeyDown(Arg.Is<KeyboardKey>(static key => (int)key < 0))
-            .Returns(static _ => throw new ArgumentOutOfRangeException("key"));
+            .Returns(static _ => throw new ArgumentOutOfRangeException());
         input.IsKeyPressed(Arg.Is<KeyboardKey>(static key => (int)key < 0))
-            .Returns(static _ => throw new ArgumentOutOfRangeException("key"));
+            .Returns(static _ => throw new ArgumentOutOfRangeException());
         Assert.Empty(InputFrameRecorder.Capture(input, .016, 100, 100).HeldKeys);
     }
 }

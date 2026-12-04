@@ -19,11 +19,17 @@ sealed class TextLayoutRequestComparer : IEqualityComparer<TextLayoutRequest>,
 
     /// <inheritdoc />
     public bool Equals(PlainTextRequest alternate, TextLayoutRequest other) => other.Content.Styled is null
-        && alternate.Text.SequenceEqual(other.Content.Text) && alternate.Font.Equals(other.Font)
-        && alternate.Emoji.Equals(other.Emoji) && alternate.Widget.Equals(other.Widget)
-        && alternate.Scale.Equals(other.Scale) && alternate.MaxWidth.Equals(other.MaxWidth)
-        && alternate.Options.Equals(other.Options) && alternate.Alignment == other.Alignment
+        && alternate.Text.SequenceEqual(other.Content.Text) && SameLayout(alternate, other);
+
+    /// <summary>Whether a plain request and a layout request agree on everything but their text.</summary>
+    static bool SameLayout(PlainTextRequest alternate, TextLayoutRequest other) =>
+        SameMetrics(alternate, other) && alternate.Alignment == other.Alignment
         && alternate.FontsVersion == other.FontsVersion && Equals(alternate.Shaper, other.Shaper);
+
+    static bool SameMetrics(PlainTextRequest alternate, TextLayoutRequest other) =>
+        alternate.Font.Equals(other.Font) && alternate.Emoji.Equals(other.Emoji)
+        && alternate.Widget.Equals(other.Widget) && alternate.Scale.Equals(other.Scale)
+        && alternate.MaxWidth.Equals(other.MaxWidth) && alternate.Options.Equals(other.Options);
 
     /// <inheritdoc />
     public int GetHashCode(PlainTextRequest alternate) => Hash(alternate.Text, null, alternate.Font, alternate.Scale,

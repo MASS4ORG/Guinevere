@@ -11,7 +11,7 @@ sealed class NodeIdentityRegistry
     readonly record struct Occurrence(int Parent, int Scope, int Site, bool Control, int Data = 0);
     readonly record struct Identity(Occurrence Location, int Index, string? ExplicitId);
     readonly record struct ItemScope(int Parent, int Outer, int Item, int Data);
-    readonly record struct DataScopeKey(int Outer, int ItemScope, int Key);
+    readonly record struct DataScopeKey(int Outer, int Scope, int Key);
 
     const int SweepInterval = 64;
 
@@ -132,7 +132,7 @@ sealed class NodeIdentityRegistry
 
         var descriptor = _dataScopes[data];
         PinData(descriptor.Outer);
-        PinScope(descriptor.ItemScope);
+        PinScope(descriptor.Scope);
         _itemKeys.Pin(descriptor.Key);
     }
 
@@ -168,29 +168,31 @@ sealed class NodeIdentityRegistry
             return cached;
         }
 
-        var descriptor = _identities[key];
-        var location = descriptor.Location;
-        string name;
-        if (location.Scope != 0 || location.Control || location.Data != 0)
-        {
-            name = $"@node:{++_nameSerial}";
-        }
-        else if (descriptor.ExplicitId is { } explicitId)
-        {
-            name = explicitId;
-        }
-        else
-        {
-            var site = _siteNames[location.Site];
-            name = $"{Name(location.Parent)}{site.FilePath}:{site.LineNumber} {descriptor.Index}";
-        }
-
+        var name = BuildName(key);
         if (key >= _names.Length)
         {
             Array.Resize(ref _names, Math.Max(_names.Length * 2, _identityKeys.Capacity));
         }
 
         return _names[key] = name;
+    }
+
+    string BuildName(int key)
+    {
+        var descriptor = _identities[key];
+        var location = descriptor.Location;
+        if (location.Scope != 0 || location.Control || location.Data != 0)
+        {
+            return $"@node:{++_nameSerial}";
+        }
+
+        if (descriptor.ExplicitId is { } explicitId)
+        {
+            return explicitId;
+        }
+
+        var site = _siteNames[location.Site];
+        return $"{Name(location.Parent)}{site.FilePath}:{site.LineNumber} {descriptor.Index}";
     }
 
     internal (string File, int Line) Source(int identity)

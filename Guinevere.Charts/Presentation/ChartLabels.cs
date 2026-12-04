@@ -75,18 +75,18 @@ public static class ChartLabels
         {
             return false;
         }
-        const float Padding = 4;
+        const float padding = 4;
         var layout = gui.LayoutPlainText(text, size: size, font: font);
-        var width = layout.Width + Padding * 2;
-        var height = layout.Height + Padding * 2;
+        var width = layout.Width + padding * 2;
+        var height = layout.Height + padding * 2;
         if (width > bounds.W || height > bounds.H)
         {
             return false;
         }
         var x = Math.Min(anchor.X + 12, bounds.X + (bounds.W - width));
         var y = Math.Min(anchor.Y + 12, bounds.Y + (bounds.H - height));
-        gui.DrawRect(new Rect(x, y, width, height), style.TooltipBackground, radius: Padding);
-        gui.DrawTextLayout(layout, new Vector2(x + Padding, y + Padding), style.TooltipText);
+        gui.DrawRect(new Rect(x, y, width, height), style.TooltipBackground, radius: padding);
+        gui.DrawTextLayout(layout, new Vector2(x + padding, y + padding), style.TooltipText);
         return true;
     }
 
@@ -100,36 +100,56 @@ public static class ChartLabels
     public static int DrawTicks(Gui gui, CartesianPlot plot, Rect bounds, ChartAxisSide side, ReadOnlySpan<double> ticks,
         Color color, float size = 0, Font? font = null, ReadOnlySpan<char> format = default)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid || !ChartArea.IsValid(bounds))
+        if (!CanDrawTicks(gui, plot, bounds))
         {
             return 0;
         }
         var horizontal = side is ChartAxisSide.Top or ChartAxisSide.Bottom;
-        var range = horizontal ? plot.X : plot.Y;
         var occupied = float.NegativeInfinity;
         var drawn = 0;
         Span<char> text = stackalloc char[64];
         for (var i = 0; i < ticks.Length; i++)
         {
-            var tick = horizontal ? ticks[i] : ticks[^(i + 1)];
-            var normalized = range.Normalize(tick);
-            if (!CartesianPlot.IsUnit(normalized) ||
-                !tick.TryFormat(text, out var written, format.IsEmpty ? "G6" : format, CultureInfo.InvariantCulture))
+            var tick = TickAt(ticks, i, horizontal);
+            var normalized = NormalizeAlong(plot, horizontal, tick);
+            if (!TryWriteTick(tick, normalized, format, text, out var written))
             {
                 continue;
             }
             var layout = gui.LayoutPlainText(text[..written], size: size, font: font);
             var location = TickLabelPosition(plot, bounds, side, normalized, layout);
-            var leading = horizontal ? location.X : location.Y;
+            var leading = Leading(location, horizontal);
             if (leading < occupied || !Fits(bounds, location, layout))
             {
                 continue;
             }
             gui.DrawTextLayout(layout, location, color);
-            occupied = leading + (horizontal ? layout.Width : layout.Height) + 4;
+            occupied = leading + Extent(layout, horizontal) + 4;
             drawn++;
         }
         return drawn;
+    }
+
+    static bool CanDrawTicks(Gui gui, CartesianPlot plot, Rect bounds) =>
+        gui.Pass == Pass.Pass2Render && plot.IsValid && ChartArea.IsValid(bounds);
+
+    // Vertical scales list their ticks bottom to top, so the first tick sits at the far end of the span.
+    static double TickAt(ReadOnlySpan<double> ticks, int index, bool horizontal) =>
+        horizontal ? ticks[index] : ticks[^(index + 1)];
+
+    static double NormalizeAlong(CartesianPlot plot, bool horizontal, double tick) =>
+        (horizontal ? plot.X : plot.Y).Normalize(tick);
+
+    static float Leading(Vector2 location, bool horizontal) => horizontal ? location.X : location.Y;
+
+    static float Extent(TextLayout layout, bool horizontal) => horizontal ? layout.Width : layout.Height;
+
+    /// <summary>Formats a tick whose position lies on the scale; a tick off the scale or unformattable writes nothing.</summary>
+    static bool TryWriteTick(double tick, double normalized, ReadOnlySpan<char> format, Span<char> text, out int written)
+    {
+        written = 0;
+        return CartesianPlot.IsUnit(normalized)
+            && tick.TryFormat(text, out written, format.IsEmpty ? "G6" : format, CultureInfo.InvariantCulture);
     }
 
     static Vector2 TickLabelPosition(CartesianPlot plot, Rect bounds, ChartAxisSide side, double normalized,

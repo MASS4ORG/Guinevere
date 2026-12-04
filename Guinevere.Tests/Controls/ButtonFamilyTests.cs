@@ -1,10 +1,15 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
 
 /// <summary>Behaviour of the stylesheet-driven button family: <c>Button</c> with any content, <c>ImageButton</c>.</summary>
-public class ButtonFamilyTests
+public class ButtonFamilyTests : IDisposable
 {
+    readonly SKImage _image = Solid(SKColors.Red);
+
+    public void Dispose() => _image.Dispose();
+
     static readonly Vector2 Inside = new(20, 20);
     static readonly Icon Plus = Icon.FromGlyph("+");
 
@@ -20,13 +25,12 @@ public class ButtonFamilyTests
     public void ClickReportsActivation()
     {
         using var harness = new FrameHarness(200, 100);
-        using var image = Solid(SKColors.Red);
         bool text = false, icon = false, built = false, picture = false;
 
         harness.Click(g => text |= g.Button("Go").Width(60).Height(30).Clicked, Inside);
         harness.Click(g => icon |= g.Button(Plus.Labeled("Add")).Clicked, Inside);
         harness.Click(g => built |= g.Button(Content.Build(() => g.Node(50, 30))).Clicked, Inside);
-        harness.Click(g => picture |= g.ImageButton(image, image, image, content: "Go").Clicked, Inside);
+        harness.Click(g => picture |= g.ImageButton(_image, _image, _image, content: "Go").Clicked, Inside);
 
         Assert.True(text && icon && built && picture);
     }
@@ -36,11 +40,10 @@ public class ButtonFamilyTests
     public void DisabledNeverActivates()
     {
         using var harness = new FrameHarness(200, 100);
-        using var image = Solid(SKColors.Red);
         var reported = false;
 
         harness.Click(g => reported |= g.Button("Go", enabled: false).Width(60).Height(30).Clicked, Inside);
-        harness.Click(g => reported |= g.ImageButton(image, image, image, Solid(SKColors.Gray), enabled: false)
+        harness.Click(g => reported |= g.ImageButton(_image, _image, _image, Solid(SKColors.Gray), enabled: false)
             .Clicked, Inside);
         harness.Click(g => reported |= g.Button(Plus, enabled: false).Clicked, Inside);
 
@@ -52,16 +55,16 @@ public class ButtonFamilyTests
     public void FocusedActivatesWithSpace()
     {
         using var harness = new FrameHarness(200, 100);
-        var activated = false;
-        void Draw(Gui g) => activated |= g.Button("Go").Width(60).Height(30).Clicked;
+        var activated = new StrongBox<bool>(false);
+        void Draw(Gui g) => activated.Value |= g.Button("Go").Width(60).Height(30).Clicked;
         harness.Click(Draw, Inside);
-        activated = false;
+        activated.Value = false;
 
         harness.Input.MoveTo(new Vector2(-50, -50));
         harness.Input.PressKey(KeyboardKey.Space);
         harness.Frame(Draw);
 
-        Assert.True(activated);
+        Assert.True(activated.Value);
     }
 
     /// <summary>

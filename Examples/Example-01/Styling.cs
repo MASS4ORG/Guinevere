@@ -2,7 +2,7 @@ namespace Example01;
 
 public partial class Example01
 {
-    static readonly StyleSheetSource Stylesheet = StyleSheetSource.FromProvider(Theme);
+    internal static readonly StyleSheetSource Stylesheet = StyleSheetSource.FromProvider(Theme);
     static readonly string[] StyleChips = ["Layout", "Text", "Motion", "Style"];
     const float SourcePaneMinWidth = 1050f;
     static bool _styleSelected = true;
@@ -88,7 +88,7 @@ public partial class Example01
     }
 
     /// <summary>A styled column on the left; the stylesheet that produces it on the right.</summary>
-    static void Styling(Gui gui, ColorPalette p)
+    internal static void Styling(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Horizontal).Gap(16).Enter())
         {
@@ -105,53 +105,63 @@ public partial class Example01
         using (gui.StyledNode("screen").Enter())
         {
             gui.ScrollY(p.Track, p.Border);
+            StyledFeature(gui, p);
+
+            StyledChips(gui, p);
+        }
+    }
+
+    static void StyledFeature(Gui gui, ColorPalette p)
+    {
+        using (gui.StyledNode("toolbar").Enter())
+        {
+            StyledButton(gui, p, _styleSelected ? "Selected" : "Select me", static () => _styleSelected = !_styleSelected,
+                _styleSelected);
+            StyledButton(gui, p, "Reset", static () =>
+            {
+                _styleSelected = true;
+                _styleProgress = 0.65f;
+                _styleChip = 3;
+            });
+        }
+
+        using (gui.StyledNode("feature-card").Enter())
+        {
+            gui.DrawText("Inherited card: hover to lift", 20, p.Text);
+            gui.DrawText("feature-card #inherit(card) receives the card layout and its selectors.", 13, p.TextDim);
+
+            using (gui.StyledNode("progress-track").Enter())
+            using (gui.StyledNode("progress-fill",
+                       variables: [new StyleVariable("progress", $"{_styleProgress * 100}%")]).Enter()) { }
+
             using (gui.StyledNode("toolbar").Enter())
             {
-                StyledButton(gui, p, _styleSelected ? "Selected" : "Select me", () => _styleSelected = !_styleSelected,
-                    _styleSelected);
-                StyledButton(gui, p, "Reset", () =>
-                {
-                    _styleSelected = true;
-                    _styleProgress = 0.65f;
-                    _styleChip = 3;
-                });
+                StyledButton(gui, p, "Less", static () => _styleProgress = Math.Max(0.1f, _styleProgress - 0.1f));
+                StyledButton(gui, p, "More", static () => _styleProgress = Math.Min(1f, _styleProgress + 0.1f));
             }
+        }
+    }
 
-            using (gui.StyledNode("feature-card").Enter())
+    static void StyledChips(Gui gui, ColorPalette p)
+    {
+        using (gui.StyledNode("card").Enter())
+        {
+            gui.DrawText("Modifiers: one :selected chip at a time", 16, p.Text);
+            using (gui.Node().Direction(Axis.Horizontal).Gap(8).Wrap(1).Enter())
             {
-                gui.DrawText("Inherited card: hover to lift", 20, p.Text);
-                gui.DrawText("feature-card #inherit(card) receives the card layout and its selectors.", 13, p.TextDim);
-
-                using (gui.StyledNode("progress-track").Enter())
-                using (gui.StyledNode("progress-fill",
-                           variables: [new StyleVariable("progress", $"{_styleProgress * 100}%")]).Enter()) { }
-
-                using (gui.StyledNode("toolbar").Enter())
+                for (var i = 0; i < StyleChips.Length; i++)
                 {
-                    StyledButton(gui, p, "Less", () => _styleProgress = Math.Max(0.1f, _styleProgress - 0.1f));
-                    StyledButton(gui, p, "More", () => _styleProgress = Math.Min(1f, _styleProgress + 0.1f));
-                }
-            }
-
-            using (gui.StyledNode("card").Enter())
-            {
-                gui.DrawText("Modifiers: one :selected chip at a time", 16, p.Text);
-                using (gui.Node().Direction(Axis.Horizontal).Gap(8).Wrap(1).Enter())
-                {
-                    for (var i = 0; i < StyleChips.Length; i++)
+                    using var key = gui.ItemKey(i);
+                    var index = i;
+                    var chip = gui.StyledNode("chip", i == _styleChip ? ["selected"] : []);
+                    if (chip.OnClick())
                     {
-                        using var key = gui.ItemKey(i);
-                        var index = i;
-                        var chip = gui.StyledNode("chip", i == _styleChip ? ["selected"] : []);
-                        if (chip.OnClick())
-                        {
-                            Common.Later(() => _styleChip = index);
-                        }
+                        Common.Later(() => _styleChip = index);
+                    }
 
-                        using (chip.Enter())
-                        {
-                            gui.DrawText(StyleChips[i], 14, i == _styleChip ? p.AccentText : p.Text);
-                        }
+                    using (chip.Enter())
+                    {
+                        gui.DrawText(StyleChips[i], 14, i == _styleChip ? p.AccentText : p.Text);
                     }
                 }
             }

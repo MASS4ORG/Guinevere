@@ -62,11 +62,11 @@ public static class FlameLayout
         {
             return false;
         }
-        const int Unvisited = -1;
-        depths[..parents.Length].Fill(Unvisited);
+        const int unvisited = -1;
+        depths[..parents.Length].Fill(unvisited);
         for (var index = 0; index < parents.Length; index++)
         {
-            if (depths[index] == Unvisited && !ResolveDepth(parents, depths, index))
+            if (depths[index] == unvisited && !ResolveDepth(parents, depths, index))
             {
                 return false;
             }
@@ -76,12 +76,12 @@ public static class FlameLayout
 
     static bool ResolveDepth(ReadOnlySpan<int> parents, Span<int> depths, int index)
     {
-        const int Visiting = -2;
+        const int visiting = -2;
         var current = index;
         var distance = 0;
         while (current != -1)
         {
-            if ((uint)current >= (uint)parents.Length || depths[current] == Visiting)
+            if ((uint)current >= (uint)parents.Length || depths[current] == visiting)
             {
                 return false;
             }
@@ -89,7 +89,7 @@ public static class FlameLayout
             {
                 break;
             }
-            depths[current] = Visiting;
+            depths[current] = visiting;
             distance++;
             current = parents[current];
         }

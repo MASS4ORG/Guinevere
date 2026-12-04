@@ -17,9 +17,9 @@ public class OpenTypeKerningTests
             return this;
         }
 
-        internal Table U32(int value) => U16(value >> 16).U16(value & 0xFFFF);
+        internal void U32(int value) => U16(value >> 16).U16(value & 0xFFFF);
 
-        internal Table Tag(string tag) => U16((tag[0] << 8) | tag[1]).U16((tag[2] << 8) | tag[3]);
+        internal void Tag(string tag) => U16((tag[0] << 8) | tag[1]).U16((tag[2] << 8) | tag[3]);
 
         internal int Reserve()
         {

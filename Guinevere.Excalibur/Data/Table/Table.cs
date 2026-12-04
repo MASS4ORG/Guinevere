@@ -7,8 +7,6 @@ public static partial class ControlsExtensions
     const string EmptyId = "table/table-empty";
     const string LoadingId = "table/table-loading";
 
-    static readonly string[] OddRow = ["odd"];
-
     /// <summary>
     /// Draws a scrollable table over a counted, indexed data source. Only the rows in the viewport, and
     /// with <see cref="TableOptions.VirtualizeColumns"/> only the columns in it, become layout nodes, so a

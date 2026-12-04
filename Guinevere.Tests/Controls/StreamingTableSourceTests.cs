@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -227,7 +228,7 @@ public class StreamingTableSourceTests
         const int producers = 4;
         const int perProducer = 25_000;
         var source = new StreamingTableSource<Tagged>();
-        var done = 0;
+        var done = new StrongBox<int>(0);
         var failures = new List<string>();
         var threads = Enumerable.Range(0, producers).Select(p => new Thread(() =>
         {
@@ -236,7 +237,7 @@ public class StreamingTableSourceTests
                 source.Append(new Tagged(p, i));
             }
 
-            Interlocked.Increment(ref done);
+            Interlocked.Increment(ref done.Value);
         })).ToArray();
 
         foreach (var thread in threads)
@@ -246,7 +247,7 @@ public class StreamingTableSourceTests
 
         var frame = 0L;
         var lastCount = 0;
-        while (Volatile.Read(ref done) < producers || lastCount < producers * perProducer)
+        while (Volatile.Read(ref done.Value) < producers || lastCount < producers * perProducer)
         {
             source.BeginFrame(++frame);
             var count = source.RowCount;
@@ -258,7 +259,7 @@ public class StreamingTableSourceTests
             lastCount = count;
             for (var i = 0; i < count; i += 97)
             {
-                if (source[i] is null)
+                if (IsMissing(source[i]))
                 {
                     failures.Add($"row {i} of {count} was not there");
                     break;
@@ -415,7 +416,7 @@ public class StreamingTableSourceTests
         source.AppendRange(Enumerable.Range(0, 10));
         var columns = new TableColumns<int>([TableColumn<int>.Of("Number", static row => row)]);
         var state = new TableState();
-        using var harness = new FrameHarness(400, 300);
+        using var harness = new FrameHarness();
 
         harness.Frame(gui => gui.Table(state, source, columns));
         harness.Frame(gui => gui.Table(state, source, columns));
@@ -431,4 +432,6 @@ public class StreamingTableSourceTests
     }
 
     sealed record Tagged(int Producer, int Sequence);
+
+    static bool IsMissing(Tagged? row) => row is null;
 }

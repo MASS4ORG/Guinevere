@@ -16,6 +16,7 @@ public sealed record FileDialogRequest
     public string InitialName { get; init; } = "";
 
     /// <summary>The confirming button's label. Defaults to one that suits <see cref="Mode"/>.</summary>
+    [PublicAPI]
     public string? ConfirmLabel { get; init; }
 
     /// <summary>The extension filters offered. The first is selected; none means every file.</summary>

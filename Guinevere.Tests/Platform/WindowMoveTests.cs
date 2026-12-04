@@ -1,3 +1,5 @@
+extern alias Vulkan;
+
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Silk.NET.Windowing;
@@ -42,6 +44,17 @@ public sealed class WindowMoveTests
     public void SilkWindowMoveRejectsUninitializedNativeWindow()
     {
         var window = CreateWindow();
+        Assert.False(window.TryBeginMove());
+    }
+
+    /// <summary>Rejects an uninitialized Vulkan window before starting a native move.</summary>
+    [Fact]
+    public void VulkanWindowMoveRejectsUninitializedNativeWindow()
+    {
+        var type = typeof(Vulkan::Guinevere.GuiWindow);
+        var window = (IWindowChromeCapability)RuntimeHelpers.GetUninitializedObject(type);
+        type.GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(window, Substitute.For<IWindow>());
         Assert.False(window.TryBeginMove());
     }
 

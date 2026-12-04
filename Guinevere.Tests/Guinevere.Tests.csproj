@@ -34,6 +34,7 @@
         <ProjectReference Include="../Guinevere.Charts/Guinevere.Charts.csproj"/>
         <ProjectReference Include="../Guinevere.Profiling/Guinevere.Profiling.csproj"/>
         <ProjectReference Include="../Integrations/Guinevere.OpenGL.OpenTK/Guinevere.OpenGL.OpenTK.csproj" Aliases="OpenTk"/>
+        <ProjectReference Include="../Integrations/Guinevere.OpenGL.SilkNET/Guinevere.OpenGL.SilkNET.csproj"/>
         <ProjectReference Include="../Integrations/Guinevere.Vulkan.SilkNET/Guinevere.Vulkan.SilkNET.csproj" Aliases="Vulkan"/>
         <ProjectReference Include="../Guinevere.DevTools/Guinevere.DevTools.csproj"/>
         <Using Include="MASS4.StableIdentity" />

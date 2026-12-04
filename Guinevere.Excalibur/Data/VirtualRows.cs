@@ -38,7 +38,7 @@ static class VirtualRows
             return new RowWindow(0, 0, 0f, 0f);
         }
 
-        var offset = Math.Clamp((double)scroll, 0d, Math.Max(0d, ((double)count * stride) - viewport));
+        var offset = Math.Clamp(scroll, 0d, Math.Max(0d, ((double)count * stride) - viewport));
         var first = Math.Max(0, (int)Math.Min(offset / stride, count) - overscan);
         var lastWithOverscan = first + Math.Floor((double)viewport / stride) + (overscan * 2d) + 1d;
         var lastVisible = Math.Ceiling((offset + viewport) / stride);

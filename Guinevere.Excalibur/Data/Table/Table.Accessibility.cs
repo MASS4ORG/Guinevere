@@ -42,7 +42,7 @@ public static partial class ControlsExtensions
     }
 
     /// <summary>Publishes one built row and its cells; called while the row's node is current.</summary>
-    static void PublishRowSemantics<TRow>(in TableBuild<TRow> b, TableRowSlot slot, TRow item, int row, string key)
+    static void PublishRowSemantics<TRow>(in TableBuild<TRow> b, TRow item, int row, string key)
     {
         var (gui, state, _, shown, _, typed, _, _, _, _, _, _) = b;
         if (state.Accessibility is not { } sink)

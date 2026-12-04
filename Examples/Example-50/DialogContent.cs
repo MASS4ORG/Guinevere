@@ -8,7 +8,7 @@ public abstract partial class Program
     static string _selectedFile = "No file selected";
     static string _selectedFolder = "No folder selected";
 
-    static void DialogContent(Gui gui)
+    internal static void DialogContent(Gui gui)
     {
         Section(gui, "File Browsers", () => FileBrowserExamples(gui));
     }

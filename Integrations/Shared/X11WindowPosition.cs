@@ -11,18 +11,10 @@ static partial class X11WindowPosition
 {
     internal static bool TryBeginMove(nint display, nuint window, Vector2 pointer)
     {
-        if (display == 0)
-        {
-            return false;
-        }
-
-        if (window == 0)
-        {
-            return false;
-        }
-
-        return BeginMove(display, window, pointer);
+        return HasTarget(display, window) && BeginMove(display, window, pointer);
     }
+
+    static bool HasTarget(nint display, nuint window) => display != 0 && window != 0;
 
     static bool BeginMove(nint display, nuint window, Vector2 pointer)
     {
@@ -124,8 +116,8 @@ static partial class X11WindowPosition
         ref ClientMessage message);
 
     [LibraryImport("libX11.so.6")]
-    private static partial int XFlush(nint display);
+    private static partial void XFlush(nint display);
 
     [LibraryImport("libX11.so.6")]
-    private static partial int XUngrabPointer(nint display, nuint time);
+    private static partial void XUngrabPointer(nint display, nuint time);
 }

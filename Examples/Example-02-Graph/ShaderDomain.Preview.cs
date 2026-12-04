@@ -27,24 +27,33 @@ public sealed partial class ShaderDomain
                 await run.Graph.EvaluateAsync(run.Context, run.Instances, run.Instance);
                 observations.Clear();
                 run.Graph.Observe(run.Context, run.Instances, run.Instance, observations);
-                foreach (var observation in observations)
-                {
-                    var key = ports.TryGetValue(observation.Element, out var node) ? node
-                        : outputs.Contains(observation.Element) ? observation.Element : (ElementId?)null;
-                    if (key is { } target && Pixel(observation.Value) is { } pixel)
-                    {
-                        if (!pixels.TryGetValue(target, out var image))
-                        {
-                            pixels[target] = image = new uint[PreviewSize * PreviewSize];
-                        }
-                        image[y * PreviewSize + x] = pixel;
-                    }
-                }
+                StorePixels(observations, ports, outputs, pixels, x, y);
             }
         }
         return pixels.ToDictionary(static pair => pair.Key,
             static pair => new NodePreview(PreviewSize, PreviewSize, pair.Value));
     }
+
+    /// <summary>Writes each observed value of this fragment into the pixel buffer of the port or output it belongs to.</summary>
+    static void StorePixels(List<GraphObservation> observations, IReadOnlyDictionary<ElementId, ElementId> ports,
+        HashSet<ElementId> outputs, Dictionary<ElementId, uint[]> pixels, int x, int y)
+    {
+        foreach (var observation in observations)
+        {
+            if (PreviewKey(observation.Element, ports, outputs) is { } target && Pixel(observation.Value) is { } pixel)
+            {
+                if (!pixels.TryGetValue(target, out var image))
+                {
+                    pixels[target] = image = new uint[PreviewSize * PreviewSize];
+                }
+                image[y * PreviewSize + x] = pixel;
+            }
+        }
+    }
+
+    static ElementId? PreviewKey(ElementId element, IReadOnlyDictionary<ElementId, ElementId> ports,
+        HashSet<ElementId> outputs) =>
+        ports.TryGetValue(element, out var node) ? node : outputs.Contains(element) ? element : null;
 
     static uint? Pixel(object? value) => value switch
     {
@@ -120,7 +129,7 @@ public sealed partial class ShaderDomain
             _ when node.TypeId == TexCoord.Id => "uv",
             _ when node.TypeId == Multiply.Id || node.TypeId == ScaleColor.Id =>
                 $"{Input(node, AKey)} * {Input(node, BKey)}",
-            _ when node.TypeId == Lerp.Id => $"mix({Input(node, AKey)}, {Input(node, BKey)}, {Input(node, TKey)})",
+            _ when node.TypeId == Lerp.Id => $"mix({Input(node, AKey)}, {Input(node, BKey)}, {Input(node, FactorKey)})",
             _ when node.TypeId == ScalarToColor.Id => $"vec4({Input(node, AKey)})",
             _ => "vec4(0.0)"
         };

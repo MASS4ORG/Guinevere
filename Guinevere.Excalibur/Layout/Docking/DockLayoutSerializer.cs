@@ -141,71 +141,67 @@ static class DockLayoutSerializer
 
     static DockNode? ReadNode(JsonElement element)
     {
-        if (element.ValueKind != JsonValueKind.Object)
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind", out var kind))
         {
             return null;
         }
 
-        if (!element.TryGetProperty("kind", out var kind))
+        return kind.GetString() switch
         {
-            return null;
+            "leaf" => ReadLeaf(element),
+            "split" => ReadSplit(element),
+            _ => null,
+        };
+    }
+
+    static DockNode? ReadLeaf(JsonElement element)
+    {
+        var leaf = new DockLeaf();
+        if (element.TryGetProperty("panels", out var panels) && panels.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var panel in panels.EnumerateArray())
+            {
+                if (panel.GetString() is { } panelId)
+                {
+                    leaf.PanelIds.Add(panelId);
+                }
+            }
         }
 
-        switch (kind.GetString())
+        if (element.TryGetProperty("active", out var active))
         {
-            case "leaf":
-                {
-                    var leaf = new DockLeaf();
-                    if (element.TryGetProperty("panels", out var panels) && panels.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var panel in panels.EnumerateArray())
-                        {
-                            if (panel.GetString() is { } panelId)
-                            {
-                                leaf.PanelIds.Add(panelId);
-                            }
-                        }
-                    }
-
-                    if (element.TryGetProperty("active", out var active))
-                    {
-                        leaf.ActiveIndex = active.GetInt32();
-                    }
-
-                    if (element.TryGetProperty("zone", out var zone) && Enum.TryParse<DockZone>(zone.GetString(), out var parsed))
-                    {
-                        leaf.Zone = parsed;
-                    }
-
-                    return leaf.PanelIds.Count == 0 ? null : leaf;
-                }
-
-            case "split":
-                {
-                    var first = element.TryGetProperty("first", out var f) ? ReadNode(f) : null;
-                    var second = element.TryGetProperty("second", out var s) ? ReadNode(s) : null;
-
-                    // A split that lost a side on the way in collapses, the same way removal collapses it.
-                    if (first is null)
-                    {
-                        return second;
-                    }
-
-                    if (second is null)
-                    {
-                        return first;
-                    }
-
-                    var axis = element.TryGetProperty("axis", out var a) && a.GetString() == "horizontal"
-                        ? Axis.Horizontal
-                        : Axis.Vertical;
-                    var fraction = element.TryGetProperty("fraction", out var fr) ? fr.GetSingle() : 0.5f;
-
-                    return new DockSplit(axis, first, second, fraction);
-                }
-
-            default:
-                return null;
+            leaf.ActiveIndex = active.GetInt32();
         }
+
+        if (element.TryGetProperty("zone", out var zone) && Enum.TryParse<DockZone>(zone.GetString(), out var parsed))
+        {
+            leaf.Zone = parsed;
+        }
+
+        return leaf.PanelIds.Count == 0 ? null : leaf;
+    }
+
+    static DockNode? ReadSplit(JsonElement element)
+    {
+        var first = element.TryGetProperty("first", out var f) ? ReadNode(f) : null;
+        var second = element.TryGetProperty("second", out var s) ? ReadNode(s) : null;
+
+        // A split that lost a side on the way in collapses, the same way removal collapses it.
+        if (first is null)
+        {
+            return second;
+        }
+
+        if (second is null)
+        {
+            return first;
+        }
+
+        var axis = element.TryGetProperty("axis", out var a) && a.GetString() == "horizontal"
+            ? Axis.Horizontal
+            : Axis.Vertical;
+        var fraction = element.TryGetProperty("fraction", out var fr) ? fr.GetSingle() : 0.5f;
+
+        return new DockSplit(axis, first, second, fraction);
     }
 }

@@ -116,8 +116,9 @@ sealed class TableCache
     public bool TryLayout(float width, float fontSize, float padding, out TableLayout layout)
     {
         layout = _layout!;
-        return _layout is not null && _layoutWidth == width && _layoutFontSize == fontSize
-               && _layoutPadding == padding;
+        // Exact match on purpose: a cache hit needs the same inputs, and a near-equal width is a different layout.
+        return _layout is not null && _layoutWidth.Equals(width) && _layoutFontSize.Equals(fontSize)
+               && _layoutPadding.Equals(padding);
     }
 
     /// <summary>Keeps a resolved layout for the inputs it was resolved from.</summary>
@@ -155,22 +156,33 @@ sealed class TableCache
 
     internal TableRowSlot Slot(int row, long key, bool sorted = false)
     {
+        ResetForMode(sorted);
+        var index = IndexFor(key, sorted);
+        var slot = _slots[index] ??= new TableRowSlot(index);
+        slot.Row = row;
+        if (slot.CacheKey == key && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
+        {
+            return slot;
+        }
+
+        ClearSlot(slot, key);
+        return slot;
+    }
+
+    void ResetForMode(bool sorted)
+    {
         if (_sortedMode != sorted)
         {
             _sortedMode = sorted;
             _sortedSlots?.Clear();
             _nextSortedSlot = 0;
         }
+    }
 
-        var index = sorted ? SortedSlot(key) : (int)(key & (_slots.Length - 1));
-        var slot = _slots[index] ??= new TableRowSlot(index);
-        if (slot.CacheKey == key && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
-        {
-            slot.Row = row;
-            return slot;
-        }
+    int IndexFor(long key, bool sorted) => sorted ? SortedSlot(key) : (int)(key & (_slots.Length - 1));
 
-        slot.Row = row;
+    void ClearSlot(TableRowSlot slot, long key)
+    {
         slot.CacheKey = key;
         slot.Generation = Generation;
         slot.SourceVersion = SourceVersion;
@@ -185,8 +197,6 @@ sealed class TableCache
         {
             slot.CellIds = new string?[shown];
         }
-
-        return slot;
     }
 
     int SortedSlot(long key)

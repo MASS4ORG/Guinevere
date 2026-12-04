@@ -67,7 +67,7 @@ public abstract partial class Program
         toggle.purple > track { background-color = #9e9e9e; :checked { background-color = #9c27b0; } }
         """);
 
-    static void SelectionContent(Gui gui)
+    internal static void SelectionContent(Gui gui)
     {
         using (gui.Node().Expand().Padding(10).Enter())
         {

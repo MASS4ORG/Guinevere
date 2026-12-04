@@ -23,8 +23,8 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     readonly LinuxAccessibility? _accessibility;
     readonly IWindow _window;
     readonly CanvasRenderer _renderer;
-    IInputContext _inputContext = null!;
-    IMouse _mouse = null!;
+    IInputContext? _inputContext;
+    IMouse? _mouse;
     IKeyboard _keyboard = null!;
     Action _draw = null!;
     bool _isInitialized;
@@ -131,7 +131,9 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
         _window.Close();
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asked when the user closes the window; returning false keeps it open. With no handler the close proceeds.
+    /// </summary>
     public Func<bool>? CloseRequested
     {
         get => _close.CloseRequested;
@@ -285,12 +287,8 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
     void OnMouseDown(IMouse mouse, Silk.NET.Input.MouseButton button)
     {
-        if (button == Silk.NET.Input.MouseButton.Left)
-        {
-            _nativeX11Move = false;
-        }
-
-        _gui.FrameController?.Input(new GuiInputEvent("press", Code: (int)button));
+        _nativeX11Move &= button != Silk.NET.Input.MouseButton.Left;
+        ForwardMouse("press", button);
         _pressedButtons.Add(button);
         _heldButtons.Add(button);
         Pacing.NotifyInput();
@@ -298,7 +296,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
     void OnMouseUp(IMouse mouse, Silk.NET.Input.MouseButton button)
     {
-        _gui.FrameController?.Input(new GuiInputEvent("release", Code: (int)button));
+        ForwardMouse("release", button);
         _heldButtons.Remove(button);
         if (button == Silk.NET.Input.MouseButton.Left)
         {
@@ -307,6 +305,9 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
         Pacing.NotifyInput();
     }
+
+    void ForwardMouse(string kind, Silk.NET.Input.MouseButton button) =>
+        _gui.FrameController?.Input(new GuiInputEvent(kind, Code: (int)button));
 
     void CancelNativeMove()
     {
@@ -380,17 +381,18 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <param name="show">True to show the title bar; false to hide it.</param>
     public void DrawWindowTitlebar(bool show)
     {
-        if (_window.IsInitialized)
+        if (!_window.IsInitialized)
         {
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
-            // Native maximization requires a resizable window even when decorations are hidden.
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
+            _window.WindowBorder = BorderFor(show);
+            return;
         }
-        else
-        {
-            _window.WindowBorder = show ? WindowBorder.Resizable : WindowBorder.Hidden;
-        }
+
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
+        // Native maximization requires a resizable window even when decorations are hidden.
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
     }
+
+    static WindowBorder BorderFor(bool show) => show ? WindowBorder.Resizable : WindowBorder.Hidden;
 
     #region Cursor and pointer
 
@@ -455,25 +457,10 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
             return;
         }
 
-        _mouse.Cursor.CursorMode = _pointerLocked ? CursorMode.Disabled
-            : _pointerVisible ? CursorMode.Normal
-            : CursorMode.Hidden;
+        _mouse.Cursor.CursorMode = SilkCursorMap.ToCursorMode(_pointerLocked, _pointerVisible);
     }
 
-    static StandardCursor ToStandardCursor(PointerCursor cursor) => cursor switch
-    {
-        PointerCursor.Arrow => StandardCursor.Arrow,
-        PointerCursor.Text => StandardCursor.IBeam,
-        PointerCursor.Hand => StandardCursor.Hand,
-        PointerCursor.Crosshair => StandardCursor.Crosshair,
-        PointerCursor.ResizeHorizontal => StandardCursor.HResize,
-        PointerCursor.ResizeVertical => StandardCursor.VResize,
-        PointerCursor.ResizeDiagonalNorthWestSouthEast => StandardCursor.NwseResize,
-        PointerCursor.ResizeDiagonalNorthEastSouthWest => StandardCursor.NeswResize,
-        PointerCursor.NotAllowed => StandardCursor.NotAllowed,
-        PointerCursor.Move => StandardCursor.ResizeAll,
-        _ => StandardCursor.Default
-    };
+    static StandardCursor ToStandardCursor(PointerCursor cursor) => SilkCursorMap.ToStandardCursor(cursor);
 
     #endregion Cursor and pointer
 

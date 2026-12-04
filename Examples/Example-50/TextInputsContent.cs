@@ -65,7 +65,4 @@ public abstract partial class Program
     {
         gui.TextArea(ref _textArea, placeholder: "Enter multiline text...").Height(90);
     }
-
-    static readonly Color DisabledInputFill = Color.FromArgb(255, 245, 246, 247);
-    static readonly Color DisabledInputInk = Color.FromArgb(255, 160, 162, 167);
 }

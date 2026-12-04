@@ -118,13 +118,30 @@ public sealed class LineMarkers
             return;
         }
 
-        var moved = false;
         var kept = new Dictionary<int, int>(_ids.Count);
+        if (!ShiftInto(kept, firstLine, lineDelta))
+        {
+            return;
+        }
+
+        _ids.Clear();
+        foreach (var (line, id) in kept)
+        {
+            _ids[line] = id;
+        }
+
+        Touch();
+    }
+
+    /// <summary>Writes where each marker lands into <paramref name="kept"/>; returns whether any marker sat below the line.</summary>
+    bool ShiftInto(Dictionary<int, int> kept, int firstLine, int lineDelta)
+    {
         if (_ids.TryGetValue(firstLine, out var anchor))
         {
             kept[firstLine] = anchor;
         }
 
+        var moved = false;
         foreach (var (line, id) in _ids)
         {
             if (line <= firstLine)
@@ -137,19 +154,7 @@ public sealed class LineMarkers
             var removed = lineDelta < 0 && line <= (long)firstLine - lineDelta;
             kept.TryAdd(removed ? firstLine : line + lineDelta, id);
         }
-
-        if (!moved)
-        {
-            return;
-        }
-
-        _ids.Clear();
-        foreach (var (line, id) in kept)
-        {
-            _ids[line] = id;
-        }
-
-        Touch();
+        return moved;
     }
 
     void Touch()

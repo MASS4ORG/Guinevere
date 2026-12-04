@@ -7,7 +7,7 @@ static partial class WindowsWindowMove
 {
     internal static bool TryBegin(nint window)
     {
-        if (!OperatingSystem.IsWindows() || window == 0)
+        if (!CanMove(window))
         {
             return false;
         }
@@ -19,14 +19,15 @@ static partial class WindowsWindowMove
         return PostMessageW(window, 0x0112, 0xF012, 0);
     }
 
+    static bool CanMove(nint window) => OperatingSystem.IsWindows() && window != 0;
+
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool ReleaseCapture();
+    private static partial void ReleaseCapture();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessageW(nint window, uint message, nuint wParam, nint lParam);
 
     [LibraryImport("user32.dll")]
-    private static partial nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);
+    private static partial void SendMessageW(nint window, uint message, nuint wParam, nint lParam);
 }

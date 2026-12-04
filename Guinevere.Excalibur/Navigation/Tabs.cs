@@ -110,7 +110,7 @@ public static partial class ControlsExtensions
 
     static ControlNode TabSet(Gui gui, ref int activeTabIndex, Action<TabBuilder> buildTabs, TabLook look,
         bool showBorder, Action<int, string>? onTabClosed, bool enabled, IReadOnlyList<string>? classes, string? id,
-        string filePath, int lineNumber)
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ExcaliburStyles.Ensure(gui);
         var stateId = id ?? gui.AutomaticId(filePath, lineNumber);
@@ -226,17 +226,7 @@ public static partial class ControlsExtensions
 
         using (node.Direction(Axis.Horizontal).Gap(TabCloseGap).AlignContentY(0.5f).Enter())
         {
-            ControlBehaviorResult? behavior = null;
-            if (look == TabLook.Bar)
-            {
-                behavior = gui.Selectable(isActive, new ControlBehaviorOptions(
-                    Enabled: tab.Enabled, Role: ControlRole.Tab, Label: tab.Title.Label));
-                if (behavior.Value.Activated && !state.SuppressActivation)
-                {
-                    state.ActiveTabIndex = tabIndex;
-                }
-            }
-
+            ControlBehaviorResult? behavior = look == TabLook.Bar ? SelectTab(gui, state, tabIndex, tab, isActive) : null;
             if (gui.Pass == Pass.Pass2Render && isActive && look != TabLook.Pill)
             {
                 DrawTabMarker(gui, vertical: look == TabLook.Vertical);
@@ -244,19 +234,35 @@ public static partial class ControlsExtensions
 
             RenderTabTitle(gui, tab, look);
             var overClose = tab.Closable && RenderTabCloseButton(gui, state, tabIndex);
-            if (gui.Pass != Pass.Pass2Render)
+            if (gui.Pass == Pass.Pass2Render)
             {
-                return;
+                HandleTabInput(gui, state, tabIndex, tab, behavior, overClose);
             }
+        }
+    }
 
-            if (behavior is { } result)
-            {
-                HandleTabBehavior(gui, state, tabIndex, tab, result);
-            }
-            else
-            {
-                HandleTabPointer(gui, state, tabIndex, tab, overClose);
-            }
+    /// <summary>A bar tab's keyboard and pointer selection; a click on an enabled tab makes it active.</summary>
+    static ControlBehaviorResult SelectTab(Gui gui, TabsState state, int tabIndex, TabInfo tab, bool isActive)
+    {
+        var behavior = gui.Selectable(isActive, new ControlBehaviorOptions(
+            Enabled: tab.Enabled, Role: ControlRole.Tab, Label: tab.Title.Label));
+        if (behavior.Activated && !state.SuppressActivation)
+        {
+            state.ActiveTabIndex = tabIndex;
+        }
+        return behavior;
+    }
+
+    static void HandleTabInput(Gui gui, TabsState state, int tabIndex, TabInfo tab, ControlBehaviorResult? behavior,
+        bool overClose)
+    {
+        if (behavior is { } result)
+        {
+            HandleTabBehavior(gui, state, tabIndex, tab, result);
+        }
+        else
+        {
+            HandleTabPointer(gui, state, tabIndex, tab, overClose);
         }
     }
 

@@ -207,7 +207,8 @@ public class FontCacheTests
 
         Assert.NotSame(retained, cache.Get(face, 14));
         using var surface = SKSurface.Create(new SKImageInfo(100, 40));
-        using var paint = new SKPaint { Color = SKColors.White };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
         source.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();

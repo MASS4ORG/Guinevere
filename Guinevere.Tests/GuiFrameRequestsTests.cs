@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -58,15 +59,16 @@ public class GuiFrameRequestsTests
     public void RequestsFromOtherThreadsWakeTheHost()
     {
         using var harness = new FrameHarness();
+        var frameGui = harness.Gui;
         var wakes = 0;
         harness.Gui.WakeHost = () => Interlocked.Increment(ref wakes);
         harness.Frame(gui => gui.RequestFrame());
         harness.Gui.RequestFrameIn(1);
         Assert.Equal(0, wakes);
 
-        OnOtherThread(() => harness.Gui.RequestFrame());
-        OnOtherThread(() => harness.Gui.RequestFrameIn(0.5));
-        OnOtherThread(() => harness.Gui.RequestFrameIn(2));
+        OnOtherThread(() => frameGui.RequestFrame());
+        OnOtherThread(() => frameGui.RequestFrameIn(0.5));
+        OnOtherThread(() => frameGui.RequestFrameIn(2));
         Assert.Equal(2, wakes);
     }
 
@@ -82,18 +84,18 @@ public class GuiFrameRequestsTests
     public void AnimationsRequestFramesUntilSettled()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         void Draw(Gui gui)
         {
-            gui.Smoothdamp(target);
-            gui.AnimateFloat(target, 0.1f);
-            gui.AnimateBool01(target > 0f, 0.1f, Easing.Linear);
+            gui.Smoothdamp(target.Value);
+            gui.AnimateFloat(target.Value, 0.1f);
+            gui.AnimateBool01(target.Value > 0f, 0.1f, Easing.Linear);
         }
 
         harness.Frame(Draw);
         Assert.Equal(double.PositiveInfinity, harness.Gui.FrameWaitSeconds);
 
-        target = 10f;
+        target.Value = 10f;
         harness.Frame(Draw);
         Assert.Equal(0, harness.Gui.FrameWaitSeconds);
 
@@ -110,12 +112,12 @@ public class GuiFrameRequestsTests
     public void SmoothdampAfterIdleWaitStillAnimates()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         var value = 0f;
-        void Draw(Gui gui) => value = gui.Smoothdamp(target);
+        void Draw(Gui gui) => value = gui.Smoothdamp(target.Value);
 
         harness.Frame(Draw);
-        target = 10f;
+        target.Value = 10f;
         harness.Frame(Draw, deltaTime: 2.0);
         Assert.InRange(value, 0.1f, 9.9f);
     }

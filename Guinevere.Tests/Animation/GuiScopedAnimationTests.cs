@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Animation;
@@ -10,12 +11,12 @@ public class GuiScopedAnimationTests
     public void LoopAnimationsUseSharedItemIdentity()
     {
         using var harness = new FrameHarness();
-        int[] order = [1, 2];
+        var order = new StrongBox<int[]>([1, 2]);
         var targets = new Dictionary<int, bool> { [1] = false, [2] = true };
         var values = new Dictionary<int, float>();
         void Draw(Gui gui)
         {
-            foreach (var item in order)
+            foreach (var item in order.Value!)
             {
                 using var key = gui.ItemKey(item);
                 values[item] = gui.AnimateBool01(targets[item], 1, Easing.Linear);
@@ -31,10 +32,10 @@ public class GuiScopedAnimationTests
         Assert.Equal(1, values[2]);
         Assert.Equal(2, harness.Gui.ActiveAnimationCount);
         Assert.Equal(1, harness.Gui.RunningAnimationCount);
-        order = [2];
+        order.Value = [2];
         harness.Frame(Draw);
         harness.Gui.Time.Update(2);
-        order = [2, 1];
+        order.Value = [2, 1];
         harness.Frame(Draw);
         Assert.Equal(1, values[1]);
         Assert.Equal(0, harness.Gui.RunningAnimationCount);
@@ -47,7 +48,7 @@ public class GuiScopedAnimationTests
     public void NamedAnimationsSampleOncePerFrameWithinEachScope()
     {
         using var harness = new FrameHarness();
-        var target = false;
+        var target = new StrongBox<bool>(false);
         var build = 0f;
         var samples = 0;
         float Ease(float value) { samples++; return value; }
@@ -55,7 +56,7 @@ public class GuiScopedAnimationTests
         {
             using (gui.EnterDataScope("popup"))
             {
-                var value = gui.AnimateBool01("visibility", target, 1, Ease);
+                var value = gui.AnimateBool01("visibility", target.Value, 1, Ease);
                 if (gui.Pass == Pass.Pass1Build)
                 {
                     build = value;
@@ -65,7 +66,7 @@ public class GuiScopedAnimationTests
                     Assert.Equal(build, value);
                 }
 
-                Assert.Equal(value, gui.AnimateBool01("visibility", !target, 0, Ease));
+                Assert.Equal(value, gui.AnimateBool01("visibility", !target.Value, 0, Ease));
             }
             using (gui.EnterDataScope("tooltip"))
             {
@@ -73,7 +74,7 @@ public class GuiScopedAnimationTests
             }
         }
         harness.Frame(Draw);
-        target = true;
+        target.Value = true;
         harness.Frame(Draw);
         var afterStart = samples;
         harness.Frame(Draw);

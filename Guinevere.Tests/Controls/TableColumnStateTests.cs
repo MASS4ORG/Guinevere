@@ -318,8 +318,8 @@ public class TableColumnStateTests
 
     static (TableColumnState State, TableLayout Layout) Resolved(float viewport, params TableLength[] lengths)
     {
-        var columns = lengths.Select(static (length, i) =>
-            TableColumn<int>.Of("C" + i, static row => row, id: "c" + i, width: length, minWidth: 20f)).ToArray();
+        TableColumn[] columns = [.. lengths.Select(static (length, i) =>
+            TableColumn<int>.Of("C" + i, static row => row, id: "c" + i, width: length, minWidth: 20f))];
         var state = new TableColumnState();
         return (state, TableLayout.Resolve(columns, lengths, viewport, new float[columns.Length]));
     }

@@ -46,57 +46,68 @@ sealed class ColumnBand
     /// <param name="autoWidths">The content-sized width of each column, read for auto columns; may be empty.</param>
     public void Resolve(ReadOnlySpan<ColumnSpec> specs, float viewportWidth, ReadOnlySpan<float> autoWidths)
     {
-        if (specs.Length != Count || Widths.Length != specs.Length)
-        {
-            Count = specs.Length;
-            Widths = new float[Count];
-            Offsets = new float[Count + 1];
-            _specs = new ColumnSpec[Count];
-            _open = new int[Count];
-        }
-
+        EnsureCapacity(specs.Length);
         specs.CopyTo(_specs);
         var openCount = 0;
         var free = viewportWidth;
-
         for (var i = 0; i < Count; i++)
         {
-            var spec = specs[i];
-            switch (spec.Length.Kind)
+            if (specs[i].Length.Kind == TableLengthKind.Star)
             {
-                case TableLengthKind.Star:
-                    Widths[i] = 0f;
-                    _open[openCount++] = i;
-                    break;
-                case TableLengthKind.Auto:
-                    Widths[i] = Limit(spec, autoWidths[i]);
-                    free -= Widths[i];
-                    break;
-                default:
-                    Widths[i] = Limit(spec, spec.Length.Value);
-                    free -= Widths[i];
-                    break;
+                Widths[i] = 0f;
+                _open[openCount++] = i;
+            }
+            else
+            {
+                Widths[i] = FixedWidth(specs[i], autoWidths, i);
+                free -= Widths[i];
             }
         }
 
         ShareStars(openCount, free);
-
         for (var i = 0; i < Count; i++)
         {
             Offsets[i + 1] = Offsets[i] + Widths[i];
         }
 
-        LeftCount = 0;
-        while (LeftCount < Count && specs[LeftCount].Pin == TablePin.Left)
-        {
-            LeftCount++;
-        }
+        LeftCount = LeftPinCount(specs);
+        RightStart = RightPinStart(specs, LeftCount);
+    }
 
-        RightStart = Count;
-        while (RightStart > LeftCount && specs[RightStart - 1].Pin == TablePin.Right)
+    void EnsureCapacity(int length)
+    {
+        if (length == Count && Widths.Length == length)
         {
-            RightStart--;
+            return;
         }
+        Count = length;
+        Widths = new float[Count];
+        Offsets = new float[Count + 1];
+        _specs = new ColumnSpec[Count];
+        _open = new int[Count];
+    }
+
+    static float FixedWidth(ColumnSpec spec, ReadOnlySpan<float> autoWidths, int index) =>
+        Limit(spec, spec.Length.Kind == TableLengthKind.Auto ? autoWidths[index] : spec.Length.Value);
+
+    static int LeftPinCount(ReadOnlySpan<ColumnSpec> specs)
+    {
+        var count = 0;
+        while (count < specs.Length && specs[count].Pin == TablePin.Left)
+        {
+            count++;
+        }
+        return count;
+    }
+
+    static int RightPinStart(ReadOnlySpan<ColumnSpec> specs, int leftCount)
+    {
+        var start = specs.Length;
+        while (start > leftCount && specs[start - 1].Pin == TablePin.Right)
+        {
+            start--;
+        }
+        return start;
     }
 
     /// <summary>
@@ -211,53 +222,64 @@ sealed class ColumnBand
     {
         while (openCount > 0)
         {
-            var weight = 0f;
-            for (var k = 0; k < openCount; k++)
-            {
-                weight += _specs[_open[k]].Length.Value;
-            }
-
-            var correction = 0f;
-            for (var k = 0; k < openCount; k++)
-            {
-                var spec = _specs[_open[k]];
-                var share = Share(spec.Length, free, weight);
-                correction += Limit(spec, share) - share;
-            }
-
+            var weight = StarWeight(openCount);
+            var correction = StarCorrection(openCount, free, weight);
             if (Math.Abs(correction) < Tolerance)
             {
                 break;
             }
 
-            for (var k = openCount - 1; k >= 0; k--)
-            {
-                var i = _open[k];
-                var spec = _specs[i];
-                var share = Share(spec.Length, free, weight);
-                var limited = Limit(spec, share);
-                if (correction > 0f ? limited <= share : limited >= share)
-                {
-                    continue;
-                }
-
-                Widths[i] = limited;
-                free -= limited;
-                Array.Copy(_open, k + 1, _open, k, openCount - k - 1);
-                openCount--;
-            }
+            PinLimitedStars(ref openCount, ref free, weight, correction);
         }
 
-        var remaining = 0f;
-        for (var k = 0; k < openCount; k++)
-        {
-            remaining += _specs[_open[k]].Length.Value;
-        }
-
+        var remaining = StarWeight(openCount);
         for (var k = 0; k < openCount; k++)
         {
             var i = _open[k];
             Widths[i] = Share(_specs[i].Length, free, remaining);
+        }
+    }
+
+    float StarWeight(int openCount)
+    {
+        var weight = 0f;
+        for (var k = 0; k < openCount; k++)
+        {
+            weight += _specs[_open[k]].Length.Value;
+        }
+        return weight;
+    }
+
+    float StarCorrection(int openCount, float free, float weight)
+    {
+        var correction = 0f;
+        for (var k = 0; k < openCount; k++)
+        {
+            var spec = _specs[_open[k]];
+            var share = Share(spec.Length, free, weight);
+            correction += Limit(spec, share) - share;
+        }
+        return correction;
+    }
+
+    /// <summary>Pins every open star column whose limit lies on the side the correction pushes toward.</summary>
+    void PinLimitedStars(ref int openCount, ref float free, float weight, float correction)
+    {
+        for (var k = openCount - 1; k >= 0; k--)
+        {
+            var i = _open[k];
+            var spec = _specs[i];
+            var share = Share(spec.Length, free, weight);
+            var limited = Limit(spec, share);
+            if (correction > 0f ? limited <= share : limited >= share)
+            {
+                continue;
+            }
+
+            Widths[i] = limited;
+            free -= limited;
+            Array.Copy(_open, k + 1, _open, k, openCount - k - 1);
+            openCount--;
         }
     }
 

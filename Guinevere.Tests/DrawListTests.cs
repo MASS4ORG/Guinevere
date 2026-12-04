@@ -33,8 +33,9 @@ public class DrawListTests
         var node = LayoutNode.CreateRoot(gui, 80, 80);
         var list = node.DrawList;
         var before = Substitute.For<IDrawListEntry>();
-        before.When(entry => entry.Execute(gui, node, surface.Canvas))
-            .Do(_ => surface.Canvas.Translate(10, 0));
+        var canvas = surface.Canvas;
+        before.When(entry => entry.Execute(gui, node, canvas))
+            .Do(_ => canvas.Translate(10, 0));
         var shape = Shape.Rect(0, 0, 20, 20).SolidColor(Color.White);
         using var shader = SKShader.CreateColor(SKColors.Blue);
         shape.Paint!.Shader = shader;

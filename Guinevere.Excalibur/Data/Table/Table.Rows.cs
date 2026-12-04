@@ -12,57 +12,85 @@ public static partial class ControlsExtensions
     static void RowInteraction<TRow>(in TableBuild<TRow> b, int row, string key, TRow item)
     {
         var gui = b.Gui;
+        if (gui.Pass != Pass.Pass2Render || !b.Enabled || !HasRowActions(b))
+        {
+            return;
+        }
+
+        var interactable = gui.GetInteractable();
+        if (interactable.OnClick(out var clicks))
+        {
+            PressRow(b, row, key, item, clicks);
+        }
+        else
+        {
+            ExtendRowDrag(b, row, key, interactable);
+        }
+
+        OpenRowMenu(b, row, key, interactable);
+    }
+
+    /// <summary>Whether rows can be selected or have a menu or an activation handler; otherwise they take no pointer input.</summary>
+    static bool HasRowActions<TRow>(in TableBuild<TRow> b) =>
+        b.Options.Selection != TableSelectionMode.None || b.Typed?.RowMenu is not null || b.Typed?.RowActivated is not null;
+
+    static void PressRow<TRow>(in TableBuild<TRow> b, int row, string key, TRow item, int clicks)
+    {
+        b.Gui.RequestFocus(BodyId, FocusReason.Mouse);
+        SelectPressedRow(b, row, key);
+        if (clicks >= 2)
+        {
+            b.Node.Raise(NodeSignals.Clicked);
+            b.Typed?.RowActivated?.Invoke(new TableRowContext<TRow>(row, item, new RowIdentity(key), b.State));
+        }
+    }
+
+    static void SelectPressedRow<TRow>(in TableBuild<TRow> b, int row, string key)
+    {
         var mode = b.Options.Selection;
-        var typed = b.Typed;
-        if (gui.Pass != Pass.Pass2Render || !b.Enabled
-            || (mode == TableSelectionMode.None && typed?.RowMenu is null && typed?.RowActivated is null))
+        var state = b.State;
+        var selection = state.Selection;
+        var ctrl = IsModifierDown(b.Gui, KeyboardKey.LeftControl, KeyboardKey.RightControl);
+        var shift = IsModifierDown(b.Gui, KeyboardKey.LeftShift, KeyboardKey.RightShift);
+        if (mode == TableSelectionMode.None)
+        {
+            selection.SetCurrent(row, key);
+            return;
+        }
+
+        selection.Click(b.Source, mode, row, key, ctrl, shift);
+        state.DragSelecting = mode == TableSelectionMode.Multiple && !ctrl && !shift;
+    }
+
+    static void ExtendRowDrag<TRow>(in TableBuild<TRow> b, int row, string key, InteractableElement interactable)
+    {
+        var selection = b.State.Selection;
+        if (b.State.DragSelecting && b.Gui.Input.IsMouseButtonDown(MouseButton.Left) && selection.CurrentIndex != row
+            && interactable.OnHover())
+        {
+            selection.SelectRange(b.Source, selection.AnchorIndex, row, false);
+            selection.SetCurrent(row, key);
+        }
+    }
+
+    static void OpenRowMenu<TRow>(in TableBuild<TRow> b, int row, string key, InteractableElement interactable)
+    {
+        if (b.Typed?.RowMenu is null || !interactable.OnClick(MouseButton.Right))
         {
             return;
         }
 
         var state = b.State;
-        var selection = state.Selection;
-        var interactable = gui.GetInteractable();
-        if (interactable.OnClick(out var clicks))
+        var mode = b.Options.Selection;
+        if (mode != TableSelectionMode.None && !state.Selection.Contains(key))
         {
-            gui.RequestFocus(BodyId, FocusReason.Mouse);
-            var ctrl = IsModifierDown(gui, KeyboardKey.LeftControl, KeyboardKey.RightControl);
-            var shift = IsModifierDown(gui, KeyboardKey.LeftShift, KeyboardKey.RightShift);
-            if (mode != TableSelectionMode.None)
-            {
-                selection.Click(b.Source, mode, row, key, ctrl, shift);
-                state.DragSelecting = mode == TableSelectionMode.Multiple && !ctrl && !shift;
-            }
-            else
-            {
-                selection.SetCurrent(row, key);
-            }
-
-            if (clicks >= 2)
-            {
-                b.Node.Raise(NodeSignals.Clicked);
-                typed?.RowActivated?.Invoke(new TableRowContext<TRow>(row, item, new RowIdentity(key), state));
-            }
-        }
-        else if (state.DragSelecting && gui.Input.IsMouseButtonDown(MouseButton.Left) && selection.CurrentIndex != row
-                 && interactable.OnHover())
-        {
-            selection.SelectRange(b.Source, selection.AnchorIndex, row, false);
-            selection.SetCurrent(row, key);
+            state.Selection.Click(b.Source, mode, row, key, false, false);
         }
 
-        if (typed?.RowMenu is not null && interactable.OnClick(MouseButton.Right))
-        {
-            if (mode != TableSelectionMode.None && !selection.Contains(key))
-            {
-                selection.Click(b.Source, mode, row, key, false, false);
-            }
-
-            gui.RequestFocus(BodyId, FocusReason.Mouse);
-            state.MenuRow = row;
-            state.MenuKey = key;
-            state.RowMenuOpen = true;
-        }
+        b.Gui.RequestFocus(BodyId, FocusReason.Mouse);
+        state.MenuRow = row;
+        state.MenuKey = key;
+        state.RowMenuOpen = true;
     }
 
     /// <summary>
@@ -98,7 +126,7 @@ public static partial class ControlsExtensions
         var gui = b.Gui;
         var mode = b.Options.Selection;
         var state = b.State;
-        if (!b.Enabled || mode == TableSelectionMode.None || state.FrameRowCount == 0 || !gui.HasFocus(BodyId))
+        if (!CanHandleBodyKeys(b))
         {
             return;
         }
@@ -110,32 +138,7 @@ public static partial class ControlsExtensions
         var last = state.FrameRowCount - 1;
         var current = selection.CurrentIndex;
         var page = Math.Max(1, (int)(state.FrameViewportHeight / b.Metrics.RowHeight) - 1);
-        int? target = null;
-        if (input.IsKeyPressed(KeyboardKey.Down))
-        {
-            target = current < 0 ? 0 : current + 1;
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Up))
-        {
-            target = current < 0 ? 0 : current - 1;
-        }
-        else if (input.IsKeyPressed(KeyboardKey.PageDown))
-        {
-            target = current < 0 ? 0 : current + page;
-        }
-        else if (input.IsKeyPressed(KeyboardKey.PageUp))
-        {
-            target = current < 0 ? 0 : current - page;
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Home))
-        {
-            target = 0;
-        }
-        else if (input.IsKeyPressed(KeyboardKey.End))
-        {
-            target = last;
-        }
-
+        var target = NavigationTarget(input, current, last, page);
         if (target is { } moved)
         {
             var row = Math.Clamp(moved, 0, last);
@@ -150,10 +153,57 @@ public static partial class ControlsExtensions
         {
             selection.ToggleCurrent(mode);
         }
-        else if (selection.CurrentKey is { } key && current >= 0)
+        else
+        {
+            CurrentKeyAction(b, current);
+        }
+    }
+
+    /// <summary>Runs the current row's actions for a key that is not navigation or selection.</summary>
+    static void CurrentKeyAction<TRow>(in TableBuild<TRow> b, int current)
+    {
+        if (b.State.Selection.CurrentKey is { } key && current >= 0)
         {
             CurrentRowActions(b, current, key);
         }
+    }
+
+    static bool CanHandleBodyKeys<TRow>(in TableBuild<TRow> b) => b.Enabled
+        && b.Options.Selection != TableSelectionMode.None && b.State.FrameRowCount != 0 && b.Gui.HasFocus(BodyId);
+
+    static int? NavigationTarget(IInputHandler input, int current, int last, int page)
+    {
+        if (NavigationStep(input, page) is { } step)
+        {
+            return current < 0 ? 0 : current + step;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Home))
+        {
+            return 0;
+        }
+
+        return input.IsKeyPressed(KeyboardKey.End) ? last : null;
+    }
+
+    static int? NavigationStep(IInputHandler input, int page)
+    {
+        if (input.IsKeyPressed(KeyboardKey.Down))
+        {
+            return 1;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Up))
+        {
+            return -1;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.PageDown))
+        {
+            return page;
+        }
+
+        return input.IsKeyPressed(KeyboardKey.PageUp) ? -page : null;
     }
 
     /// <summary>Enter activates the keyboard row, Right expands it and Left collapses it.</summary>
@@ -171,14 +221,22 @@ public static partial class ControlsExtensions
         var context = new TableRowContext<TRow>(row, b.Source[row], new RowIdentity(key), b.State);
         if (enter)
         {
-            b.Node.Raise(NodeSignals.Clicked);
-            b.Typed?.RowActivated?.Invoke(context);
+            ActivateKeyRow(b, context);
         }
-        else if ((right || left) && b.Typed?.RowDetails is { } details && details.HasDetails(context))
+        else if ((right || left) && RowHasDetails(b, context))
         {
             b.State.Expansion.SetExpanded(context.Identity, right, row);
         }
     }
+
+    static void ActivateKeyRow<TRow>(in TableBuild<TRow> b, TableRowContext<TRow> context)
+    {
+        b.Node.Raise(NodeSignals.Clicked);
+        b.Typed?.RowActivated?.Invoke(context);
+    }
+
+    static bool RowHasDetails<TRow>(in TableBuild<TRow> b, TableRowContext<TRow> context) =>
+        b.Typed?.RowDetails is { } details && details.HasDetails(context);
 
     /// <summary>
     /// Scrolls the body just far enough to bring a row into view. The new offset reaches the row window one

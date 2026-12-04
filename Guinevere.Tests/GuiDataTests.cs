@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests;
 
@@ -43,11 +45,12 @@ public class GuiDataTests
         harness.Gui.IdentityRetainPasses = 8;
         for (var frame = 0; frame < 600; frame++)
         {
+            var current = frame;
             harness.Frame(gui =>
             {
                 for (var row = 0; row < 5; row++)
                 {
-                    using (gui.Node(10, 10, $"row{frame}/{row}").Enter())
+                    using (gui.Node(10, 10, $"row{current}/{row}").Enter())
                     {
                         gui.Node(5, 5);
                     }
@@ -139,17 +142,17 @@ public class GuiDataTests
     public void AutomaticDataPersistsForReappearingItems()
     {
         using var harness = new FrameHarness();
-        int[] order = [1, 2];
+        var order = new StrongBox<int[]>([1, 2]);
         var values = new Dictionary<int, int>();
-        var increment = true;
+        var increment = new StrongBox<bool>(true);
         void Draw(Gui gui)
         {
-            foreach (var item in order)
+            foreach (var item in order.Value!)
             {
                 using var key = gui.ItemKey(item);
                 using var scope = gui.EnterDataScope();
                 ref var value = ref gui.GetData(item);
-                if (increment && gui.Pass == Pass.Pass1Build)
+                if (increment.Value && gui.Pass == Pass.Pass1Build)
                 {
                     value += 10;
                 }
@@ -159,10 +162,10 @@ public class GuiDataTests
             }
         }
         harness.Frame(Draw);
-        increment = false;
-        order = [2];
+        increment.Value = false;
+        order.Value = [2];
         harness.Frame(Draw);
-        order = [2, 1, 3];
+        order.Value = [2, 1, 3];
         harness.Frame(Draw);
         Assert.Equal(11, values[1]);
         Assert.Equal(12, values[2]);
@@ -256,17 +259,17 @@ public class GuiDataTests
     {
         using var harness = new FrameHarness();
         var updates = 0;
-        var expected = 1;
+        var expected = new StrongBox<int>(1);
         void Draw(Gui gui)
         {
             var value = gui.UpdateData(0, old => { updates++; return old + 1; }, "counter");
-            Assert.Equal(expected, value);
+            Assert.Equal(expected.Value, value);
             gui.SetData(50, "counter");
-            Assert.Equal(expected, gui.UpdateData(0, _ => throw new Exception(), "counter"));
+            Assert.Equal(expected.Value, gui.UpdateData(0, _ => throw new Exception(), "counter"));
             Assert.Throws<ArgumentNullException>(() => gui.UpdateData(0, null!));
         }
         harness.Frame(Draw);
-        expected = 51;
+        expected.Value = 51;
         harness.Frame(Draw);
         Assert.Equal(2, updates);
     }
@@ -346,7 +349,7 @@ public class GuiDataTests
         var open = new[] { true, false };
         var builds = new[] { 0, 0 };
         var show = false;
-        var delay = 1f;
+        var delay = new StrongBox<float>(1f);
         void Draw(Gui gui)
         {
             for (var i = 0; i < 2; i++)
@@ -363,7 +366,7 @@ public class GuiDataTests
                     }
                 }, position: new Vector2(i * 250, 150), closeOnClickOutside: false, id: "popup");
                 var anchor = gui.Node(50, 30, "anchor").AbsoluteScreen(i * 100, 0);
-                gui.Tooltip(anchor, "tip", delay, id: "tip");
+                gui.Tooltip(anchor, "tip", delay.Value, id: "tip");
                 if (i == 1 && gui.Pass == Pass.Pass2Render)
                 {
                     show = gui.RootNode!.ChildNodes[^1].StyleTarget!.Value.Modifiers?.Contains("closed") != true;
@@ -378,7 +381,7 @@ public class GuiDataTests
         harness.Input.MoveTo(new Vector2(110, 10));
         harness.Frame(Draw);
         Assert.False(show);
-        delay = 0;
+        delay.Value = 0;
         open[1] = true;
         harness.Frame(Draw);
         Assert.True(show);
@@ -387,6 +390,7 @@ public class GuiDataTests
     }
 
     sealed record State(string Name);
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     readonly record struct Collision(int Value)
     {
         public override int GetHashCode() => 0;

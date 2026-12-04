@@ -213,18 +213,6 @@ public abstract partial class Program
         NoteHover(gui, node, new StyleTarget("VisualElement", id, ["tile"], StyleState.Hover));
     }
 
-    static void StyledBtn(Gui gui, string label, string? id)
-    {
-        var node = gui.StyledNode("Button", ["btn"], id);
-        using (node.Enter())
-        {
-            _ = gui.GetInteractable().OnClick();
-            gui.DrawText(label, 15, Color.FromArgb(255, 236, 238, 243));
-        }
-
-        NoteHover(gui, node, new StyleTarget("Button", id, ["btn"], StyleState.Hover));
-    }
-
     static void NoteHover(Gui gui, LayoutNode node, StyleTarget target)
     {
         if (gui.Pass == Pass.Pass2Render && gui.GetInteractable(node).OnHover())

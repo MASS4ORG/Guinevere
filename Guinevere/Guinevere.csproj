@@ -24,35 +24,35 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <None Include="../README.md" Pack="true" PackagePath="/" />
+        <None Include="../README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
-        <PackageReference Include="SkiaSharp" Version="4.158.0" />
-        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.158.0" />
-        <PackageReference Include="SkiaSharp.Views.Desktop.Common" Version="4.158.0" />
-        <PackageReference Include="SkiaSharp.Vulkan.SharpVk" Version="4.158.0" />
+        <PackageReference Include="JetBrains.Annotations" Version="2026.2.0"/>
+        <PackageReference Include="SkiaSharp" Version="4.158.0"/>
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.158.0"/>
+        <PackageReference Include="SkiaSharp.Views.Desktop.Common" Version="4.158.0"/>
+        <PackageReference Include="SkiaSharp.Vulkan.SharpVk" Version="4.158.0"/>
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Remove="Layout/Scope/LayoutNodeScopeValueIconFont.cs" />
-        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFontSize.cs" />
-        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFontColor.cs" />
-        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFont.cs" />
-        <Compile Remove="Layout/Scope/LayoutNodeScopeValue.cs" />
+        <Compile Remove="Layout/Scope/LayoutNodeScopeValueIconFont.cs"/>
+        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFontSize.cs"/>
+        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFontColor.cs"/>
+        <Compile Remove="Layout/Scope/LayoutNodeScopeValueFont.cs"/>
+        <Compile Remove="Layout/Scope/LayoutNodeScopeValue.cs"/>
     </ItemGroup>
 
     <ItemGroup>
-        <Folder Include="Layout/Scope/" />
+        <Folder Include="Layout/Scope/"/>
     </ItemGroup>
     <ItemGroup>
-        <InternalsVisibleTo Include="Guinevere.Tests" />
-        <InternalsVisibleTo Include="Guinevere.Excalibur" />
-        <InternalsVisibleTo Include="Guinevere.Excalibur.TextEditor" />
-        <InternalsVisibleTo Include="Guinevere.Styling" />
-        <InternalsVisibleTo Include="Guinevere.TextShaping" />
-        <InternalsVisibleTo Include="Guinevere.Profiling" />
+        <InternalsVisibleTo Include="Guinevere.Tests"/>
+        <InternalsVisibleTo Include="Guinevere.Excalibur"/>
+        <InternalsVisibleTo Include="Guinevere.Excalibur.TextEditor"/>
+        <InternalsVisibleTo Include="Guinevere.Styling"/>
+        <InternalsVisibleTo Include="Guinevere.TextShaping"/>
+        <InternalsVisibleTo Include="Guinevere.Profiling"/>
     </ItemGroup>
 
 </Project>

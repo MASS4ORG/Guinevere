@@ -313,7 +313,7 @@ public class FormFieldTests
         public int Fragile
         {
             get => Broken ? throw new InvalidOperationException() : 1;
-            set { }
+            set => _ = value;
         }
     }
 }

@@ -239,13 +239,14 @@ public sealed class InputScriptPlayer(
         }
 
         var found = Exists(gui.RootNode!, idFragment);
+        var label = shouldExist ? "expectNode" : "expectNoNode";
         if (found == shouldExist)
         {
-            _log($"{(shouldExist ? "expectNode" : "expectNoNode")} '{idFragment}': ok");
+            _log($"{label} '{idFragment}': ok");
         }
         else
         {
-            Fail($"{(shouldExist ? "expectNode" : "expectNoNode")} '{idFragment}': node was {(found ? "" : "not ")}found");
+            Fail($"{label} '{idFragment}': node was {(found ? "" : "not ")}found");
         }
     }
 

@@ -15,7 +15,7 @@ public partial class Example01
     static int _effectSize = 24;
 
     /// <summary>A live specimen: change the size and color, and see the same string next to a type ramp.</summary>
-    static void Typography(Gui gui, ColorPalette p)
+    internal static void Typography(Gui gui, ColorPalette p)
     {
         var colors = new[] { p.Text, p.Accent, p.Positive, p.Warning, p.Negative };
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(14).Enter())
@@ -137,7 +137,7 @@ public partial class Example01
     }
 
     /// <summary>Two independently scrolling columns: a color sweep and long, mixed-size lines.</summary>
-    static void Scrolling(Gui gui, ColorPalette p)
+    internal static void Scrolling(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Horizontal).Gap(16).Enter())
         {

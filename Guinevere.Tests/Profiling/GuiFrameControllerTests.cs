@@ -49,7 +49,9 @@ public sealed class GuiFrameControllerTests
     public void QueuedInputKeepsBoundariesSimultaneousKeysAndNativeOrder()
     {
         using var fixture = new ProfilerFixture();
-        using var controller = new GuiFrameController(fixture.Gui) { Recording = true, Paused = true };
+        using var controller = new GuiFrameController(fixture.Gui);
+        controller.Recording = true;
+        controller.Paused = true;
         fixture.Input.PressKey(KeyboardKey.LeftShift);
         fixture.Input.PressKey(KeyboardKey.A);
         fixture.Input.TypeText("A");
@@ -86,7 +88,7 @@ public sealed class GuiFrameControllerTests
     public void BoundedQueuesReportDropsAndPlaybackRequiresExplicitLoopReset()
     {
         using var fixture = new ProfilerFixture();
-        using var controller = new GuiFrameController(fixture.Gui) { MaximumFrames = 1, Paused = true, Recording = true };
+        var controller = new GuiFrameController(fixture.Gui) { MaximumFrames = 1, Paused = true, Recording = true };
         fixture.Frame(static () => { });
         fixture.Frame(static () => { });
         Assert.Equal(1, controller.DroppedInputFrames);
@@ -151,7 +153,9 @@ public sealed class GuiFrameControllerTests
     public void RemovingLoopResetDuringPlaybackPausesAtTheBoundaryWithAnError()
     {
         using var fixture = new ProfilerFixture();
-        using var controller = new GuiFrameController(fixture.Gui) { Loop = true, ResetTarget = static () => { } };
+        using var controller = new GuiFrameController(fixture.Gui);
+        controller.Loop = true;
+        controller.ResetTarget = static () => { };
         controller.Play(new InputRecording([InputFrameRecorder.Capture(fixture.Input, .016, 480, 320)]));
         fixture.Frame(static () => { });
         controller.ResetTarget = null;

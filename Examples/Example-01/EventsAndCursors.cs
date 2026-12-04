@@ -18,7 +18,7 @@ public partial class Example01
     static Vector2 _orbit;
 
     /// <summary>One listener serves a whole list, a scrub box wraps the pointer, and an orbit pad locks it.</summary>
-    static void EventsAndCursors(Gui gui, ColorPalette p)
+    internal static void EventsAndCursors(Gui gui, ColorPalette p)
     {
         // Nothing has focus, so keys target the root: app-wide shortcuts listen there.
         gui.On<KeyDownEvent>(static e =>
@@ -75,21 +75,26 @@ public partial class Example01
 
             for (var i = 0; i < Fruits.Length; i++)
             {
-                var fruit = Fruits[i];
-                var node = gui.Node(-1, 40, $"fruit/{fruit}").ExpandWidth().Padding(12, 0).Direction(Axis.Horizontal)
-                    .Gap(10).AlignContentY(0.5f).Cursor(PointerCursor.Hand);
-                using (node.Enter())
-                {
-                    var hovered = gui.Pass == Pass.Pass2Render && node.OnHover();
-                    gui.DrawBackgroundRect(_selected == fruit ? p.Accent : hovered ? p.SurfaceHover : p.SurfaceRaised, 8);
-                    using (gui.Node(12, 12).Enter())
-                    {
-                        gui.DrawBackgroundRect(_selected == fruit ? p.AccentText : p.Pick(i), 6);
-                    }
-
-                    gui.DrawText(fruit, 15, _selected == fruit ? p.AccentText : p.Text);
-                }
+                FruitRow(gui, p, i);
             }
+        }
+    }
+
+    static void FruitRow(Gui gui, ColorPalette p, int i)
+    {
+        var fruit = Fruits[i];
+        var node = gui.Node(-1, 40, $"fruit/{fruit}").ExpandWidth().Padding(12, 0).Direction(Axis.Horizontal)
+            .Gap(10).AlignContentY(0.5f).Cursor(PointerCursor.Hand);
+        using (node.Enter())
+        {
+            var hovered = gui.Pass == Pass.Pass2Render && node.OnHover();
+            gui.DrawBackgroundRect(_selected == fruit ? p.Accent : hovered ? p.SurfaceHover : p.SurfaceRaised, 8);
+            using (gui.Node(12, 12).Enter())
+            {
+                gui.DrawBackgroundRect(_selected == fruit ? p.AccentText : p.Pick(i), 6);
+            }
+
+            gui.DrawText(fruit, 15, _selected == fruit ? p.AccentText : p.Text);
         }
     }
 

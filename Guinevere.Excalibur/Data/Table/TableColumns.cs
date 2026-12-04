@@ -60,7 +60,11 @@ sealed class TableColumnSet
     /// <param name="state">What the user chose, or null for the definitions alone.</param>
     public TableColumnView Arrange(TableColumnState? state = null)
     {
-        var order = state?.Order(this) ?? All;
+        return Materialize(VisiblePositions(state?.Order(this) ?? All, state), state);
+    }
+
+    List<int> VisiblePositions(TableColumn[] order, TableColumnState? state)
+    {
         var positions = new List<int>(order.Length);
         foreach (var pin in (ReadOnlySpan<TablePin>)[TablePin.Left, TablePin.None, TablePin.Right])
         {
@@ -72,7 +76,11 @@ sealed class TableColumnSet
                 }
             }
         }
+        return positions;
+    }
 
+    TableColumnView Materialize(List<int> positions, TableColumnState? state)
+    {
         var shown = new TableColumn[positions.Count];
         var lengths = new TableLength[positions.Count];
         var headerIds = new string[positions.Count];

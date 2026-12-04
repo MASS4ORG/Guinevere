@@ -338,15 +338,11 @@ public class TableRowInteractionTests : TableTestBase
 
     sealed class Fixture
     {
-        readonly TableColumns<int> _columns;
-        readonly TableOptions _options;
-        readonly GridSource _source;
-
         public Fixture(TableSelectionMode mode, int rows = 40, TableColumns<int>? columns = null, bool menu = false)
         {
-            _columns = columns ?? Fixed(3, 100f);
-            _source = new GridSource(rows);
-            _options = new TableOptions<int>
+            var tableColumns = columns ?? Fixed(3, 100f);
+            var source = new GridSource(rows);
+            var options = new TableOptions<int>
             {
                 Selection = mode,
                 RowActivated = row => Activated.Add(row.Index),
@@ -354,7 +350,7 @@ public class TableRowInteractionTests : TableTestBase
             };
             Harness = new FrameHarness(Width, Height);
             State = new TableState();
-            Draw = gui => gui.Table(State, _source, _columns, _options);
+            Draw = gui => gui.Table(State, source, tableColumns, options);
         }
 
         public FrameHarness Harness { get; }
@@ -404,24 +400,21 @@ public class TableRowInteractionTests : TableTestBase
 
     sealed class SortFixture
     {
-        readonly TableColumns<Item> _columns;
-        readonly ListTableSource<Item> _source;
-
         public SortFixture()
         {
-            _columns = new TableColumns<Item>(
+            var columns = new TableColumns<Item>(
             [
                 TableColumn<Item>.Of("Name", static item => item.FileName, id: "name", width: 120f),
                 TableColumn<Item>.Of("Downloads", static item => item.Downloads, id: "downloads", width: 120f),
                 TableColumn<Item>.Row("Actions", id: "actions", width: 100f, renderer: new ItemRenderer(),
                     comparer: null)
             ]);
-            _source = new ListTableSource<Item>(
+            var source = new ListTableSource<Item>(
                 [new Item("1", "b.zip", 5), new Item("2", "c.zip", 9), new Item("3", "a.zip", 1)],
                 static item => item.FileName);
             Harness = new FrameHarness(Width, Height);
             State = new TableState();
-            Draw = gui => gui.Table(State, _source, _columns);
+            Draw = gui => gui.Table(State, source, columns);
         }
 
         public FrameHarness Harness { get; }
@@ -444,7 +437,7 @@ public class TableRowInteractionTests : TableTestBase
         public string[] Order() =>
         [
             .. new[] { "a.zip", "b.zip", "c.zip" }
-                .Select(key => (Key: key, Y: Harness.Gui.RootNode!.FindChildById($"table/row{key}")!.Rect.Y))
+                .Select(key => (Key: key, Harness.Gui.RootNode!.FindChildById($"table/row{key}")!.Rect.Y))
                 .OrderBy(static row => row.Y)
                 .Select(static row => row.Key)
         ];

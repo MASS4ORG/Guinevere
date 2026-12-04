@@ -4,11 +4,11 @@ namespace Controls01;
 
 public abstract partial class Program
 {
-    static int _scrollDemo;
-    static string _scrollNodeId = "";
+    internal static int ScrollDemo;
+    internal static string ScrollNodeId = "";
     static readonly string[] ScrollDemoNames = ["List", "Nested", "Programmatic", "Table"];
 
-    static void ScrollingContent(Gui gui)
+    internal static void ScrollingContent(Gui gui)
     {
         gui.SetTextColor(Token(gui, "text"));
         using (gui.Node().Expand().Direction(Axis.Horizontal).Gap(15).Enter())
@@ -21,43 +21,7 @@ public abstract partial class Program
                 {
                     gui.DrawText("Scroll Demos", size: 16);
 
-                    for (var i = 0; i < ScrollDemoNames.Length; i++)
-                    {
-                        var isSelected = i == _scrollDemo;
-                        var bgColor = isSelected ? Token(gui, "selected") : Color.Transparent;
-                        var textColor = isSelected ? Token(gui, "md-on-secondary-container") : Token(gui, "text-dim");
-
-                        using (gui.Node(190, 28).Margin(0, 0, 0, 4).Padding(8, 5).Enter())
-                        {
-                            gui.DrawBackgroundRect(bgColor, 3);
-                            gui.DrawText(ScrollDemoNames[i], color: textColor);
-
-                            if (gui.GetInteractable().OnClick())
-                            {
-                                _scrollDemo = i;
-                            }
-                        }
-                    }
-
-                    if (_scrollDemo == 2)
-                    {
-                        gui.Node(0, 10);
-                        gui.DrawText("Jump to position:", size: 12, color: Token(gui, "text-dim"));
-                        if (ProgrammaticButton(gui, "Top", Color.Green))
-                        {
-                            gui.ScrollToTop(_scrollNodeId);
-                        }
-
-                        if (ProgrammaticButton(gui, "Mid", Color.DeepPink))
-                        {
-                            gui.SetScrollPercentage(_scrollNodeId, Axis.Vertical, 0.5f);
-                        }
-
-                        if (ProgrammaticButton(gui, "Bottom", Color.Blue))
-                        {
-                            gui.ScrollToBottom(_scrollNodeId);
-                        }
-                    }
+                    ScrollDemoMenu(gui);
                 }
             }
 
@@ -65,22 +29,73 @@ public abstract partial class Program
             {
                 gui.DrawBackgroundRect(Token(gui, "surface"), radius: 5);
 
-                switch (_scrollDemo)
+                ScrollDemoContent(gui);
+            }
+        }
+    }
+
+    static void ScrollDemoContent(Gui gui)
+    {
+        switch (ScrollDemo)
+        {
+            case 0:
+                BasicScroll(gui);
+                break;
+            case 1:
+                NestedScroll(gui);
+                break;
+            case 3:
+                TableDemo(gui);
+                break;
+            default:
+                ProgrammaticScroll(gui);
+                break;
+        }
+    }
+
+    static void ScrollDemoMenu(Gui gui)
+    {
+        for (var i = 0; i < ScrollDemoNames.Length; i++)
+        {
+            var isSelected = i == ScrollDemo;
+            var bgColor = isSelected ? Token(gui, "selected") : Color.Transparent;
+            var textColor = isSelected ? Token(gui, "md-on-secondary-container") : Token(gui, "text-dim");
+
+            using (gui.Node(190, 28).Margin(0, 0, 0, 4).Padding(8, 5).Enter())
+            {
+                gui.DrawBackgroundRect(bgColor, 3);
+                gui.DrawText(ScrollDemoNames[i], color: textColor);
+
+                if (gui.GetInteractable().OnClick())
                 {
-                    case 0:
-                        BasicScroll(gui);
-                        break;
-                    case 1:
-                        NestedScroll(gui);
-                        break;
-                    case 3:
-                        TableDemo(gui);
-                        break;
-                    default:
-                        ProgrammaticScroll(gui);
-                        break;
+                    ScrollDemo = i;
                 }
             }
+        }
+
+        if (ScrollDemo == 2)
+        {
+            ScrollPositionButtons(gui);
+        }
+    }
+
+    static void ScrollPositionButtons(Gui gui)
+    {
+        gui.Node(0, 10);
+        gui.DrawText("Jump to position:", size: 12, color: Token(gui, "text-dim"));
+        if (ProgrammaticButton(gui, "Top", Color.Green))
+        {
+            gui.ScrollToTop(ScrollNodeId);
+        }
+
+        if (ProgrammaticButton(gui, "Mid", Color.DeepPink))
+        {
+            gui.SetScrollPercentage(ScrollNodeId, Axis.Vertical, 0.5f);
+        }
+
+        if (ProgrammaticButton(gui, "Bottom", Color.Blue))
+        {
+            gui.ScrollToBottom(ScrollNodeId);
         }
     }
 
@@ -199,7 +214,7 @@ public abstract partial class Program
                 gui.DrawBackgroundRect(Token(gui, "md-surface-container-low"), 3);
 
                 gui.ScrollContainer(scrollY: true);
-                _scrollNodeId = gui.CurrentNode.Id;
+                ScrollNodeId = gui.CurrentNode.Id;
 
                 for (var i = 0; i < 80; i++)
                 {
@@ -212,7 +227,7 @@ public abstract partial class Program
                         if (gui.GetInteractable().OnClick())
                         {
                             var target = i / 79f;
-                            gui.SetScrollPercentage(_scrollNodeId, Axis.Vertical, target);
+                            gui.SetScrollPercentage(ScrollNodeId, Axis.Vertical, target);
                         }
                     }
                 }

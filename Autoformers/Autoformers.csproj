@@ -24,15 +24,16 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="/" />
+        <None Include="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Attributes/Attributes.csproj" />
+        <ProjectReference Include="../Attributes/Attributes.csproj"/>
+        <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all"/>
     </ItemGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Guinevere.Tests" />
+        <InternalsVisibleTo Include="Guinevere.Tests"/>
     </ItemGroup>
 
 </Project>

@@ -47,6 +47,7 @@ public interface ISemanticInputCapability : IPlatformCapability
 }
 
 /// <summary>A prompt whose glyph asset remains owned by the provider.</summary>
+[PublicAPI]
 public sealed record InputPrompt(string Label, IDrawable? Glyph = null);
 
 /// <summary>Resolves prompts at runtime so device and mapping changes are immediately visible.</summary>

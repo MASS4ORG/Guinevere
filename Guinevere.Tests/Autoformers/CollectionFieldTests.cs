@@ -139,6 +139,38 @@ public class CollectionFieldTests
         Assert.Equal([target], notified);
     }
 
+    /// <summary>Checks that longer lists expose only the indices shared by every selected object.</summary>
+    [Fact]
+    public void SharedListEntriesUpdateBothTargets()
+    {
+        var first = new Model();
+        var second = new Model { List = [4, 5] };
+        var source = FormField.Combine([Field(first, nameof(Model.List)), Field(second, nameof(Model.List))]);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(source));
+
+        Assert.Equal(2, collection.Count);
+        var entries = collection.Entries();
+        Assert.Equal(["[0]", "[1]"], entries.Select(static entry => entry.Name));
+        Assert.True(entries[1].SetValue(10));
+        Assert.Equal([1, 10, 3], first.List);
+        Assert.Equal([4, 10], second.List);
+    }
+
+    /// <summary>Checks that shared dictionary entries use keys even when enumeration order differs.</summary>
+    [Fact]
+    public void SharedDictionaryEntriesRemoveMatchingKeys()
+    {
+        var first = new Model();
+        var second = new Model { ByName = new() { ["c"] = 3, ["b"] = 4 } };
+        var source = FormField.Combine([Field(first, nameof(Model.ByName)), Field(second, nameof(Model.ByName))]);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(source));
+
+        Assert.Equal("b", Assert.Single(collection.Entries()).Name);
+        Assert.True(collection.RemoveAt(0));
+        Assert.Equal("a", Assert.Single(first.ByName.Keys));
+        Assert.Equal("c", Assert.Single(second.ByName.Keys));
+    }
+
     [Fact]
     public void RemovedDictionaryEntryReadsNull()
     {

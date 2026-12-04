@@ -338,7 +338,7 @@ public sealed class GraphRenderingTests
             new(evaluation);
         public T ReadOutput<T>(EvaluationContext context, InstanceBuffer instances, InstanceHandle instance,
             ElementId output) where T : unmanaged => throw new NotSupportedException();
-        public T? ReadOutputReference<T>(EvaluationContext context, InstanceBuffer instances, InstanceHandle instance,
+        public T ReadOutputReference<T>(EvaluationContext context, InstanceBuffer instances, InstanceHandle instance,
             ElementId output) where T : class => throw new NotSupportedException();
         public bool Raise(InstanceBuffer instances, InstanceHandle instance, StableId signal) => false;
         public bool SetVariable(InstanceBuffer instances, InstanceHandle instance, ElementId variable, object? value) =>

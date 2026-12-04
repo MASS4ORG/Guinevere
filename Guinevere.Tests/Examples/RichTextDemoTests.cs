@@ -22,16 +22,16 @@ public class RichTextDemoTests
     public void HighlighterStylesKeywordsStringsNumbersCommentsAndTypes()
     {
         var p = Shared.ColorPalette.Dark;
-        const string Source = "// note\npublic Greeter x = \"hi\" + 42;";
+        const string source = "// note\npublic Greeter x = \"hi\" + 42;";
 
-        var ranges = Example01.Example01.Highlight(Source, p).Content.Ranges;
+        var ranges = Example01.Example01.Highlight(source, p).Content.Ranges;
         Color? ColorAt(int offset) => ranges.Single(range => range.Start <= offset && offset < range.End).Style.Color;
 
         Assert.Equal(p.TextDim, ColorAt(0));
-        Assert.Equal(p.Accent, ColorAt(Source.IndexOf("public", StringComparison.Ordinal)));
-        Assert.Equal(p.Pick(4), ColorAt(Source.IndexOf("Greeter", StringComparison.Ordinal)));
-        Assert.Null(ColorAt(Source.IndexOf(" x", StringComparison.Ordinal) + 1));
-        Assert.Equal(p.Positive, ColorAt(Source.IndexOf('"')));
-        Assert.Equal(p.Warning, ColorAt(Source.IndexOf("42", StringComparison.Ordinal)));
+        Assert.Equal(p.Accent, ColorAt(source.IndexOf("public", StringComparison.Ordinal)));
+        Assert.Equal(p.Pick(4), ColorAt(source.IndexOf("Greeter", StringComparison.Ordinal)));
+        Assert.Null(ColorAt(source.IndexOf(" x", StringComparison.Ordinal) + 1));
+        Assert.Equal(p.Positive, ColorAt(source.IndexOf('"')));
+        Assert.Equal(p.Warning, ColorAt(source.IndexOf("42", StringComparison.Ordinal)));
     }
 }

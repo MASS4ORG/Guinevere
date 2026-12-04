@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Profiling;
 
 namespace Guinevere.Tests.Profiling;
@@ -12,7 +13,7 @@ public sealed class GuiProfilerTests
         using var profiler = new GuiProfiler(fixture.Gui, session, "Application") { Detailed = true };
         fixture.Gui.StyleSheets.Add(StyleSheet.Parse("button { color = #123456; padding = 4; }",
             new StyleSheetOptions { SourceName = "application.pss" }));
-        var text = "Hello";
+        var text = new StrongBox<string>("Hello");
         fixture.Input.PressKey(KeyboardKey.A);
         void Draw()
         {
@@ -23,7 +24,7 @@ public sealed class GuiProfilerTests
             fixture.Gui.SetValue(KeyboardKey.A, "enum");
             fixture.Gui.ControlState("control", static () => "safe text");
             fixture.Gui.GetValue(new OpaqueState(), "opaque");
-            fixture.Gui.DrawText(text);
+            fixture.Gui.DrawText(text.Value!);
             fixture.Gui.DrawRect(new Rect(0, 0, 12, 12), Color.Blue);
         }
         fixture.Frame(Draw);
@@ -31,9 +32,9 @@ public sealed class GuiProfilerTests
         Assert.Contains(capture.Events, entry => entry.Kind == "scope" && entry.Name == "layout");
         Assert.Contains(capture.Events, entry => entry.Name == "draw.canvas-submissions" && entry.Value > 0);
         AssertCapturedStyleAndState(capture);
-        Assert.Contains(capture.Items, item => item.Category == "layout" && item.Value == "button" && item.Width == 100);
+        Assert.Contains(capture.Items, item => item.Category == "layout" && item.Value == "button" && Math.Abs((item.Width ?? 0) - 100) < 1e-6);
         Assert.Contains(capture.Items, item => item.Category == "draw");
-        text = "Changed";
+        text.Value = "Changed";
         fixture.Frame(Draw);
         Assert.Contains(capture.Items, item => item.Category == "text" && item.Value == "Hello");
         Assert.DoesNotContain(capture.Items, item => item.Value == "Changed");
@@ -41,7 +42,7 @@ public sealed class GuiProfilerTests
 
     static void AssertCapturedStyleAndState(ProfileCapture capture)
     {
-        Assert.Contains(capture.Items, static item => item.Category == "style.render" && item.Name == "color" && item.Value == "#123456");
+        Assert.Contains(capture.Items, static item => item is { Category: "style.render", Name: "color", Value: "#123456" });
         Assert.Contains(capture.Items, static item => item.Category == "style.source" && item.Value.Contains("application.pss", StringComparison.Ordinal));
         Assert.Contains(capture.Items, static item => item.Category == "text" && item.Value == "Hello");
         Assert.Contains(capture.Items, static item => item.Category == "state" && item.Value == "42");
@@ -53,15 +54,16 @@ public sealed class GuiProfilerTests
     {
         using var fixture = new ProfilerFixture();
         using var session = new ProfileSession();
-        using var profiler = new GuiProfiler(fixture.Gui, session, "Summary");
-        Parallel.For(0, 20, _ => fixture.Gui.RequestFrame());
+        var profiler = new GuiProfiler(fixture.Gui, session, "Summary");
+        var gui = fixture.Gui;
+        Parallel.For(0, 20, _ => gui.RequestFrame());
         fixture.Gui.RequestFrameIn(.1);
         fixture.Frame(() => fixture.Gui.Node(30, 20));
         var capture = profiler.Latest!;
         Assert.Empty(capture.Items);
-        Assert.Contains(capture.Events, entry => entry.Name == "work.immediate-requests" && entry.Value == 20);
-        Assert.Contains(capture.Events, entry => entry.Name == "work.scheduled-requests" && entry.Value == 1);
-        Assert.Contains(capture.Events, entry => entry.Name == "layout.nodes" && entry.Value == 2);
+        Assert.Contains(capture.Events, entry => Math.Abs((entry.Value ?? 0) - 20) < 1e-9 && entry.Name == "work.immediate-requests");
+        Assert.Contains(capture.Events, entry => Math.Abs((entry.Value ?? 0) - 1) < 1e-9 && entry.Name == "work.scheduled-requests");
+        Assert.Contains(capture.Events, entry => Math.Abs((entry.Value ?? 0) - 2) < 1e-9 && entry.Name == "layout.nodes");
         Assert.Throws<InvalidOperationException>(() => new GuiProfiler(fixture.Gui, session, "Duplicate"));
         profiler.Dispose();
         Assert.Null(fixture.Gui.FrameObserver);

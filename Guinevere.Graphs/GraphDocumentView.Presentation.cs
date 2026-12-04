@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using MASS4.Graph;
 
 namespace Guinevere.Graphs;
@@ -9,6 +10,7 @@ namespace Guinevere.Graphs;
 /// <param name="Selected">Whether the node is selected.</param>
 /// <param name="Detail">The frame's level of detail.</param>
 /// <param name="Style">The node's resolved PSS declarations.</param>
+[PublicAPI]
 public sealed record GraphNodeVisual(GraphNode Node, NodeType Type, GraphElementView View, bool Selected,
     GraphLevelOfDetail Detail, ResolvedStyle Style);
 
@@ -19,6 +21,7 @@ public sealed record GraphNodeVisual(GraphNode Node, NodeType Type, GraphElement
 /// <param name="Selected">Whether the link is selected or focused.</param>
 /// <param name="Preview">Whether this is an unfinished connection.</param>
 /// <param name="Detail">The frame's level of detail.</param>
+[PublicAPI]
 public sealed record GraphLinkVisual(string Key, GraphConnector Connector, GraphLinkStyle Style, bool Selected,
     bool Preview, GraphLevelOfDetail Detail);
 

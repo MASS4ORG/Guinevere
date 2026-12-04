@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests.Controls;
 
@@ -16,7 +18,7 @@ public sealed class EnumDropdownTests
         var open = true;
         var value = Ordinary.First;
         void Draw(Gui gui) => gui.Popup(ref open, () =>
-            gui.EnumDropdown(ref value, filePath: "nested", lineNumber: 0).Width(150).Height(24),
+            gui.EnumDropdown(ref value).Width(150).Height(24),
             position: Vector2.Zero).Width(180).Height(100);
         h.Frame(Draw);
         h.Click(Draw, Find(h, "/button")!.Rect.Center);
@@ -96,7 +98,7 @@ public sealed class EnumDropdownTests
         var writes = 0;
         void Draw(Gui gui)
         {
-            if (gui.EnumDropdown(ref value, filePath: "flags", lineNumber: 0).Width(200).Height(24).Changed)
+            if (gui.EnumDropdown(ref value).Width(200).Height(24).Changed)
             {
                 writes++;
             }
@@ -118,19 +120,18 @@ public sealed class EnumDropdownTests
     public void OrdinaryDropdownSelectsOneAndReflectsExternalValues()
     {
         using var h = new FrameHarness(500, 500);
-        var value = Ordinary.First;
-        void Draw(Gui gui) => gui.EnumDropdown(ref value, display: v => $"Choice {v}", filePath: "ordinary",
-            lineNumber: 0).Width(200).Height(24);
+        var value = new StrongBox<Ordinary>(Ordinary.First);
+        void Draw(Gui gui) => gui.EnumDropdown(ref value.Value, display: v => $"Choice {v}").Width(200).Height(24);
         h.Frame(Draw);
         Click(h, Draw, "/button");
         Click(h, Draw, "/option/1");
-        Assert.Equal(Ordinary.Second, value);
+        Assert.Equal(Ordinary.Second, value.Value);
         Assert.Null(Find(h, "/popup"));
-        value = Ordinary.Third;
+        value.Value = Ordinary.Third;
         h.Frame(Draw);
         Click(h, Draw, "/button");
         Click(h, Draw, "/option/0");
-        Assert.Equal(Ordinary.First, value);
+        Assert.Equal(Ordinary.First, value.Value);
     }
 
     /// <summary>Toggle buttons support flags, ordinary choices, keyboard activation and disabled controls.</summary>
@@ -139,9 +140,9 @@ public sealed class EnumDropdownTests
     {
         using var h = new FrameHarness(500, 500);
         var value = Flags.A;
-        var enabled = true;
-        void Draw(Gui gui) => gui.EnumDropdown(ref value, EnumPresentation.ToggleButtons, enabled: enabled,
-            filePath: "toggle", lineNumber: 0).Width(480).Height(24);
+        var enabled = new StrongBox<bool>(true);
+        void Draw(Gui gui) => gui.EnumDropdown(ref value, EnumPresentation.ToggleButtons, enabled: enabled.Value)
+            .Width(480).Height(24);
         h.Frame(Draw);
         Click(h, Draw, "/toggle/B");
         Assert.Equal(Flags.Both, value);
@@ -154,14 +155,13 @@ public sealed class EnumDropdownTests
         h.Input.ReleaseKey(KeyboardKey.Space);
         h.Frame(Draw);
         Assert.Equal(Flags.High, value);
-        enabled = false;
+        enabled.Value = false;
         h.Frame(Draw);
         Click(h, Draw, "/toggle/A");
         Assert.Equal(Flags.High, value);
 
         var ordinary = Ordinary.First;
-        void DrawOrdinary(Gui gui) => gui.EnumDropdown(ref ordinary, EnumPresentation.ToggleButtons,
-            filePath: "plain-buttons", lineNumber: 0);
+        void DrawOrdinary(Gui gui) => gui.EnumDropdown(ref ordinary, EnumPresentation.ToggleButtons);
         h.Frame(DrawOrdinary);
         Click(h, DrawOrdinary, "/toggle/Third");
         Assert.Equal(Ordinary.Third, ordinary);
@@ -172,34 +172,38 @@ public sealed class EnumDropdownTests
     public void PagingCyclesDeclaredValuesAndKeepsDropdown()
     {
         using var h = new FrameHarness(500, 500);
-        var value = Ordinary.First;
-        var enabled = true;
-        void Draw(Gui gui) => gui.EnumDropdown(ref value, EnumPresentation.Paging, enabled: enabled,
-            filePath: "paging", lineNumber: 0).Width(200).Height(24);
+        var value = new StrongBox<Ordinary>(Ordinary.First);
+        var enabled = new StrongBox<bool>(true);
+        void Draw(Gui gui) => gui.EnumDropdown(ref value.Value, EnumPresentation.Paging, enabled: enabled.Value)
+            .Width(200).Height(24);
         h.Frame(Draw);
         Click(h, Draw, "/previous");
-        Assert.Equal(Ordinary.Third, value);
+        Assert.Equal(Ordinary.Third, value.Value);
         Click(h, Draw, "/next");
-        Assert.Equal(Ordinary.First, value);
-        value = (Ordinary)42;
+        Assert.Equal(Ordinary.First, value.Value);
+        value.Value = (Ordinary)42;
         h.Frame(Draw);
         Click(h, Draw, "/next");
-        Assert.Equal(Ordinary.First, value);
-        value = (Ordinary)42;
+        Assert.Equal(Ordinary.First, value.Value);
+        value.Value = (Ordinary)42;
         h.Frame(Draw);
         Click(h, Draw, "/previous");
-        Assert.Equal(Ordinary.Third, value);
+        Assert.Equal(Ordinary.Third, value.Value);
         Click(h, Draw, "/center/button");
         Click(h, Draw, "/center/option/1");
-        Assert.Equal(Ordinary.Second, value);
-        enabled = false;
+        Assert.Equal(Ordinary.Second, value.Value);
+        enabled.Value = false;
         h.Frame(Draw);
         Click(h, Draw, "/next");
-        Assert.Equal(Ordinary.Second, value);
+        Assert.Equal(Ordinary.Second, value.Value);
     }
 
-    [Flags] enum Multi { None = 0, Read = 1, Write = 2, Execute = 4, All = Read | Write | Execute }
-    enum Modes { Preview, Edit, Play }
+    [Flags]
+    enum Multi
+    {
+        [UsedImplicitly] None = 0, Read = 1, Write = 2, Execute = 4, [UsedImplicitly] All = Read | Write | Execute,
+    }
+    enum Modes { [UsedImplicitly] Preview, Edit, [UsedImplicitly] Play }
 
     /// <summary>Activating a dock tab defers to the next build pass, so a toggle-button row whose panel
     /// was never built this frame does not index control state that only the build pass fills.</summary>
@@ -220,11 +224,9 @@ public sealed class EnumDropdownTests
             using (gui.Node().Expand().Direction(Axis.Vertical).Enter())
             {
                 gui.ScrollY();
-                gui.EnumDropdown(ref perms, filePath: "regression-perms", lineNumber: 0).Width(200);
-                gui.EnumDropdown(ref mode, EnumPresentation.Paging, filePath: "regression-mode", lineNumber: 0)
-                    .Width(200);
-                gui.EnumDropdown(ref perms, EnumPresentation.ToggleButtons, filePath: "regression-toggle",
-                    lineNumber: 0).Width(480);
+                gui.EnumDropdown(ref perms).Width(200);
+                gui.EnumDropdown(ref mode, EnumPresentation.Paging).Width(200);
+                gui.EnumDropdown(ref perms, EnumPresentation.ToggleButtons).Width(480);
             }
         }
         void Draw(Gui gui) => gui.DockSpace(layout, id => new DockPanelInfo(id), Panel);
@@ -245,7 +247,7 @@ public sealed class EnumDropdownTests
         foreach (var presentation in Enum.GetValues<EnumPresentation>())
         {
             void Draw(Gui gui) =>
-                gui.EnumDropdown(ref value, presentation, filePath: presentation.ToString(), lineNumber: 0);
+                gui.EnumDropdown(ref value, presentation, id: presentation.ToString());
             h.Frame(Draw);
             if (presentation == EnumPresentation.Paging)
             {
@@ -270,20 +272,18 @@ public sealed class EnumDropdownTests
     public void FlagEnumsWithoutZeroOfferNone()
     {
         using var h = new FrameHarness(500, 500);
-        var value = WithoutZero.A | WithoutZero.B;
-        void Draw(Gui gui) => gui.EnumDropdown(ref value, filePath: "without-zero", lineNumber: 0)
-            .Width(200).Height(24);
+        var value = new StrongBox<WithoutZero>(WithoutZero.A | WithoutZero.B);
+        void Draw(Gui gui) => gui.EnumDropdown(ref value.Value).Width(200).Height(24);
         h.Frame(Draw);
         Click(h, Draw, "/button");
         Click(h, Draw, "/option/0");
-        Assert.Equal((WithoutZero)0, value);
+        Assert.Equal((WithoutZero)0, value.Value);
 
-        value = WithoutZero.B;
-        void DrawPaged(Gui gui) => gui.EnumDropdown(ref value, EnumPresentation.Paging,
-            filePath: "without-zero-paged", lineNumber: 0).Width(200).Height(24);
+        value.Value = WithoutZero.B;
+        void DrawPaged(Gui gui) => gui.EnumDropdown(ref value.Value, EnumPresentation.Paging).Width(200).Height(24);
         h.Frame(DrawPaged);
         Click(h, DrawPaged, "/next");
-        Assert.Equal(WithoutZero.A, value);
+        Assert.Equal(WithoutZero.A, value.Value);
     }
 
     internal static void Click(FrameHarness harness, Action<Gui> draw, string suffix)

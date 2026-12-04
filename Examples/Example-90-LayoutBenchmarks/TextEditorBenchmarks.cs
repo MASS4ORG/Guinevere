@@ -21,6 +21,7 @@ static class TextEditorBenchmarks
     static void Measure(string name, string text, bool syntax)
     {
         using var surface = SKSurface.Create(new SKImageInfo(1000, 600));
+        var canvas = surface.Canvas;
         var input = new ScriptedInputHandler();
         var gui = new BenchmarkGui(1000, 600) { Input = input };
         var language = syntax ? LanguageServices.ForLanguage("csharp") : LanguageServices.PlainText;
@@ -41,7 +42,7 @@ static class TextEditorBenchmarks
         {
             gui.Time.Update(0.016);
             gui.SetStage(Pass.Pass1Build);
-            gui.BeginFrame(surface.Canvas);
+            gui.BeginFrame(canvas);
             Draw();
             gui.CalculateLayout();
             gui.SetStage(Pass.Pass2Render);

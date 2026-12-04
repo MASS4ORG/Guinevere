@@ -169,7 +169,9 @@ public partial class Example01
     static SKImage Badge()
     {
         using var surface = SKSurface.Create(new SKImageInfo(36, 36));
-        using var paint = new SKPaint { IsAntialias = true, Color = new SKColor(0xff3ecf8e) };
+        using var paint = new SKPaint();
+        paint.IsAntialias = true;
+        paint.Color = new SKColor(0xff3ecf8e);
         surface.Canvas.Clear(SKColors.Transparent);
         surface.Canvas.DrawCircle(18, 18, 17, paint);
         paint.Color = SKColors.White;

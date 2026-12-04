@@ -47,7 +47,7 @@ public unsafe partial class GuiWindow
 
     void ConfigureWindowPlatform()
     {
-        if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("SILKNET_USE_WAYLAND") != "0")
+        if (!ForcesX11())
         {
             return;
         }
@@ -56,6 +56,8 @@ public unsafe partial class GuiWindow
         const int x11Platform = 0x00060004;
         _glfw.InitHint(platformHint, x11Platform);
     }
+
+    static bool ForcesX11() => OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("SILKNET_USE_WAYLAND") == "0";
 
     /// <inheritdoc />
     public bool IsMaximized => CurrentWindowState == WindowState.Maximized;
@@ -108,15 +110,13 @@ public unsafe partial class GuiWindow
 
     (nint Display, nuint Window)? NativeX11 => _window.Native?.X11;
 
-    bool TryMoveX11(Vector2 position)
+    void TryMoveX11(Vector2 position)
     {
         var native = NativeX11;
-        if (!native.HasValue)
+        if (native.HasValue)
         {
-            return false;
+            X11WindowPosition.TrySet(native.Value.Display, native.Value.Window, position);
         }
-
-        return X11WindowPosition.TrySet(native.Value.Display, native.Value.Window, position);
     }
 
     /// <inheritdoc />
@@ -136,7 +136,8 @@ public unsafe partial class GuiWindow
     {
         if (OperatingSystem.IsWindows())
         {
-            return WindowsWindowMove.TryBegin(_window.Native?.Win32?.Hwnd ?? 0);
+            var win32 = _window.Native?.Win32;
+            return WindowsWindowMove.TryBegin(win32.GetValueOrDefault().Hwnd);
         }
 
         return BeginX11Move();
@@ -153,7 +154,7 @@ public unsafe partial class GuiWindow
     }
 
     /// <inheritdoc />
-    public Vector2 PointerPosition => Position + _mouse.Position;
+    public Vector2 PointerPosition => Position + _mouse!.Position;
 
     /// <inheritdoc />
     public void Minimize()

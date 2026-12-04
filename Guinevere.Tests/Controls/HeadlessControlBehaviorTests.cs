@@ -7,6 +7,41 @@ public class HeadlessControlBehaviorTests
     const int Width = 240;
     const int Height = 120;
 
+    /// <summary>Holding a repeatable control fires after the delay and stops on release.</summary>
+    [Fact]
+    public void RepeatableWaitsForDelayAndInterval()
+    {
+        using var frame = new FrameHarness();
+        var repeats = 0;
+        void Draw(Gui gui)
+        {
+            using var node = gui.Node(100, 30, "repeat").Enter();
+            if (gui.Repeatable(repeatDelay: 0.125f, repeatInterval: 0.125f).Repeated)
+            {
+                repeats++;
+            }
+        }
+
+        frame.Frame(Draw, 0.0625);
+        frame.Input.MoveTo(FrameHarness.Center(frame.Gui.RootNode!.Children.Single()));
+        frame.Input.PressButton();
+        frame.Frame(Draw, 0.0625);
+        frame.Frame(Draw, 0.125);
+        Assert.Equal(0, repeats);
+        frame.Frame(Draw, 0.0625);
+        Assert.Equal(1, repeats);
+        frame.Frame(Draw, 0.03125);
+        Assert.Equal(1, repeats);
+        frame.Frame(Draw, 0.125);
+        frame.Frame(Draw, 0.0625);
+        Assert.Equal(2, repeats);
+
+        frame.Input.ReleaseButton();
+        frame.Frame(Draw, 0.125);
+        frame.Frame(Draw, 0.125);
+        Assert.Equal(2, repeats);
+    }
+
     [Fact]
     public void VisualCallbackReceivesTheSameStateInBothPasses()
     {

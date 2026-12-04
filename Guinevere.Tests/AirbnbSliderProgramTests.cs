@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Example72PanGuiAirbnbSlider;
 using Guinevere.Tests.Mocks;
 
@@ -63,10 +64,10 @@ public class AirbnbSliderProgramTests
     {
         using var harness = new FrameHarness(500, 500);
         harness.Gui.ReduceMotion = true;
-        var month = 1;
-        void Draw(Gui gui) => Program.DrawAirBnBMonthSlider(gui, ref month);
+        var month = new StrongBox<int>(1);
+        void Draw(Gui gui) => Program.DrawAirBnBMonthSlider(gui, ref month.Value);
         harness.Frame(Draw);
-        month = 9;
+        month.Value = 9;
         harness.Frame(Draw);
         Assert.Equal(0.75f, harness.Gui.GetFloat(0f, "month / 12.0f"));
     }

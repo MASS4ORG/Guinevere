@@ -4,6 +4,33 @@ namespace Guinevere.Tests.Interaction;
 
 public class ScrollbarDraggingTests
 {
+    /// <summary>Reads scroll progress along the selected axis, including for containers without overflow.</summary>
+    [Theory]
+    [InlineData(Axis.Horizontal)]
+    [InlineData(Axis.Vertical)]
+    public void ScrollPercentageReportsProgressOnlyForScrollableContent(Axis axis)
+    {
+        using var harness = new FrameHarness(400, 400);
+        static void Draw(Gui gui)
+        {
+            using (gui.Node(100, 100, "fits").Enter())
+            {
+                gui.ScrollContainer(scrollX: true, scrollY: true);
+            }
+            using (gui.Node(100, 100, "overflow").Enter())
+            {
+                gui.ScrollContainer(scrollX: true, scrollY: true);
+                gui.Node(300, 300);
+            }
+        }
+
+        harness.Frame(Draw);
+        harness.Gui.SetScrollPercentage("overflow", axis, 0.5f);
+        Assert.Equal(0.5f, harness.Gui.GetScrollPercentage("overflow", axis), precision: 4);
+        Assert.Equal(0f, harness.Gui.GetScrollPercentage("fits", axis));
+        Assert.Equal(0f, harness.Gui.GetScrollPercentage("missing", axis));
+    }
+
     [Theory]
     [InlineData(Axis.Vertical)]
     [InlineData(Axis.Horizontal)]

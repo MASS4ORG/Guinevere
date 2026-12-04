@@ -7,6 +7,13 @@ public static partial class EditorCommands
 
     static void RegisterSelection()
     {
+        RegisterSelectionAndOccurrences();
+        RegisterSelectionActions();
+        RegisterCompletionCommands();
+    }
+
+    static void RegisterSelectionAndOccurrences()
+    {
         Register("selectAll", static state =>
             state.Document.SetSelections([new TextSelection(0, state.Document.Buffer.Length)]));
         Register("selectLine", SelectLine);
@@ -14,10 +21,18 @@ public static partial class EditorCommands
         Register("addCursorBelow", static state => AddCursor(state, 1));
         Register("selectNextOccurrence", SelectNextOccurrence);
         Register("selectAllOccurrences", SelectAllOccurrences);
+    }
+
+    static void RegisterSelectionActions()
+    {
         Register("cancel", Cancel);
         Register("jumpToBracket", JumpToBracket);
         Register("fold", static state => FoldAtCaret(state, fold: true));
         Register("unfold", static state => FoldAtCaret(state, fold: false));
+    }
+
+    static void RegisterCompletionCommands()
+    {
         Register("triggerSuggest", static state => state.TriggerCompletion());
         Register("acceptSuggestion", Editing(AcceptCompletion));
         Register("nextSuggestion", static state => state.Completion?.MoveSelection(1));
@@ -156,22 +171,28 @@ public static partial class EditorCommands
         ArgumentNullException.ThrowIfNull(language);
         foreach (var at in (ReadOnlySpan<int>)[caret, caret - 1])
         {
-            if (at < 0 || at >= buffer.Length)
+            if (at >= 0 && at < buffer.Length && MatchAt(buffer, at, language) is { } match)
             {
-                continue;
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The pair the bracket at <paramref name="at"/> belongs to, opening or closing.</summary>
+    static (int Open, int Close)? MatchAt(ITextBuffer buffer, int at, LanguageServices language)
+    {
+        foreach (var (open, close) in language.Brackets)
+        {
+            if (buffer[at] == open && Scan(buffer, at, open, close, 1) is { } closing)
+            {
+                return (at, closing);
             }
 
-            foreach (var (open, close) in language.Brackets)
+            if (buffer[at] == close && Scan(buffer, at, close, open, -1) is { } opening)
             {
-                if (buffer[at] == open && Scan(buffer, at, open, close, 1) is { } closing)
-                {
-                    return (at, closing);
-                }
-
-                if (buffer[at] == close && Scan(buffer, at, close, open, -1) is { } opening)
-                {
-                    return (opening, at);
-                }
+                return (opening, at);
             }
         }
 

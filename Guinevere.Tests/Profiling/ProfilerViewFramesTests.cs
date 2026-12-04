@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Guinevere.DevTools;
 using Guinevere.Profiling;
 
@@ -258,11 +259,11 @@ public sealed class ProfilerViewFramesTests
         registration.Controller.Paused = false;
         view.PauseOnSlowFrame = true;
         view.SlowFrameMilliseconds = 1000;
-        var slow = false;
+        var slow = new StrongBox<bool>(false);
         void Draw()
         {
             target.Gui.Label("target");
-            if (slow && target.Gui.Pass == Pass.Pass1Build) { Thread.Sleep(30); }
+            if (slow.Value && target.Gui.Pass == Pass.Pass1Build) { Thread.Sleep(30); }
         }
         for (var frame = 0; frame < 3; frame++)
         {
@@ -272,10 +273,10 @@ public sealed class ProfilerViewFramesTests
         Assert.True(view.FollowLatest);
 
         view.SlowFrameMilliseconds = 20;
-        slow = true;
+        slow.Value = true;
         target.Frame(Draw);
         var hitch = registration.Profiler.Latest!.Generation;
-        slow = false;
+        slow.Value = false;
         target.Frame(Draw);
         Frame(view, host);
         Assert.True(registration.Controller.Paused);

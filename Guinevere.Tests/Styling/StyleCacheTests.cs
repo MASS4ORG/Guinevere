@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Styling;
@@ -217,9 +218,9 @@ public class StyleCacheTests
     public void ReloadIsVisibleInNextFrame()
     {
         using var harness = new FrameHarness(40, 40);
-        var color = "#ff0000";
+        var color = new StrongBox<string>("#ff0000");
         var source = StyleSheetSource.FromProvider(() =>
-            $"box {{ width = expand; height = expand; bg-color = {color}; }}");
+            $"box {{ width = expand; height = expand; bg-color = {color.Value}; }}");
         harness.Gui.AddStyleSheet(source);
         static void Draw(Gui gui)
         {
@@ -229,7 +230,7 @@ public class StyleCacheTests
         harness.Frame(Draw);
         Assert.Equal(SKColors.Red, Pixel(harness));
 
-        color = "#00ff00";
+        color.Value = "#00ff00";
         Assert.True(source.TryReload());
         harness.Frame(Draw);
         Assert.Equal(SKColors.Lime, Pixel(harness));

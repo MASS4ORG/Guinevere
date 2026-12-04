@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JetBrains.Annotations;
 
 namespace Guinevere;
 
@@ -32,6 +33,7 @@ public sealed record InputScript
     public int Height { get; init; } = 950;
 
     /// <summary>Free-text note, ignored during playback.</summary>
+    [PublicAPI]
     public string? Comment { get; init; }
 
     /// <summary>The actions, played in order. Every one advances at least one frame.</summary>

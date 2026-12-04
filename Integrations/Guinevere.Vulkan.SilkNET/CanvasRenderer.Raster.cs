@@ -25,56 +25,88 @@ public unsafe partial class CanvasRenderer
         var info = new SKImageInfo(width, height, _colorType, SKAlphaType.Premul);
         for (var i = 0; i < MaxFramesInFlight; i++)
         {
-            var bufferInfo = new BufferCreateInfo
-            {
-                SType = StructureType.BufferCreateInfo,
-                Size = size,
-                Usage = BufferUsageFlags.TransferSrcBit,
-                SharingMode = SharingMode.Exclusive,
-            };
-            Check(_vk.CreateBuffer(_device, in bufferInfo, null, out _rasterBuffers[i]), "create staging buffer");
-            _vk.GetBufferMemoryRequirements(_device, _rasterBuffers[i], out var requirements);
-            var hostVisible = MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit;
-            var memoryType = FindMemoryType(requirements.MemoryTypeBits, hostVisible | MemoryPropertyFlags.HostCachedBit)
-                             ?? FindMemoryType(requirements.MemoryTypeBits, hostVisible)
-                             ?? throw new InvalidOperationException("Failed to find host-visible memory");
-            _rasterCopies = !HasProperty(memoryType, MemoryPropertyFlags.HostCachedBit);
-            var allocInfo = new MemoryAllocateInfo
-            {
-                SType = StructureType.MemoryAllocateInfo,
-                AllocationSize = requirements.Size,
-                MemoryTypeIndex = memoryType,
-            };
-            Check(_vk.AllocateMemory(_device, in allocInfo, null, out _rasterMemory[i]), "allocate staging memory");
-            _vk.BindBufferMemory(_device, _rasterBuffers[i], _rasterMemory[i], 0);
-
-            void* mapped;
-            Check(_vk.MapMemory(_device, _rasterMemory[i], 0, size, 0, &mapped), "map staging memory");
-            _rasterMapped[i] = (IntPtr)mapped;
-            _rasterSurfaces[i] = _rasterCopies ? SKSurface.Create(info) : SKSurface.Create(info, (IntPtr)mapped, width * 4);
+            CreateRasterTarget(i, size, width, info);
         }
+    }
+
+    void CreateRasterTarget(int index, ulong size, int width, SKImageInfo info)
+    {
+        var bufferInfo = new BufferCreateInfo
+        {
+            SType = StructureType.BufferCreateInfo,
+            Size = size,
+            Usage = BufferUsageFlags.TransferSrcBit,
+            SharingMode = SharingMode.Exclusive,
+        };
+        Check(_vk.CreateBuffer(_device, in bufferInfo, null, out _rasterBuffers[index]), "create staging buffer");
+        _vk.GetBufferMemoryRequirements(_device, _rasterBuffers[index], out var requirements);
+        var hostVisible = MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit;
+        var memoryType = FindRasterMemoryType(requirements.MemoryTypeBits, hostVisible);
+        _rasterCopies = !HasProperty(memoryType, MemoryPropertyFlags.HostCachedBit);
+        var allocInfo = new MemoryAllocateInfo
+        {
+            SType = StructureType.MemoryAllocateInfo,
+            AllocationSize = requirements.Size,
+            MemoryTypeIndex = memoryType,
+        };
+        Check(_vk.AllocateMemory(_device, in allocInfo, null, out _rasterMemory[index]), "allocate staging memory");
+        _vk.BindBufferMemory(_device, _rasterBuffers[index], _rasterMemory[index], 0);
+
+        void* mapped;
+        Check(_vk.MapMemory(_device, _rasterMemory[index], 0, size, 0, &mapped), "map staging memory");
+        _rasterMapped[index] = (IntPtr)mapped;
+        _rasterSurfaces[index] = _rasterCopies
+            ? SKSurface.Create(info)
+            : SKSurface.Create(info, (IntPtr)mapped, width * 4);
+    }
+
+    uint FindRasterMemoryType(uint typeBits, MemoryPropertyFlags hostVisible)
+    {
+        var cached = FindMemoryType(typeBits, hostVisible | MemoryPropertyFlags.HostCachedBit);
+        if (cached.HasValue)
+        {
+            return cached.Value;
+        }
+
+        return FindMemoryType(typeBits, hostVisible)
+               ?? throw new InvalidOperationException("Failed to find host-visible memory");
     }
 
     void DestroyRasterTargets()
     {
         for (var i = 0; i < MaxFramesInFlight; i++)
         {
-            _rasterSurfaces[i]?.Dispose();
-            _rasterSurfaces[i] = null;
+            DestroyRasterSurface(i);
             _rasterMapped[i] = IntPtr.Zero;
-            if (_rasterMemory[i].Handle != 0)
-            {
-                _vk.UnmapMemory(_device, _rasterMemory[i]);
-                _vk.FreeMemory(_device, _rasterMemory[i], null);
-                _rasterMemory[i] = default;
-            }
-            if (_rasterBuffers[i].Handle != 0)
-            {
-                _vk.DestroyBuffer(_device, _rasterBuffers[i], null);
-            }
-
-            _rasterBuffers[i] = default;
+            DestroyRasterMemory(i);
+            DestroyRasterBuffer(i);
         }
+    }
+
+    void DestroyRasterSurface(int index)
+    {
+        _rasterSurfaces[index]?.Dispose();
+        _rasterSurfaces[index] = null;
+    }
+
+    void DestroyRasterMemory(int index)
+    {
+        if (_rasterMemory[index].Handle != 0)
+        {
+            _vk.UnmapMemory(_device, _rasterMemory[index]);
+            _vk.FreeMemory(_device, _rasterMemory[index], null);
+            _rasterMemory[index] = default;
+        }
+    }
+
+    void DestroyRasterBuffer(int index)
+    {
+        if (_rasterBuffers[index].Handle != 0)
+        {
+            _vk.DestroyBuffer(_device, _rasterBuffers[index], null);
+        }
+
+        _rasterBuffers[index] = default;
     }
 
     /// <summary>Rasterizes on the CPU, then copies the frame into the acquired image in one submission.</summary>

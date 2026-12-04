@@ -86,7 +86,9 @@ public partial class GuiWindow : IDisposable, IInputHandler, IWindowIdentityCapa
     /// <inheritdoc />
     public Vector2 FramebufferSize => LogicalSize * ScaleFactor;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asked when the user closes the window; returning false keeps it open. With no handler the close proceeds.
+    /// </summary>
     public Func<bool>? CloseRequested
     {
         get => _close.CloseRequested;

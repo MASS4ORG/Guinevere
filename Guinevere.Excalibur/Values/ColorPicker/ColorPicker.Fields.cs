@@ -79,7 +79,7 @@ public static partial class ControlsExtensions
     static Hsva ApplyTypedHex(ColorHexState state, string text, Hsva value, bool alpha)
     {
         state.Draft = text;
-        return ColorText.HexDigitCount(text) is 6 or 8&& TryParseColorText(text, out var typed)
+        return ColorText.HexDigitCount(text) is 6 or 8 && TryParseColorText(text, out var typed)
             ? Hsva.Sync(value, KeepAlpha(typed, value, alpha))
             : value;
     }

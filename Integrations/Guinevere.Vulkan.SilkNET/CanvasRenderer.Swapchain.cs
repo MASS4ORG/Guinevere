@@ -27,21 +27,41 @@ public unsafe partial class CanvasRenderer
         }
 
         var surfaceFormat = ChooseSurfaceFormat(support.Formats);
+        ConfigureSurface(capabilities, surfaceFormat);
+        CreateNativeSwapchain(capabilities, surfaceFormat, support.PresentModes);
+        CreateRenderSemaphores(GetSwapchainImages());
+        if (!IsGpuAccelerated)
+        {
+            CreateRasterTargets();
+        }
+        _swapchainStale = false;
+    }
+
+    void ConfigureSurface(SurfaceCapabilitiesKHR capabilities, SurfaceFormatKHR surfaceFormat)
+    {
         _format = surfaceFormat.Format;
         _colorType = _format is Format.R8G8B8A8Unorm or Format.R8G8B8A8Srgb ? SKColorType.Rgba8888 : SKColorType.Bgra8888;
         _usage = ImageUsageFlags.ColorAttachmentBit
                  | (capabilities.SupportedUsageFlags & (ImageUsageFlags.TransferDstBit | ImageUsageFlags.TransferSrcBit));
+        ValidateSurfaceUsage();
+    }
+
+    void ValidateSurfaceUsage()
+    {
         if (!IsGpuAccelerated && !_usage.HasFlag(ImageUsageFlags.TransferDstBit))
         {
             throw new InvalidOperationException("The surface cannot receive copies, which CPU rasterization needs.");
         }
+    }
 
+    void CreateNativeSwapchain(SurfaceCapabilitiesKHR capabilities, SurfaceFormatKHR surfaceFormat,
+        PresentModeKHR[] presentModes)
+    {
         var imageCount = capabilities.MinImageCount + 1;
         if (capabilities.MaxImageCount > 0)
         {
             imageCount = Math.Min(imageCount, capabilities.MaxImageCount);
         }
-
         var createInfo = new SwapchainCreateInfoKHR
         {
             SType = StructureType.SwapchainCreateInfoKhr,
@@ -55,7 +75,7 @@ public unsafe partial class CanvasRenderer
             ImageSharingMode = SharingMode.Exclusive,
             PreTransform = capabilities.CurrentTransform,
             CompositeAlpha = CompositeAlphaFlagsKHR.OpaqueBitKhr,
-            PresentMode = ChoosePresentMode(support.PresentModes),
+            PresentMode = ChoosePresentMode(presentModes),
             Clipped = true,
         };
         var families = stackalloc uint[] { _graphicsFamily, _presentFamily };
@@ -65,15 +85,24 @@ public unsafe partial class CanvasRenderer
             createInfo.QueueFamilyIndexCount = 2;
             createInfo.PQueueFamilyIndices = families;
         }
+        Check(KhrSwapchain.CreateSwapchain(_device, in createInfo, null, out _swapchain), "create swapchain");
+    }
 
-        Check(_khrSwapchain.CreateSwapchain(_device, in createInfo, null, out _swapchain), "create swapchain");
-        _khrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, null);
+    uint GetSwapchainImages()
+    {
+        uint imageCount = 0;
+        KhrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, null);
         _swapchainImages = new Image[imageCount];
         fixed (Image* images = _swapchainImages)
         {
-            _khrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, images);
+            KhrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, images);
         }
 
+        return imageCount;
+    }
+
+    void CreateRenderSemaphores(uint imageCount)
+    {
         // One present semaphore per image: an image's semaphore is only reused after that image is acquired again.
         _renderFinished = new VkSemaphore[imageCount];
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
@@ -81,13 +110,6 @@ public unsafe partial class CanvasRenderer
         {
             Check(_vk.CreateSemaphore(_device, in semaphoreInfo, null, out _renderFinished[i]), "create semaphore");
         }
-
-        if (!IsGpuAccelerated)
-        {
-            CreateRasterTargets();
-        }
-
-        _swapchainStale = false;
     }
 
     void RecreateSwapchain()
@@ -100,6 +122,14 @@ public unsafe partial class CanvasRenderer
     void DestroySwapchain()
     {
         DestroyRasterTargets();
+        DestroyRenderSemaphores();
+        DestroyNativeSwapchain();
+        _swapchain = default;
+        _swapchainImages = [];
+    }
+
+    void DestroyRenderSemaphores()
+    {
         if (_renderFinished is not null)
         {
             foreach (var semaphore in _renderFinished)
@@ -109,13 +139,14 @@ public unsafe partial class CanvasRenderer
 
             _renderFinished = null;
         }
+    }
+
+    void DestroyNativeSwapchain()
+    {
         if (_swapchain.Handle != 0)
         {
-            _khrSwapchain.DestroySwapchain(_device, _swapchain, null);
+            KhrSwapchain.DestroySwapchain(_device, _swapchain, null);
         }
-
-        _swapchain = default;
-        _swapchainImages = [];
     }
 
     Extent2D ChooseExtent(SurfaceCapabilitiesKHR capabilities)
@@ -133,18 +164,26 @@ public unsafe partial class CanvasRenderer
     /// <summary>Prefers 8-bit UNORM formats, which match Skia's byte layout without color conversion.</summary>
     static SurfaceFormatKHR ChooseSurfaceFormat(SurfaceFormatKHR[] formats)
     {
-        foreach (var preferred in (ReadOnlySpan<Format>)[Format.B8G8R8A8Unorm, Format.R8G8B8A8Unorm])
+        var preferred = FindSurfaceFormat(formats, Format.B8G8R8A8Unorm);
+        if (preferred.HasValue)
         {
-            foreach (var format in formats)
+            return preferred.Value;
+        }
+
+        return FindSurfaceFormat(formats, Format.R8G8B8A8Unorm) ?? formats[0];
+    }
+
+    static SurfaceFormatKHR? FindSurfaceFormat(SurfaceFormatKHR[] formats, Format preferred)
+    {
+        foreach (var format in formats)
+        {
+            if (format.Format == preferred && format.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr)
             {
-                if (format.Format == preferred && format.ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr)
-                {
-                    return format;
-                }
+                return format;
             }
         }
 
-        return formats[0];
+        return null;
     }
 
     static PresentModeKHR ChoosePresentMode(PresentModeKHR[] modes) =>
@@ -153,25 +192,34 @@ public unsafe partial class CanvasRenderer
     SwapchainSupportDetails QuerySwapchainSupport(PhysicalDevice device)
     {
         var details = new SwapchainSupportDetails();
-        _khrSurface.GetPhysicalDeviceSurfaceCapabilities(device, _surface, out details.Capabilities);
-
-        uint formatCount = 0;
-        _khrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, null);
-        details.Formats = new SurfaceFormatKHR[formatCount];
-        fixed (SurfaceFormatKHR* formats = details.Formats)
-        {
-            _khrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, formats);
-        }
-
-        uint modeCount = 0;
-        _khrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, null);
-        details.PresentModes = new PresentModeKHR[modeCount];
-        fixed (PresentModeKHR* modes = details.PresentModes)
-        {
-            _khrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, modes);
-        }
-
+        KhrSurface.GetPhysicalDeviceSurfaceCapabilities(device, _surface, out details.Capabilities);
+        details.Formats = QuerySurfaceFormats(device);
+        details.PresentModes = QueryPresentModes(device);
         return details;
+    }
+
+    SurfaceFormatKHR[] QuerySurfaceFormats(PhysicalDevice device)
+    {
+        uint formatCount = 0;
+        KhrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, null);
+        var formats = new SurfaceFormatKHR[formatCount];
+        fixed (SurfaceFormatKHR* formatsPtr = formats)
+        {
+            KhrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, formatsPtr);
+        }
+        return formats;
+    }
+
+    PresentModeKHR[] QueryPresentModes(PhysicalDevice device)
+    {
+        uint modeCount = 0;
+        KhrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, null);
+        var modes = new PresentModeKHR[modeCount];
+        fixed (PresentModeKHR* modesPtr = modes)
+        {
+            KhrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, modesPtr);
+        }
+        return modes;
     }
 
     struct SwapchainSupportDetails

@@ -302,13 +302,13 @@ public sealed class FileBrowser
         get => _filter;
         set
         {
-            var next = value ?? FileDialogFilter.All;
-            if (ReferenceEquals(_filter, next))
+            ArgumentNullException.ThrowIfNull(value);
+            if (ReferenceEquals(_filter, value))
             {
                 return;
             }
 
-            _filter = next;
+            _filter = value;
             Rebuild();
         }
     }

@@ -32,7 +32,8 @@ public class PrimitiveLineReplayTests
             }
             canvas.ClipRoundRect(new SKRoundRect(new SKRect(-20.5f, -10.25f, 110.5f, 65.75f), 7),
                 SKClipOperation.Intersect, true);
-            using var opacity = new SKPaint { Color = SKColors.White.WithAlpha(170) };
+            using var opacity = new SKPaint();
+            opacity.Color = SKColors.White.WithAlpha(170);
             canvas.SaveLayer(opacity);
         }
         foreach (var thickness in new[] { .25f, 1, 2, 3, 4 })
@@ -81,7 +82,9 @@ public class PrimitiveLineReplayTests
         }
         builder.Close();
         using var path = builder.Detach();
-        using var paint = new SKPaint { Color = command.Color, IsAntialias = true };
+        using var paint = new SKPaint();
+        paint.Color = command.Color;
+        paint.IsAntialias = true;
         canvas.DrawPath(path, paint);
     }
 

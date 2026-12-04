@@ -1,4 +1,5 @@
 using Autoformers;
+using JetBrains.Annotations;
 using MASS4.Attributes;
 
 namespace Guinevere.Tests.Autoformers;
@@ -93,7 +94,7 @@ public class FormBuilderTests
         var metadata = FormBuilder.EditableMetadata(typeof(Overridden));
 
         var ordered = Assert.Single(metadata);
-        Assert.Equal(nameof(Overridden.Ordered), ordered.Member.Name);
+        Assert.Equal(nameof(Overridden.Rank), ordered.Member.Name);
         Assert.Equal(-4, ordered.Priority);
         Assert.NotNull(ordered.GetAttribute<RangeAttribute>());
     }
@@ -264,9 +265,10 @@ public class FormBuilderTests
 
     sealed class InjectedAttribute : HideAttribute;
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Visibility
     {
-        public int PublicField = 0;
+        public int PublicField = 1;
         public int PublicProperty { get; set; }
         [Hide] public int Hidden { get; set; }
         [Injected] public int Injected { get; set; }
@@ -277,7 +279,7 @@ public class FormBuilderTests
         readonly int _privateFrozen = 1;
         [Show] public const int Constant = 1;
         [Show] int _secret;
-        readonly int _privateField = 0;
+        readonly int _privateField = 1;
         [Show] int SecretProperty { get; set; }
 
         public int this[int index] => index;
@@ -285,6 +287,7 @@ public class FormBuilderTests
         public void Method() => _secret = _privateField + SecretProperty + _privateFrozen;
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Ordered
     {
         public int A { get; set; }
@@ -293,22 +296,23 @@ public class FormBuilderTests
         [SetOrder(-1)] public int First { get; set; }
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Unsupported
     {
         public int Valid { get; set; }
         [Show] public int WriteOnly { set => Valid = value; }
-        public Span<int> Span { get => []; set { } }
+        public Span<int> Span { get => []; set => _ = value; }
     }
 
     class Inherited
     {
-        [Range(2, 3), SetOrder(-4)] public virtual int Ordered { get; set; }
+        [Range(2, 3), SetOrder(-4)] public virtual int Rank { get; set; }
         [Hide] public virtual int Hidden { get; set; }
     }
 
     sealed class Overridden : Inherited
     {
-        public override int Ordered { get; set; }
+        public override int Rank { get; set; }
         public override int Hidden { get; set; }
     }
 
@@ -323,10 +327,11 @@ public class FormBuilderTests
         public int Value
         {
             get => Fail ? throw new InvalidOperationException() : 1;
-            set { }
+            set => _ = value;
         }
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Actions
     {
         public bool Fail;

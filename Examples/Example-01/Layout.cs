@@ -12,7 +12,7 @@ public partial class Example01
     static float _containerWidth = 560f;
 
     /// <summary>Pick an alignment cell, then reshape the live container with direction, gap and child count.</summary>
-    static void Alignment(Gui gui, ColorPalette p)
+    internal static void Alignment(Gui gui, ColorPalette p)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(10).Enter())
         {
@@ -51,23 +51,14 @@ public partial class Example01
     static void AlignCell(Gui gui, ColorPalette p, float cellX, float cellY)
     {
         using var key = gui.ItemKey($"cell/{cellX}/{cellY}");
-        var selected = cellX == _alignX && cellY == _alignY;
+        var selected = cellX.Equals(_alignX) && cellY.Equals(_alignY);
         ref var hovered = ref gui.GetData(false);
         var fill = gui.AnimateColor(selected ? p.Accent : hovered ? p.SurfaceHover : p.SurfaceRaised, 0.12f);
         var node = gui.Node(84, 54).Padding(6).Cursor(PointerCursor.Hand);
         using (node.Enter())
         {
             gui.DrawBackgroundRect(fill, 8);
-            using (gui.Node().Expand().Direction(_alignDirection).Gap(3).AlignContent(cellX, cellY).Enter())
-            {
-                for (var i = 0; i < 3; i++)
-                {
-                    using (gui.Node(14, 10).Enter())
-                    {
-                        gui.DrawBackgroundRect(selected ? p.AccentText : p.Pick(i), 2);
-                    }
-                }
-            }
+            AlignCellPreview(gui, p, cellX, cellY, selected);
 
             if (gui.Pass != Pass.Pass2Render)
             {
@@ -82,6 +73,20 @@ public partial class Example01
                     _alignX = cellX;
                     _alignY = cellY;
                 });
+            }
+        }
+    }
+
+    static void AlignCellPreview(Gui gui, ColorPalette p, float cellX, float cellY, bool selected)
+    {
+        using (gui.Node().Expand().Direction(_alignDirection).Gap(3).AlignContent(cellX, cellY).Enter())
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                using (gui.Node(14, 10).Enter())
+                {
+                    gui.DrawBackgroundRect(selected ? p.AccentText : p.Pick(i), 2);
+                }
             }
         }
     }

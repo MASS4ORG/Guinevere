@@ -18,7 +18,7 @@ public static partial class ControlsExtensions
     sealed class ColorFieldState
     {
         public Hsva Value;
-        public bool Open;
+        public bool IsOpen;
         public bool? PendingOpen;
         public Color Original;
         public Rect Anchor;
@@ -270,7 +270,7 @@ public static partial class ControlsExtensions
         var state = gui.ControlState(node.Id, () => new ColorFieldState { Value = Hsva.FromColor(initial) });
         if (gui.Pass == Pass.Pass1Build && state.PendingOpen is { } pending)
         {
-            state.Open = pending && enabled;
+            state.IsOpen = pending && enabled;
             state.PendingOpen = null;
         }
         state.Value = Hsva.Sync(state.Value, color);
@@ -299,7 +299,7 @@ public static partial class ControlsExtensions
     static void ColorFieldSwatch(Gui gui, ColorFieldState state, Color color, bool enabled)
     {
         // A swatch is one and a half times as wide as the compact row is tall, and fills the field's height.
-        using (gui.StyledNode("swatch", modifiers: state.Open ? OpenModifier : null, disabled: !enabled)
+        using (gui.StyledNode("swatch", modifiers: state.IsOpen ? OpenModifier : null, disabled: !enabled)
                    .Width(gui.ControlStyle.CompactHeight * 1.5f).Height(Size.Expand()).Enter())
         {
             if (gui.Pass != Pass.Pass2Render)
@@ -319,8 +319,8 @@ public static partial class ControlsExtensions
                 return;
             }
 
-            state.PendingOpen = !state.Open;
-            if (!state.Open)
+            state.PendingOpen = !state.IsOpen;
+            if (!state.IsOpen)
             {
                 state.Original = color;
             }
@@ -333,17 +333,17 @@ public static partial class ControlsExtensions
         var popupWidth = (options.Width > 0 ? options.Width : gui.ControlStyle.FieldWidth) + 16f;
         var popupHeight = options.PopupHeight ?? EstimatePickerHeight(options, ColorRecents.For(gui).Items.Count) + 16f;
         var below = new Vector2(state.Anchor.X, state.Anchor.Y + state.Anchor.H + 4f);
-        var open = state.Open;
+        var open = state.IsOpen;
         gui.Popup(ref open, () => gui.ColorPicker(ref state.Value, options, state.Original, enabled,
                 id: fieldId + "/picker"),
             position: ConstrainToScreen(gui, below, popupWidth, popupHeight),
             classes: ColorPopupClass, id: fieldId + "/popup").Width(popupWidth).Height(popupHeight);
-        if (gui.Pass != Pass.Pass2Render || open == state.Open)
+        if (gui.Pass != Pass.Pass2Render || open == state.IsOpen)
         {
             return;
         }
 
-        state.Open = open;
+        state.IsOpen = open;
         if (!open && state.Value.ToColor() != state.Original)
         {
             ColorRecents.For(gui).Add(state.Value.ToColor());

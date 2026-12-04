@@ -19,7 +19,7 @@ public class TableLayoutTests
     {
         var layout = Resolve(700f,
             Col("A", width: 100f),
-            Col("B", width: TableLength.Star(1)),
+            Col("B", width: TableLength.Star()),
             Col("C", width: TableLength.Star(2)));
 
         Assert.Equal([100f, 200f, 400f], layout.Widths);
@@ -29,9 +29,9 @@ public class TableLayoutTests
     public void AStarColumnBelowItsMinimumIsPinnedThereAndTheRestShareWhatRemains()
     {
         var layout = Resolve(400f,
-            Col("A", width: TableLength.Star(1), minWidth: 250f),
-            Col("B", width: TableLength.Star(1)),
-            Col("C", width: TableLength.Star(1)));
+            Col("A", width: TableLength.Star(), minWidth: 250f),
+            Col("B", width: TableLength.Star()),
+            Col("C", width: TableLength.Star()));
 
         Assert.Equal([250f, 75f, 75f], layout.Widths);
     }
@@ -40,9 +40,9 @@ public class TableLayoutTests
     public void AStarColumnAboveItsMaximumIsPinnedThereAndTheRestShareWhatRemains()
     {
         var layout = Resolve(600f,
-            Col("A", width: TableLength.Star(1), maxWidth: 100f),
-            Col("B", width: TableLength.Star(1)),
-            Col("C", width: TableLength.Star(1)));
+            Col("A", width: TableLength.Star(), maxWidth: 100f),
+            Col("B", width: TableLength.Star()),
+            Col("C", width: TableLength.Star()));
 
         Assert.Equal([100f, 250f, 250f], layout.Widths);
     }
@@ -52,7 +52,7 @@ public class TableLayoutTests
     {
         var layout = Resolve(100f,
             Col("A", width: 90f),
-            Col("B", width: TableLength.Star(1), minWidth: 60f),
+            Col("B", width: TableLength.Star(), minWidth: 60f),
             Col("C", width: TableLength.Star(3), minWidth: 80f));
 
         Assert.Equal([90f, 60f, 80f], layout.Widths);

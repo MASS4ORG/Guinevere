@@ -41,8 +41,8 @@ public readonly record struct Hsva(float H, float S, float V, float A = 1f)
             return new Hsva(hueHint, 0f, max, alpha);
         }
 
-        var hue = max == r ? (g - b) / chroma
-            : max == g ? 2f + (b - r) / chroma
+        var hue = r >= g && r >= b ? (g - b) / chroma
+            : g >= b ? 2f + (b - r) / chroma
             : 4f + (r - g) / chroma;
         return new Hsva(WrapHue(hue * 60f), chroma / max, max, alpha);
     }

@@ -8,7 +8,7 @@ public static class ChartAnimation
     /// either input in place. Invalid progress, lengths or shifted overlaps return zero.</remarks>
     public static int Interpolate(ReadOnlySpan<double> from, ReadOnlySpan<double> to, double progress, Span<double> values)
     {
-        if (!double.IsFinite(progress) || from.Length != to.Length || values.Length < from.Length ||
+        if (!CanInterpolate(progress, from.Length, to.Length, values.Length) ||
             HasShiftedOverlap(from, values) || HasShiftedOverlap(to, values))
         {
             return 0;
@@ -29,7 +29,7 @@ public static class ChartAnimation
     public static int InterpolatePoints(ReadOnlySpan<ChartPoint> from, ReadOnlySpan<ChartPoint> to, double progress,
         Span<ChartPoint> points)
     {
-        if (!double.IsFinite(progress) || from.Length != to.Length || points.Length < from.Length ||
+        if (!CanInterpolate(progress, from.Length, to.Length, points.Length) ||
             HasShiftedOverlap(from, points) || HasShiftedOverlap(to, points))
         {
             return 0;
@@ -46,6 +46,9 @@ public static class ChartAnimation
         }
         return from.Length;
     }
+
+    static bool CanInterpolate(double progress, int fromLength, int toLength, int destinationLength) =>
+        double.IsFinite(progress) && fromLength == toLength && destinationLength >= fromLength;
 
     static double InterpolateValue(double from, double to, double progress) =>
         double.IsFinite(from) && double.IsFinite(to) ? double.Lerp(from, to, progress) : double.NaN;

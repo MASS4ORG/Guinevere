@@ -1,4 +1,5 @@
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests;
 
@@ -23,7 +24,7 @@ public class RenderEffectTests
 
     sealed record Unavailable : RenderEffect;
 
-    static SKBitmap Render(RenderEffectStack stack, Action<Gui>? children = null, float opacity = 1)
+    static SKBitmap Render(RenderEffectStack stack, [InstantHandle] Action<Gui>? children = null, float opacity = 1)
     {
         using var frame = new FrameHarness(80, 80);
         frame.Frame(gui =>

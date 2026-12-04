@@ -17,17 +17,15 @@ public unsafe partial class CanvasRenderer
             _getProcedureAddress = GetProcedureAddress;
             _grExtensions = GRVkExtensions.Create(_getProcedureAddress, _instance.Handle, _physicalDevice.Handle,
                 _instanceExtensions, _deviceExtensions);
-            using var backend = new GRVkBackendContext
-            {
-                VkInstance = _instance.Handle,
-                VkPhysicalDevice = _physicalDevice.Handle,
-                VkDevice = _device.Handle,
-                VkQueue = _graphicsQueue.Handle,
-                GraphicsQueueIndex = _graphicsFamily,
-                MaxAPIVersion = ApiVersion,
-                Extensions = _grExtensions,
-                GetProcedureAddress = _getProcedureAddress,
-            };
+            using var backend = new GRVkBackendContext();
+            backend.VkInstance = _instance.Handle;
+            backend.VkPhysicalDevice = _physicalDevice.Handle;
+            backend.VkDevice = _device.Handle;
+            backend.VkQueue = _graphicsQueue.Handle;
+            backend.GraphicsQueueIndex = _graphicsFamily;
+            backend.MaxAPIVersion = ApiVersion;
+            backend.Extensions = _grExtensions;
+            backend.GetProcedureAddress = _getProcedureAddress;
             _grContext = GRContext.CreateVulkan(backend);
         }
         catch (Exception ex)

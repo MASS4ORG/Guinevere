@@ -59,7 +59,8 @@ public sealed class GraphEditingCommandsTests
         var before = view.SerializeLayout();
         view.DistributeSelection(horizontal);
         var cards = view.Nodes.OrderBy(node => horizontal ? node.Bounds.X : node.Bounds.Y).ToArray();
-        var gaps = cards.Zip(cards.Skip(1), (a, b) => horizontal ? b.Bounds.X - a.Bounds.Right : b.Bounds.Y - a.Bounds.Bottom);
+        var gaps = cards.Zip(cards.Skip(1), (a, b) =>
+            horizontal ? b.Bounds.X - a.Bounds.Right : b.Bounds.Y - a.Bounds.Bottom).ToArray();
         Assert.All(gaps, gap => Assert.Equal(gaps.First(), gap, 5));
         view.Undo();
         Assert.Equal(before, view.SerializeLayout());

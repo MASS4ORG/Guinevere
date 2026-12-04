@@ -27,15 +27,15 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="/" />
+        <None Include="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Guinevere/Guinevere.csproj" />
+        <ProjectReference Include="../Guinevere/Guinevere.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Guinevere.Tests" />
+        <InternalsVisibleTo Include="Guinevere.Tests"/>
     </ItemGroup>
 
 </Project>

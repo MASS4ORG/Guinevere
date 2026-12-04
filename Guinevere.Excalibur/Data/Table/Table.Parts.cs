@@ -51,7 +51,7 @@ public static partial class ControlsExtensions
         using (rowNode.Enter())
         {
             RowInteraction(b, row, key, item);
-            PublishRowSemantics(b, slot, item, row, key);
+            PublishRowSemantics(b, item, row, key);
             VirtualRows.SpacerX(gui, TableCache.PadLeftId(slot), layout.Offsets[firstColumn], metrics.RowHeight);
             for (var c = firstColumn; c < lastColumn; c++)
             {

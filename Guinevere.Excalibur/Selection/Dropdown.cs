@@ -7,7 +7,6 @@ public static partial class ControlsExtensions
     class DropdownState
     {
         public bool IsOpen { get; set; }
-        public int SelectedIndex { get; set; } = -1;
 
         /// <summary>Open/close input detected during render and committed before the next layout pass.</summary>
         public bool? RequestedOpen { get; set; }
@@ -103,7 +102,6 @@ public static partial class ControlsExtensions
         {
             state.ChangedInBuild = requestedSelection != selectedIndex;
             selectedIndex = requestedSelection;
-            state.SelectedIndex = requestedSelection;
             state.RequestedSelection = null;
         }
         if (!enabled)

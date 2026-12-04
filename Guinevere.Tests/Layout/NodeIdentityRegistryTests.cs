@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests.Layout;
 
 /// <summary>Verifies collision-safe interning and allocation-free identity lookup after warmup.</summary>
 public class NodeIdentityRegistryTests
 {
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     readonly record struct CollidingKey(int Value)
     {
         public override int GetHashCode() => 0;

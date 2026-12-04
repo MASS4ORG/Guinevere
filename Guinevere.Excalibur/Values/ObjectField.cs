@@ -112,7 +112,7 @@ public static partial class ControlsExtensions
     static ObjectFieldAction RenderObjectFieldNode(Gui gui, ControlNode node, ObjectFieldState state, string text,
         Func<object, bool>? accept, bool isEmpty, bool showClear, bool showPick, bool enabled, float side)
     {
-        var action = ObjectFieldAction.None;
+        ObjectFieldAction action;
         using (node.Enter())
         {
             var fontSize = FieldFontSize(gui);

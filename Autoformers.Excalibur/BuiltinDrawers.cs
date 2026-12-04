@@ -196,10 +196,10 @@ sealed class VectorDrawer : IPropertyDrawer
         for (var i = 0; i < parts.Length; i++)
         {
             var axis = i;
-            var part = field.Project<object, double>(field.Label, value => Split(value)[axis], (value, next) =>
+            var part = field.Project<object, double>(field.Label, value => Split(value)[axis], (value, updated) =>
             {
                 var own = Split(value);
-                own[axis] = next;
+                own[axis] = updated;
                 return Compose(Array.ConvertAll(own, p => (float)p));
             });
             if (FormControls.AxisField(gui, i, parts[i], $"{id}/a{i}", out var next, part.HasMixedValue))
@@ -252,10 +252,10 @@ sealed class ColorDrawer : IPropertyDrawer
         for (var i = 0; i < channels.Length; i++)
         {
             var channel = i;
-            var part = field.Project<Color, int>(field.Label, value => Channel(value, channel), (value, next) =>
+            var part = field.Project<Color, int>(field.Label, source => Channel(source, channel), (source, updated) =>
             {
-                int[] own = [value.R, value.G, value.B, value.A];
-                own[channel] = next;
+                int[] own = [source.R, source.G, source.B, source.A];
+                own[channel] = updated;
                 return Color.FromArgb(own[3], own[0], own[1], own[2]);
             });
             if (FormControls.NumberEditor(gui, channels[i], $"{id}/c{i}", integral: true, 0, 255,

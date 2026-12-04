@@ -19,16 +19,21 @@ public static class FlameChart
         {
             foreach (var interval in Visible(rows[firstRow + slot].Span, plot.Time))
             {
-                if (!Project(plot, interval, slot, 1, out var bounds))
+                if (Project(plot, interval, slot, 1, out var bounds))
                 {
-                    continue;
-                }
-                gui.DrawRect(bounds, palette[interval.SourceIndex % palette.Length]);
-                if (selected == interval.SourceIndex && selectionColor is { } outline)
-                {
-                    gui.DrawRectBorder(bounds, outline, thickness: 1);
+                    DrawInterval(gui, bounds, interval.SourceIndex, palette, selected, selectionColor);
                 }
             }
+        }
+    }
+
+    static void DrawInterval(Gui gui, Rect bounds, int sourceIndex, ReadOnlySpan<Color> palette, int selected,
+        Color? selectionColor)
+    {
+        gui.DrawRect(bounds, palette[sourceIndex % palette.Length]);
+        if (selected == sourceIndex && selectionColor is { } outline)
+        {
+            gui.DrawRectBorder(bounds, outline, thickness: 1);
         }
     }
 
@@ -36,8 +41,7 @@ public static class FlameChart
     public static int HitTest(TimelinePlot plot, ReadOnlySpan<ReadOnlyMemory<FlameInterval>> rows,
         Vector2 pointer, int firstRow = 0, float minimumWidth = 3)
     {
-        if (!plot.IsValid || !ChartArea.Contains(plot.Area, pointer) || !HasRow(firstRow, rows.Length) ||
-            !float.IsFinite(minimumWidth) || minimumWidth < 0)
+        if (!CanHit(plot, pointer, rows.Length, firstRow, minimumWidth))
         {
             return -1;
         }
@@ -53,13 +57,20 @@ public static class FlameChart
         var row = Visible(rows[firstRow + (int)slot].Span, range.IsValid ? range : plot.Time);
         for (var i = row.Length - 1; i >= 0; i--)
         {
-            if (Project(plot, row[i], (int)slot, minimumWidth, out var bounds) && ChartArea.Contains(bounds, pointer))
+            if (Covers(plot, row[i], (int)slot, minimumWidth, pointer))
             {
                 return row[i].SourceIndex;
             }
         }
         return -1;
     }
+
+    static bool CanHit(TimelinePlot plot, Vector2 pointer, int rowCount, int firstRow, float minimumWidth) =>
+        plot.IsValid && ChartArea.Contains(plot.Area, pointer) && HasRow(firstRow, rowCount) &&
+        float.IsFinite(minimumWidth) && minimumWidth >= 0;
+
+    static bool Covers(TimelinePlot plot, FlameInterval interval, int slot, float minimumWidth, Vector2 pointer) =>
+        Project(plot, interval, slot, minimumWidth, out var bounds) && ChartArea.Contains(bounds, pointer);
 
     static bool HasRow(int row, int count) => (uint)row < (uint)count;
 

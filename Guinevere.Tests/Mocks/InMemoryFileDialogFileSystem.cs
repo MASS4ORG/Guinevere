@@ -87,7 +87,7 @@ public sealed class InMemoryFileDialogFileSystem : IFileDialogFileSystem
             throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
         }
 
-        var entries = new List<FileEntry>();
+        List<FileEntry> entries = [];
         entries.AddRange(_directories.Where(directory => IsChild(path, directory))
             .Select(static directory => new FileEntry(directory, Path.GetFileName(directory), true, -1,
                 DateTime.MinValue, Path.GetFileName(directory).StartsWith('.'))));

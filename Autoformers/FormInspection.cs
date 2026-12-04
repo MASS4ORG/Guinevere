@@ -5,4 +5,5 @@ namespace Autoformers;
 /// <param name="Model">Reflected fields plus contextual sections and actions.</param>
 /// <param name="Key">Identifies the selection within its context.</param>
 /// <param name="Context">The consumer context that owns this selection.</param>
+[PublicAPI]
 public sealed record FormInspection(object Target, FormModel Model, string Key, object? Context = null);

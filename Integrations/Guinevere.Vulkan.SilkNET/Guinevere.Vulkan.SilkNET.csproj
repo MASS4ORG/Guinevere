@@ -48,6 +48,7 @@
         <Compile Include="../Shared/WindowsWindowMove.cs" Link="WindowsWindowMove.cs" />
         <Compile Include="../Shared/GuiWindow.Pacing.cs" Link="GuiWindow.Pacing.cs" />
         <Compile Include="../Shared/GuiWindow.GameInput.SilkNET.cs" Link="GuiWindow.GameInput.cs" />
+        <Compile Include="../Shared/SilkCursorMap.cs" Link="SilkCursorMap.cs" />
     </ItemGroup>
 
     <ItemGroup>

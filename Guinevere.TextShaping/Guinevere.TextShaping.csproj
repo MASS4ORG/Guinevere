@@ -27,16 +27,16 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="/" />
+        <None Include="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.158.0" />
-        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0" />
+        <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.158.0"/>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Guinevere/Guinevere.csproj" />
+        <ProjectReference Include="../Guinevere/Guinevere.csproj"/>
     </ItemGroup>
 
 </Project>

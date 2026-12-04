@@ -297,7 +297,7 @@ public class TableModelTests
     [Fact]
     public void TheIdLookupIsNotPartOfThePublicApi()
     {
-        var members = typeof(TableColumns<int>).GetMembers().Select(static member => member.Name);
+        var members = typeof(TableColumns<int>).GetMembers().Select(static member => member.Name).ToArray();
 
         Assert.DoesNotContain("Find", members);
         Assert.DoesNotContain("Set", members);

@@ -48,7 +48,7 @@ public static partial class ControlsExtensions
     {
         var unused = -1;
         return ButtonGroupCore(gui, ButtonGroupMode.Action, items, ref unused, null, orientation, enabled, classes, id,
-            filePath, lineNumber, out clickedIndex);
+            out clickedIndex, filePath, lineNumber);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public static partial class ControlsExtensions
         [CallerFilePath] string filePath = "",
         [CallerLineNumber] int lineNumber = 0) =>
         ButtonGroupCore(gui, ButtonGroupMode.Single, items, ref selectedIndex, null, orientation, enabled, classes, id,
-            filePath, lineNumber, out _);
+            out _, filePath, lineNumber);
 
     /// <summary>
     /// Attached toggle buttons of which any number are selected: activating an item adds its index to
@@ -111,12 +111,13 @@ public static partial class ControlsExtensions
         ArgumentNullException.ThrowIfNull(selected);
         var unused = -1;
         return ButtonGroupCore(gui, ButtonGroupMode.Multiple, items, ref unused, selected, orientation, enabled,
-            classes, id, filePath, lineNumber, out _);
+            classes, id, out _, filePath, lineNumber);
     }
 
     static ControlNode ButtonGroupCore(Gui gui, ButtonGroupMode mode, IReadOnlyList<ButtonGroupItem> items,
         ref int selectedIndex, ISet<int>? selectedSet, Axis orientation, bool enabled,
-        IReadOnlyList<string>? classes, string? id, string filePath, int lineNumber, out int activated)
+        IReadOnlyList<string>? classes, string? id, out int activated,
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(items);

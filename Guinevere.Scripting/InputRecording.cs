@@ -49,11 +49,11 @@ public sealed class InputRecording
         {
             throw new InvalidDataException("Recording contains a missing frame.");
         }
-        return new InputRecording(value.Frames.Select(static frame => frame.ToFrame()));
+        return new InputRecording(value.Frames.Select(static frame => frame!.ToFrame()));
     }
 }
 
-sealed record RecordingDocument(int Schema, FrameDocument[] Frames);
+sealed record RecordingDocument(int Schema, FrameDocument?[]? Frames);
 sealed record FrameDocument(double DeltaSeconds, int Width, int Height, float ScaleFactor,
     Vector2 Position, Vector2 Previous, float Wheel, string Text, KeyboardKey[] HeldKeys, KeyboardKey[] PressedKeys,
     MouseButton[] HeldButtons, MouseButton[] PressedButtons, GuiInputEvent[] Events, GameInputDevice[] Devices,

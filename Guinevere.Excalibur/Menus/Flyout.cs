@@ -31,8 +31,8 @@ public static partial class ControlsExtensions
 
     /// <summary>The flyout every popup menu shares, sized by <paramref name="appearance"/> and <paramref name="padding"/>.</summary>
     static void PopupFlyout(Gui gui, ref bool isOpen, Vector2 position, Action<FlyoutBuilder> buildMenu,
-        MenuAppearance appearance, float padding, IReadOnlyList<string>? classes, string? id, string filePath,
-        int lineNumber)
+        MenuAppearance appearance, float padding, IReadOnlyList<string>? classes, string? id,
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ArgumentNullException.ThrowIfNull(buildMenu);
         var fontSize = gui.ControlStyle.CompactFontSize;
@@ -82,7 +82,8 @@ public static partial class ControlsExtensions
     static float CalculateFlyoutWidth(List<FlyoutItem> items, float fontSize, float padding, float minWidth,
         bool hasCheckColumn = false)
     {
-        using var font = new SKFont { Size = fontSize };
+        using var font = new SKFont();
+        font.Size = fontSize;
         var maxWidth = minWidth;
         var checkColumnWidth = hasCheckColumn ? 18f : 0f;
 

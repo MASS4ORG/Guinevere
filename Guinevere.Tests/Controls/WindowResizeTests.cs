@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -214,25 +215,25 @@ public class WindowResizeTests
     {
         using var h = new FrameHarness();
         var window = Register(h);
-        var native = false;
-        var resize = true;
+        var native = new StrongBox<bool>(false);
+        var resize = new StrongBox<bool>(true);
         void Toggle(Gui gui)
         {
-            using var bar = gui.AppBar(resizable: resize, nativeTitlebar: native);
+            using var bar = gui.AppBar(resizable: resize.Value, nativeTitlebar: native.Value);
         }
         h.Frame(Toggle);
         Assert.Equal(12, h.Gui.RootNode!.Children[0].Children.Count);
-        native = true;
+        native.Value = true;
         h.Frame(Toggle);
         Assert.Equal(4, h.Gui.RootNode.Children[0].Children.Count);
-        native = false;
+        native.Value = false;
         window.Maximize();
         h.Frame(Toggle);
         Assert.Equal(4, h.Gui.RootNode.Children[0].Children.Count);
         window.Restore();
         h.Frame(Toggle);
         Assert.Equal(12, h.Gui.RootNode.Children[0].Children.Count);
-        resize = false;
+        resize.Value = false;
         h.Frame(Toggle);
         Assert.Equal(4, h.Gui.RootNode.Children[0].Children.Count);
     }

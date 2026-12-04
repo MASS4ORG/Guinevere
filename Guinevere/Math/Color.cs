@@ -245,21 +245,7 @@ public readonly struct Color : IEquatable<Color>
         }
 
         Span<char> normalized = stackalloc char[8];
-        var normalizedLength = hex.Length;
-        if (hex.Length is 3 or 4)
-        {
-            for (var i = 0; i < hex.Length; i++)
-            {
-                normalized[i * 2] = hex[i];
-                normalized[i * 2 + 1] = hex[i];
-            }
-            normalizedLength *= 2;
-        }
-        else if (hex.Length is 6 or 8)
-        {
-            hex.CopyTo(normalized);
-        }
-        else
+        if (!NormalizeHexDigits(hex, normalized, out var normalizedLength))
         {
             return false;
         }
@@ -277,6 +263,30 @@ public readonly struct Color : IEquatable<Color>
 
         color = new Color(packed);
         return true;
+    }
+
+    /// <summary>Writes the digits as pairs (RGB and RGBA double each digit); returns false for any other length.</summary>
+    static bool NormalizeHexDigits(ReadOnlySpan<char> hex, Span<char> normalized, out int length)
+    {
+        length = hex.Length;
+        if (hex.Length is 3 or 4)
+        {
+            for (var i = 0; i < hex.Length; i++)
+            {
+                normalized[i * 2] = hex[i];
+                normalized[i * 2 + 1] = hex[i];
+            }
+            length *= 2;
+            return true;
+        }
+
+        if (hex.Length is 6 or 8)
+        {
+            hex.CopyTo(normalized);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Formats as lowercase CSS hexadecimal, <c>#rrggbbaa</c>, or <c>#rrggbb</c> without alpha.</summary>

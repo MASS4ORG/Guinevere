@@ -93,12 +93,21 @@ public static class PieChart
             {
                 var start = (float)(segment.StartAngle * (180 / Math.PI));
                 var sweep = (float)(segment.SweepAngle * (180 / Math.PI));
-                var color = selection is { Color: { } selectedColor } selected && selected.SourceIndex == segment.SourceIndex
-                    ? selectedColor : palette[segment.SourceIndex % palette.Length];
+                var color = SliceColor(palette, segment, selection);
                 gui.DrawRingSector(CenterFor(center, segment, selection), radius * outerRadius, radius * holeRadius,
                     start, sweep, color);
             }
         }
+    }
+
+    static Color SliceColor(ReadOnlySpan<Color> palette, PieSegment segment, PieSelection? selection)
+    {
+        if (selection is { Color: { } selectedColor } selected && selected.SourceIndex == segment.SourceIndex)
+        {
+            return selectedColor;
+        }
+
+        return palette[segment.SourceIndex % palette.Length];
     }
 
     /// <summary>Draws source labels that fit inside their slices and returns the number drawn.</summary>
@@ -118,31 +127,51 @@ public static class PieChart
         var count = 0;
         foreach (var segment in segments)
         {
-            if ((uint)segment.SourceIndex >= (uint)labels.Length || string.IsNullOrEmpty(labels[segment.SourceIndex]) ||
-                segment.SweepAngle is not (> 0 and <= Math.Tau) || !double.IsFinite(segment.StartAngle))
+            if (TryDrawLabel(gui, area, segment, labels, color, selection, size, font, mid, padding))
             {
-                continue;
-            }
-            var layout = gui.LayoutPlainText(labels[segment.SourceIndex], size: size, font: font);
-            var halfSize = new Vector2(layout.Width / 2, layout.Height / 2);
-            var room = segment.SweepAngle >= Math.PI ? padding
-                : Math.Min(padding, mid * Math.Sin(segment.SweepAngle / 2));
-            if (halfSize.Length() + 2 > room)
-            {
-                continue;
-            }
-            var (sin, cos) = Math.SinCos(segment.StartAngle + segment.SweepAngle / 2);
-            var point = CenterFor(area.Center, segment, selection) + new Vector2((float)cos, (float)sin) * mid;
-            var origin = point - halfSize;
-            if (origin.X >= area.X && origin.Y >= area.Y &&
-                point.X + halfSize.X <= area.X + area.W && point.Y + halfSize.Y <= area.Y + area.H)
-            {
-                gui.DrawTextLayout(layout, origin, color);
                 count++;
             }
         }
         return count;
     }
+
+    static bool TryDrawLabel(Gui gui, Rect area, PieSegment segment, ReadOnlySpan<string> labels, Color color,
+        PieSelection? selection, float size, Font? font, float mid, float padding)
+    {
+        if ((uint)segment.SourceIndex >= (uint)labels.Length || string.IsNullOrEmpty(labels[segment.SourceIndex]) ||
+            segment.SweepAngle is not (> 0 and <= Math.Tau) || !double.IsFinite(segment.StartAngle))
+        {
+            return false;
+        }
+
+        var layout = gui.LayoutPlainText(labels[segment.SourceIndex], size: size, font: font);
+        var halfSize = new Vector2(layout.Width / 2, layout.Height / 2);
+        if (!FitsSliceLabel(halfSize, segment.SweepAngle, mid, padding))
+        {
+            return false;
+        }
+
+        var (sin, cos) = Math.SinCos(segment.StartAngle + segment.SweepAngle / 2);
+        var point = CenterFor(area.Center, segment, selection) + new Vector2((float)cos, (float)sin) * mid;
+        var origin = point - halfSize;
+        if (!FitsLabelBounds(area, point, halfSize, origin))
+        {
+            return false;
+        }
+
+        gui.DrawTextLayout(layout, origin, color);
+        return true;
+    }
+
+    static bool FitsSliceLabel(Vector2 halfSize, double sweep, float mid, float padding)
+    {
+        var room = sweep >= Math.PI ? padding : Math.Min(padding, mid * Math.Sin(sweep / 2));
+        return halfSize.Length() + 2 <= room;
+    }
+
+    static bool FitsLabelBounds(Rect area, Vector2 point, Vector2 halfSize, Vector2 origin) =>
+        origin.X >= area.X && origin.Y >= area.Y &&
+        point.X + halfSize.X <= area.X + area.W && point.Y + halfSize.Y <= area.Y + area.H;
 
     static Vector2 CenterFor(Vector2 center, PieSegment segment, PieSelection? selection)
     {
@@ -197,6 +226,17 @@ public static class PieChart
 
         internal SliceReader(ReadOnlySpan<double> weights, double startAngle, double gap, double angularSweep)
         {
+            CheckArguments(startAngle, gap, angularSweep);
+            _weights = weights;
+            _start = Wrap(startAngle);
+            _gap = gap;
+            _sweep = angularSweep;
+            _max = MaximumWeight(weights);
+            _total = _max > 0 ? SumScaledWeights(weights, _max) : 0;
+        }
+
+        static void CheckArguments(double startAngle, double gap, double angularSweep)
+        {
             if (!double.IsFinite(startAngle))
             {
                 throw new ArgumentOutOfRangeException(nameof(startAngle));
@@ -209,27 +249,32 @@ public static class PieChart
             {
                 throw new ArgumentOutOfRangeException(nameof(angularSweep));
             }
-            _weights = weights;
-            _start = Wrap(startAngle);
-            _gap = gap;
-            _sweep = angularSweep;
+        }
+
+        static double MaximumWeight(ReadOnlySpan<double> weights)
+        {
+            var max = 0d;
             foreach (var weight in weights)
             {
-                if (double.IsFinite(weight) && weight > _max)
+                if (double.IsFinite(weight) && weight > max)
                 {
-                    _max = weight;
+                    max = weight;
                 }
             }
-            if (_max > 0)
+            return max;
+        }
+
+        static double SumScaledWeights(ReadOnlySpan<double> weights, double max)
+        {
+            var total = 0d;
+            foreach (var weight in weights)
             {
-                foreach (var weight in weights)
+                if (double.IsFinite(weight) && weight > 0)
                 {
-                    if (double.IsFinite(weight) && weight > 0)
-                    {
-                        _total += weight / _max;
-                    }
+                    total += weight / max;
                 }
             }
+            return total;
         }
 
         internal bool TryRead(out PieSegment segment)

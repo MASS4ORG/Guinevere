@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -83,14 +84,14 @@ public class GuiTransformTests
     {
         using var harness = new FrameHarness();
         var results = new List<bool>();
-        var mask = Interactions.Hover;
+        var mask = new StrongBox<Interactions>(Interactions.Hover);
         void Draw(Gui gui)
         {
             using (Box(gui).Enter())
             {
                 if (gui.Pass == Pass.Pass2Render)
                 {
-                    results.Add(gui.GetInteractable().On(mask));
+                    results.Add(gui.GetInteractable().On(mask.Value));
                 }
             }
         }
@@ -98,17 +99,17 @@ public class GuiTransformTests
         harness.Frame(Draw);
         harness.Input.MoveTo(new Vector2(85, 85));
         harness.Frame(Draw);
-        mask = Interactions.Click;
+        mask.Value = Interactions.Click;
         harness.Input.PressButton();
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
-        mask = Interactions.Hold;
+        mask.Value = Interactions.Hold;
         harness.Input.PressButton();
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
-        mask = Interactions.Hover;
+        mask.Value = Interactions.Hover;
         harness.Input.MoveTo(new Vector2(95, 95));
         harness.Frame(Draw);
         Assert.Equal([false, true, true, false, true, true, false], results);

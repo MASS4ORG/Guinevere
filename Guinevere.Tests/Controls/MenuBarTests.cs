@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -43,7 +44,7 @@ public class MenuBarTests
     public void MainAndContextMenusKeepPositionedRowsWhenTheyShareAContainer()
     {
         using var h = new FrameHarness(width: 800, height: 600);
-        var contextOpen = false;
+        var contextOpen = new StrongBox<bool>(false);
         var invoked = 0;
         void Draw(Gui gui)
         {
@@ -51,7 +52,7 @@ public class MenuBarTests
             gui.MenuBar(bar => bar.Menu("File", menu => menu
                 .Item("Open", () => invoked++, shortcut: "Ctrl+O")
                 .Item("Save", () => invoked++)), id: "main-menu");
-            gui.ContextMenu(ref contextOpen, menu => menu
+            gui.ContextMenu(ref contextOpen.Value, menu => menu
                 .Item("Copy", () => invoked++)
                 .Item("Paste", () => invoked++), position: new Vector2(330, 190), id: "context-menu");
         }
@@ -60,7 +61,7 @@ public class MenuBarTests
         var bar = h.Gui.RootNode!.FindChildById("main-menu")!;
         h.Click(Draw, bar.Children[0].Center);
         h.Frame(Draw);
-        contextOpen = true;
+        contextOpen.Value = true;
         h.Frame(Draw);
 
         var dropdown = h.Gui.RootNode!.FindChildById("/menubar/File/v0")!;
@@ -74,7 +75,7 @@ public class MenuBarTests
 
         h.Click(Draw, context.Children[1].Center);
         Assert.Equal(1, invoked);
-        Assert.False(contextOpen);
+        Assert.False(contextOpen.Value);
     }
 
     static void AssertMenuRows(LayoutNode menu, float rowHeight)

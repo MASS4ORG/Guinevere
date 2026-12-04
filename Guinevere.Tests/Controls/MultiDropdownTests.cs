@@ -21,7 +21,7 @@ public sealed class MultiDropdownTests
         {
             gui.MultiDropdown(Options, Selected, out var result, comparer: Comparer,
                 maxVisibleItems: 4, enabled: Enabled, chips: Chips, mixed: Mixed,
-                isMixed: option => Mixed && option == "Alpha", filePath: "multi", lineNumber: 0)
+                isMixed: option => Mixed && option == "Alpha")
                 .Width(220).Height(24);
             if (result.Changed)
             {
@@ -87,10 +87,13 @@ public sealed class MultiDropdownTests
     [Fact]
     public void SelectionIndicatorsUseShapes()
     {
-        using var f = new Fixture { Mixed = true, Selected = ["Beta"] };
+        using var f = new Fixture();
+        f.Mixed = true;
+        f.Selected = ["Beta"];
         f.Open();
         var marks = Enumerable.Range(0, 3).Select(index => Nodes(f.Find($"/option/{index}")!)
-            .Single(node => node.Rect.W == node.Rect.H && node.Rect.W >= 10 && node.DrawList.Count > 0))
+            .Single(node => MathF.Abs(node.Rect.W - node.Rect.H) < 0.001f && node.Rect.W >= 10
+                && node.DrawList.Count > 0))
             .ToArray();
         Assert.Equal(2, marks[0].DrawList.Count);
         Assert.Equal(3, marks[1].DrawList.Count);
@@ -117,7 +120,8 @@ public sealed class MultiDropdownTests
     [Fact]
     public void FilteredBulkSelectionPreservesOtherValues()
     {
-        using var f = new Fixture { Selected = ["outside", "Gamma"] };
+        using var f = new Fixture();
+        f.Selected = ["outside", "Gamma"];
         f.Open();
         f.Search("bEt");
         Assert.NotNull(f.Find("/option/1"));
@@ -137,12 +141,10 @@ public sealed class MultiDropdownTests
     [Fact]
     public void EqualityIsControlledAndExternalChangesAreObserved()
     {
-        using var f = new Fixture
-        {
-            Options = ["alpha", "ALPHA", "beta"],
-            Selected = ["BETA", "ALPHA", "unknown", "UNKNOWN"],
-            Comparer = StringComparer.OrdinalIgnoreCase,
-        };
+        using var f = new Fixture();
+        f.Options = ["alpha", "ALPHA", "beta"];
+        f.Selected = ["BETA", "ALPHA", "unknown", "UNKNOWN"];
+        f.Comparer = StringComparer.OrdinalIgnoreCase;
         f.Open();
         Assert.Null(f.Find("/option/1"));
         f.Click("/option/0");
@@ -157,7 +159,8 @@ public sealed class MultiDropdownTests
     [Fact]
     public void LargeListVirtualizesAndScrollsToLastOption()
     {
-        using var f = new Fixture { Options = [.. Enumerable.Range(0, 10_000).Select(static i => $"Option {i}")] };
+        using var f = new Fixture();
+        f.Options = [.. Enumerable.Range(0, 10_000).Select(static i => $"Option {i}")];
         f.Open();
         Assert.InRange(Nodes(f.Harness.Gui.RootNode!).Count(), 1, 45);
         var list = f.Find("/list")!;
@@ -175,7 +178,8 @@ public sealed class MultiDropdownTests
     [Fact]
     public void KeyboardSelectionAndEscapeStayScoped()
     {
-        using var f = new Fixture { Options = [.. Enumerable.Range(0, 50).Select(static i => $"Option {i}")] };
+        using var f = new Fixture();
+        f.Options = [.. Enumerable.Range(0, 50).Select(static i => $"Option {i}")];
         f.Open();
         f.Key(KeyboardKey.Down);
         Assert.EndsWith("/list", f.Harness.Gui.Focus.CurrentFocusedId);
@@ -203,7 +207,8 @@ public sealed class MultiDropdownTests
     [Fact]
     public void SearchEnterSelectsWithoutTreatingSpaceAsToggle()
     {
-        using var f = new Fixture { Options = ["First option", "Second option"] };
+        using var f = new Fixture();
+        f.Options = ["First option", "Second option"];
         f.Open();
         f.Search("Second option");
         f.Key(KeyboardKey.Space);
@@ -234,7 +239,9 @@ public sealed class MultiDropdownTests
     [Fact]
     public void ChipsRemoveValuesWithoutOpening()
     {
-        using var f = new Fixture { Chips = true, Selected = ["Alpha", "Beta", "Gamma"] };
+        using var f = new Fixture();
+        f.Chips = true;
+        f.Selected = ["Alpha", "Beta", "Gamma"];
         f.Frame();
         Assert.NotNull(f.Find("/chip/0"));
         Assert.NotNull(f.Find("/chip/1"));
@@ -248,7 +255,8 @@ public sealed class MultiDropdownTests
     [Fact]
     public void EmptyPopupDismissesAndStateIsOwnedByGui()
     {
-        using var first = new Fixture { Options = [] };
+        using var first = new Fixture();
+        first.Options = [];
         using var second = new Fixture();
         first.Open();
         second.Frame();
@@ -263,7 +271,9 @@ public sealed class MultiDropdownTests
     [Fact]
     public void MixedRowsSettleToSelected()
     {
-        using var f = new Fixture { Mixed = true, Selected = ["Alpha"] };
+        using var f = new Fixture();
+        f.Mixed = true;
+        f.Selected = ["Alpha"];
         f.Open();
         f.Click("/option/0");
         Assert.Equal(["Alpha"], f.Selected);
@@ -281,7 +291,7 @@ public sealed class MultiDropdownTests
             using (gui.Node(120, 24, "panel").AbsoluteScreen(250, 270).Enter())
             {
                 gui.ClipContent();
-                gui.MultiDropdown(["Alpha", "Beta"], selected, out var result, filePath: "edge", lineNumber: 0)
+                gui.MultiDropdown(["Alpha", "Beta"], selected, out var result)
                     .Width(120).Height(24);
                 if (result.Changed)
                 {

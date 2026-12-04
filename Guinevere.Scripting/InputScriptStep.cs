@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere;
 
 /// <summary>One action in an <see cref="InputScript"/>. Only the fields an action uses are read.</summary>
@@ -18,12 +20,14 @@ public sealed record InputScriptStep
     /// <summary>Touch lifecycle phase.</summary>
     public TouchPhase Phase { get; init; }
     /// <summary>Touch pressure, when available.</summary>
+    [PublicAPI]
     public float? Pressure { get; init; }
     /// <summary>High-level gesture kind.</summary>
     public TouchGestureKind GestureKind { get; init; }
     /// <summary>Gesture scale ratio.</summary>
     public float Scale { get; init; } = 1;
     /// <summary>Gesture rotation delta in radians.</summary>
+    [PublicAPI]
     public float Rotation { get; init; }
     /// <summary>What this step does.</summary>
     public InputAction Action { get; init; }

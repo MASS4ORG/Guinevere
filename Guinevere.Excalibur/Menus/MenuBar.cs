@@ -347,7 +347,7 @@ public static partial class ControlsExtensions
         var item = items[index];
         if (item.IsSeparator)
         {
-            RenderMenuSeparator(gui, state, width, separatorHeight, $"{nodeId}/s{index}", padding);
+            RenderMenuSeparator(gui, width, separatorHeight, $"{nodeId}/s{index}", padding);
             return;
         }
         using var scope = gui.StyledNode("menu-item", id: $"{nodeId}/i{index}",
@@ -363,7 +363,7 @@ public static partial class ControlsExtensions
         RenderMenuRowContent(gui, state, item, hasCheckColumn, fontSize);
     }
 
-    static void RenderMenuSeparator(Gui gui, MenuBarState state, float width, float height, string id, float padding)
+    static void RenderMenuSeparator(Gui gui, float width, float height, string id, float padding)
     {
         using var scope = gui.StyledNode("menu-separator", id: id).Width(width).Height(height).Enter();
         if (gui.Pass != Pass.Pass2Render)

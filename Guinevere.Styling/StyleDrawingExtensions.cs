@@ -25,7 +25,7 @@ public static class StyleDrawingExtensions
         }
 
         var opacity = StyleBoxValues.Opacity(style.Get("opacity")) ?? 1f;
-        gui.CurrentNode.DrawList.Add(opacity == 1f ? box : new PartBox(box, opacity));
+        gui.CurrentNode.DrawList.Add(opacity.Equals(1f) ? box : new PartBox(box, opacity));
     }
 
     sealed class PartBox(StyleBox box, float opacity) : IDrawable, IInkBounds
@@ -44,7 +44,8 @@ public static class StyleDrawingExtensions
                 return;
             }
 
-            using var paint = new SKPaint { Color = SKColors.White.WithAlpha((byte)(opacity * 255f + 0.5f)) };
+            using var paint = new SKPaint();
+            paint.Color = SKColors.White.WithAlpha((byte)(opacity * 255f + 0.5f));
             canvas.SaveLayer(paint);
             try
             {

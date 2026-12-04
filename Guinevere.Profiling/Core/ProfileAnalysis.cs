@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere.Profiling;
 
 /// <summary>Totals for every scope sharing one name across analyzed frames.</summary>
@@ -22,6 +24,7 @@ public readonly record struct ScopeSummary(string Name, long Calls, long TotalTi
 /// <param name="MedianTicks">50th percentile.</param>
 /// <param name="P95Ticks">95th percentile.</param>
 /// <param name="P99Ticks">99th percentile.</param>
+[PublicAPI]
 public readonly record struct FrameStatistics(int Frames, long MinTicks, long MaxTicks, double MeanTicks,
     long MedianTicks, long P95Ticks, long P99Ticks);
 

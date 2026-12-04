@@ -76,7 +76,7 @@ static partial class TextLayoutEngine
             var size = style.Size is { } logical ? logical * request.Scale : _base.Size;
             if (style.Weight is null && style.Italic is null)
             {
-                return font.Size == size ? font : font.Resized(size, cache);
+                return font.Size.Equals(size) ? font : font.Resized(size, cache);
             }
 
             return Restyle(font, size, Math.Clamp(style.Weight ?? font.Weight, 1, 1000), style.Italic ?? font.Italic);

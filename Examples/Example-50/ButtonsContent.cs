@@ -25,16 +25,16 @@ public abstract partial class Program
     /// <summary>A localization key: any type can become button content by declaring a conversion.</summary>
     sealed record Localized(string English, string German) : IContent
     {
-        public string? Label => _german ? German : English;
+        public string Label => _german ? German : English;
 
-        public void Build(Gui gui) => gui.DrawText(Label!, centerInRect: false);
+        public void Build(Gui gui) => gui.DrawText(Label, centerInRect: false);
 
         public static implicit operator Content(Localized text) => Content.From(text);
     }
 
     static readonly Localized SaveText = new("Save", "Speichern");
 
-    static void ButtonsContent(Gui gui)
+    internal static void ButtonsContent(Gui gui)
     {
         gui.ScrollY();
         if (!gui.StyleSheets.Contains(ButtonsSheet))
@@ -139,36 +139,9 @@ public abstract partial class Program
                     Clicked("Settings icon 48");
                 }
 
-                if (gui.Button("➕ Create (emoji text)"))
-                {
-                    Clicked("➕ Create");
-                }
+                IconAndTextButtons(gui);
 
-                if (gui.Button(Content.Row(OpenIcon, "Open")))
-                {
-                    Clicked("Icon + text");
-                }
-
-                if (gui.Button(SaveText, classes: ["primary"]))
-                {
-                    Clicked(SaveText.Label!);
-                }
-
-                if (gui.Button(Content.Text(() => _german ? "Deutsch" : "English")).Clicked)
-                {
-                    _german = !_german;
-                    Clicked("Language");
-                }
-
-                var nested = gui.Button(Content.Build(() =>
-                {
-                    gui.DrawText("Widgets inside:", centerInRect: false);
-                    gui.ProgressBar(_buttonClickCount % 10 / 10f).Width(60);
-                }).Labeled("Progress"));
-                if (nested.Clicked)
-                {
-                    Clicked("Nested widgets");
-                }
+                LocalizedAndNestedButtons(gui);
             }
         });
 
@@ -200,6 +173,43 @@ public abstract partial class Program
             gui.DrawText($"Total clicks: {_buttonClickCount}");
             gui.DrawText($"Last clicked: {_lastClickedButton}");
         });
+    }
+
+    static void IconAndTextButtons(Gui gui)
+    {
+        if (gui.Button("➕ Create (emoji text)"))
+        {
+            Clicked("➕ Create");
+        }
+
+        if (gui.Button(Content.Row(OpenIcon, "Open")))
+        {
+            Clicked("Icon + text");
+        }
+    }
+
+    static void LocalizedAndNestedButtons(Gui gui)
+    {
+        if (gui.Button(SaveText, classes: ["primary"]))
+        {
+            Clicked(SaveText.Label);
+        }
+
+        if (gui.Button(Content.Text(() => _german ? "Deutsch" : "English")).Clicked)
+        {
+            _german = !_german;
+            Clicked("Language");
+        }
+
+        var nested = gui.Button(Content.Build(() =>
+        {
+            gui.DrawText("Widgets inside:", centerInRect: false);
+            gui.ProgressBar(_buttonClickCount % 10 / 10f).Width(60);
+        }).Labeled("Progress"));
+        if (nested.Clicked)
+        {
+            Clicked("Nested widgets");
+        }
     }
 
     static void Clicked(string name)

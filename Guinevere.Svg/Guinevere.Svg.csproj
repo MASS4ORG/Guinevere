@@ -27,15 +27,15 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="/" />
+        <None Include="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Svg.Skia" Version="5.2.4" />
+        <PackageReference Include="Svg.Skia" Version="5.2.4"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../Guinevere/Guinevere.csproj" />
+        <ProjectReference Include="../Guinevere/Guinevere.csproj"/>
     </ItemGroup>
 
 </Project>

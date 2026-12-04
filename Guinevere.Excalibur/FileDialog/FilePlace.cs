@@ -56,12 +56,12 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
     /// Filesystems that are mount points rather than places to store anything. Unix reports dozens of
     /// them from <see cref="DriveInfo.GetDrives"/>, and listing them would bury the real drives.
     /// </summary>
-    static readonly HashSet<string> PseudoFileSystems = new(StringComparer.OrdinalIgnoreCase)
-    {
+    static readonly string[] PseudoFileSystemNames =
+    [
         "autofs", "binfmt_misc", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts",
         "devtmpfs", "efivarfs", "fuse.gvfsd-fuse", "fusectl", "hugetlbfs", "mqueue", "overlay",
         "proc", "pstore", "ramfs", "securityfs", "squashfs", "sysfs", "tmpfs", "tracefs",
-    };
+    ];
 
     /// <summary>Every mounted drive that answers, labelled by its volume name where it has one.</summary>
     /// <returns>The drives, or an empty list when they cannot be enumerated.</returns>
@@ -79,34 +79,34 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
 
         foreach (var drive in drives)
         {
-            string label;
-            string path;
-            try
+            if (TryDescribe(drive, out var label, out var path))
             {
-                if (!drive.IsReady)
-                {
-                    continue;
-                }
-
-                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Network))
-                {
-                    continue;
-                }
-
-                if (PseudoFileSystems.Contains(drive.DriveFormat))
-                {
-                    continue;
-                }
-
-                path = drive.RootDirectory.FullName;
-                label = drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : path;
+                yield return new FilePlace(label, path, WidgetIcons.HardDrive);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        }
+    }
+
+    /// <summary>Whether a drive is a ready, real disk, and its label and root path when it is.</summary>
+    static bool TryDescribe(DriveInfo drive, out string label, out string path)
+    {
+        label = string.Empty;
+        path = string.Empty;
+        try
+        {
+            if (!drive.IsReady
+                || drive.DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Network)
+                || PseudoFileSystemNames.Contains(drive.DriveFormat, StringComparer.OrdinalIgnoreCase))
             {
-                continue;
+                return false;
             }
 
-            yield return new FilePlace(label, path, WidgetIcons.HardDrive);
+            path = drive.RootDirectory.FullName;
+            label = drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : path;
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 }

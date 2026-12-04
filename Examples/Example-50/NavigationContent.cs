@@ -10,6 +10,8 @@ public abstract partial class Program
     static int _verticalTab;
 
     static readonly TreeViewState FileTreeState = new() { DefaultExpandedDepth = 1 };
+    static readonly Action<Gui> FolderIconCallback = FolderIcon;
+    static readonly Action<Gui> FileIconCallback = FileIcon;
 
     static readonly HashSet<string> PinnedRows = [];
 
@@ -26,9 +28,9 @@ public abstract partial class Program
         new TreeViewColumn("actions", PinCell) { Width = 24f, Classes = ["center"], Interactive = true }
     ];
 
-    static string _treeStatus ="Click a row — double-click a folder or use the arrow keys to open it";
+    internal static string TreeStatus = "Click a row — double-click a folder or use the arrow keys to open it";
 
-    static string _treeCrumbStatus = "Select a row; the trail then shows its path. Click a crumb to jump there.";
+    internal static string TreeCrumbStatus = "Select a row; the trail then shows its path. Click a crumb to jump there.";
 
     static readonly string[] NestedTabTitles = ["Overview", "Details", "History"];
 
@@ -42,7 +44,7 @@ public abstract partial class Program
     const string FolderGlyph = "📁";
     const string FileGlyph = "📄";
 
-    static void NavigationContent(Gui gui)
+    internal static void NavigationContent(Gui gui)
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(16).Padding(10).Enter())
         {
@@ -88,7 +90,7 @@ public abstract partial class Program
         }
     }
 
-    static void MenuBarContent(Gui gui)
+    internal static void MenuBarContent(Gui gui)
     {
         gui.MenuBar(static menu =>
         {
@@ -140,7 +142,7 @@ public abstract partial class Program
         gui.DrawText(_menuStatus, size: 12, color: Token(gui, "text-dim"), wrapWidth: 560);
     }
 
-    static void TreeViewBreadcrumb(Gui gui)
+    internal static void TreeViewBreadcrumb(Gui gui)
     {
         using (gui.Node().Height(250).Enter())
         {
@@ -157,9 +159,9 @@ public abstract partial class Program
                 using (gui.Node().Expand().Padding(8).Direction(Axis.Vertical).Gap(10).Enter())
                 {
                     gui.DrawText("Project Explorer", size: 14, color: Token(gui, "text"));
-                    gui.DrawText(_treeStatus, size: 12, color: Token(gui, "text-dim"),
+                    gui.DrawText(TreeStatus, size: 12, color: Token(gui, "text-dim"),
                         wrapWidth: 420);
-                    gui.DrawText(_treeCrumbStatus, size: 12, color: Token(gui, "text-dim"),
+                    gui.DrawText(TreeCrumbStatus, size: 12, color: Token(gui, "text-dim"),
                         wrapWidth: 420);
 
                     using (gui.Node().Margin(0, 10, 0, 0).Direction(Axis.Vertical).Gap(4).Enter())
@@ -178,28 +180,28 @@ public abstract partial class Program
         }
     }
 
-    static IReadOnlyList<TreeItem> FileTree()
+    internal static IReadOnlyList<TreeItem> FileTree()
     {
         return
         [
-            new TreeItem("proj", "Guinevere", 0, true, FolderIcon),
-            new TreeItem("proj/src", "src", 1, true, FolderIcon),
-            new TreeItem("proj/src/core", "Core", 2, true, FolderIcon),
-            new TreeItem("proj/src/core/engine", "Engine.cs", 3, false, FileIcon),
-            new TreeItem("proj/src/core/renderer", "Renderer.cs", 3, false, FileIcon),
-            new TreeItem("proj/src/examples", "Examples", 2, true, FolderIcon),
-            new TreeItem("proj/src/examples/progress", "ProgressDemo.cs", 3, false, FileIcon),
-            new TreeItem("proj/src/examples/tree", "TreeDemo.cs", 3, false, FileIcon),
-            new TreeItem("proj/tests", "Tests", 1, true, FolderIcon),
-            new TreeItem("proj/tests/unit", "LayoutTests.cs", 2, false, FileIcon),
-            new TreeItem("proj/tests/unit/tree", "TreeViewTests.cs", 2, false, FileIcon),
-            new TreeItem("proj/README.md", "README.md", 1, false, FileIcon),
-            new TreeItem("assets", "Assets", 0, true, FolderIcon),
-            new TreeItem("assets/textures", "Textures", 1, true, FolderIcon),
-            new TreeItem("assets/textures/player", "player.png", 2, false, FileIcon),
-            new TreeItem("assets/textures/tile", "tile.png", 2, false, FileIcon),
-            new TreeItem("assets/audio", "Audio", 1, true, FolderIcon),
-            new TreeItem("assets/audio/bgm", "bgm.ogg", 2, false, FileIcon)
+            new TreeItem("proj", "Guinevere", 0, true, FolderIconCallback),
+            new TreeItem("proj/src", "src", 1, true, FolderIconCallback),
+            new TreeItem("proj/src/core", "Core", 2, true, FolderIconCallback),
+            new TreeItem("proj/src/core/engine", "Engine.cs", 3, false, FileIconCallback),
+            new TreeItem("proj/src/core/renderer", "Renderer.cs", 3, false, FileIconCallback),
+            new TreeItem("proj/src/examples", "Examples", 2, true, FolderIconCallback),
+            new TreeItem("proj/src/examples/progress", "ProgressDemo.cs", 3, false, FileIconCallback),
+            new TreeItem("proj/src/examples/tree", "TreeDemo.cs", 3, false, FileIconCallback),
+            new TreeItem("proj/tests", "Tests", 1, true, FolderIconCallback),
+            new TreeItem("proj/tests/unit", "LayoutTests.cs", 2, false, FileIconCallback),
+            new TreeItem("proj/tests/unit/tree", "TreeViewTests.cs", 2, false, FileIconCallback),
+            new TreeItem("proj/README.md", "README.md", 1, false, FileIconCallback),
+            new TreeItem("assets", "Assets", 0, true, FolderIconCallback),
+            new TreeItem("assets/textures", "Textures", 1, true, FolderIconCallback),
+            new TreeItem("assets/textures/player", "player.png", 2, false, FileIconCallback),
+            new TreeItem("assets/textures/tile", "tile.png", 2, false, FileIconCallback),
+            new TreeItem("assets/audio", "Audio", 1, true, FolderIconCallback),
+            new TreeItem("assets/audio/bgm", "bgm.ogg", 2, false, FileIconCallback)
         ];
     }
 
@@ -286,12 +288,12 @@ public abstract partial class Program
         }
 
         FileTreeState.SelectedId = path;
-        _treeCrumbStatus = $"Jumped to {segments[^1]} — the tree follows the trail.";
+        TreeCrumbStatus = $"Jumped to {segments[^1]} — the tree follows the trail.";
     }
 
-    static void OnTreeClick(TreeViewEvent evt)
+    internal static void OnTreeClick(TreeViewEvent evt)
     {
-        _treeStatus = evt.Button switch
+        TreeStatus = evt.Button switch
         {
             MouseButton.Right => $"Right-clicked {evt.Item.Label}",
             MouseButton.Middle => $"Middle-clicked {evt.Item.Label}",
@@ -300,7 +302,7 @@ public abstract partial class Program
 
         if (evt.Button == MouseButton.Left && !string.IsNullOrEmpty(evt.Item.Id))
         {
-            _treeCrumbStatus = $"The trail now shows the path to {evt.Item.Label}.";
+            TreeCrumbStatus = $"The trail now shows the path to {evt.Item.Label}.";
         }
     }
 

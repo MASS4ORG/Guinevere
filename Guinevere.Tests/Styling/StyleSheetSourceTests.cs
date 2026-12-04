@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Guinevere.Tests.Styling;
 
 /// <summary>Tests non-destructive stylesheet provider reloads.</summary>
@@ -7,16 +9,16 @@ public class StyleSheetSourceTests
     [Fact]
     public void ReloadKeepsLastValidSheetOnError()
     {
-        var text = "button { width = 10; }";
-        var source = StyleSheetSource.FromProvider(() => text);
+        var text = new StrongBox<string>("button { width = 10; }");
+        var source = StyleSheetSource.FromProvider(() => text.Value!);
         var original = source.Current;
-        text = "button { width = 20;";
+        text.Value = "button { width = 20;";
 
         Assert.False(source.TryReload());
         Assert.Same(original, source.Current);
         Assert.NotNull(source.Diagnostic);
 
-        text = "button { width = 30; }";
+        text.Value = "button { width = 30; }";
         Assert.True(source.TryReload());
         Assert.Null(source.Diagnostic);
         var style = StyleResolver.Resolve([source.Current], new StyleTarget("button", null, []));
@@ -27,9 +29,9 @@ public class StyleSheetSourceTests
     [Fact]
     public void DiagnosticCarriesSourceLineAndColumn()
     {
-        var text = "button { width = 10; }";
-        var source = StyleSheetSource.FromProvider(() => text, new StyleSheetOptions { SourceName = "theme.pss" });
-        text = "button {\n  width = 10;\n  height 4;\n}";
+        var text = new StrongBox<string>("button { width = 10; }");
+        var source = StyleSheetSource.FromProvider(() => text.Value!, new StyleSheetOptions { SourceName = "theme.pss" });
+        text.Value = "button {\n  width = 10;\n  height 4;\n}";
 
         Assert.False(source.TryReload());
 
@@ -81,11 +83,11 @@ public class StyleSheetSourceTests
     [Fact]
     public void GuiTracksReloadedSource()
     {
-        var text = "button { width = 10; }";
-        var source = StyleSheetSource.FromProvider(() => text);
+        var text = new StrongBox<string>("button { width = 10; }");
+        var source = StyleSheetSource.FromProvider(() => text.Value!);
         var gui = new Gui();
         gui.AddStyleSheet(source);
-        text = "button { width = 25; }";
+        text.Value = "button { width = 25; }";
 
         Assert.True(source.TryReload());
         Assert.Equal("25", gui.ResolveStyle("button").Get("width"));

@@ -51,7 +51,7 @@ sealed class AsciiLineLayout
         _text = text;
         _metrics = metrics;
         Height = height;
-        _tabInterval = metrics.Widths[' '] * tabSize;
+        _tabInterval = metrics.Widths[32] * tabSize; // 32 is the space character's ASCII code
         _checkpoints = new float[text.Length / Stride + 1];
         var x = 0f;
         for (var i = 0; i < text.Length; i++)

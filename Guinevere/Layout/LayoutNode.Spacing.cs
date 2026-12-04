@@ -164,33 +164,45 @@ public partial class LayoutNode
         free = Math.Max(0f, free);
         var (leading, between, trailing) = SpacingWeights(Style.Spacing);
         between += Style.GapExpandWeight;
-        var weights = leading + trailing + between * (FlowChildren.Count - 1);
+        var weights = AddMarginWeights(leading + trailing + between * (FlowChildren.Count - 1), horizontal);
+        if (sizesExpand || weights <= 0f || free <= 0f)
+        {
+            return AlignedFlow(free, horizontal);
+        }
+
+        var perWeight = free / weights;
+        return new FlowDistribution(leading * perWeight, between * perWeight, perWeight);
+    }
+
+    float AddMarginWeights(float weights, bool horizontal)
+    {
         foreach (var child in FlowChildren)
         {
             weights += horizontal
                 ? child._marginLeftWeight + child._marginRightWeight
                 : child._marginTopWeight + child._marginBottomWeight;
         }
-
-        if (sizesExpand || weights <= 0f || free <= 0f)
-        {
-            var leadingShare = Style.Spacing switch
-            {
-                SpacingTypes.Start => 0f,
-                SpacingTypes.Center => 0.5f,
-                SpacingTypes.End => 1f,
-                _ => -1f,
-            };
-            var offset = leadingShare >= 0f
-                ? leadingShare * free
-                : ResolveAlignment(Style, horizontal ? LayoutStyle.AlignContentXSlot : LayoutStyle.AlignContentYSlot,
-                    free, horizontal);
-            return new FlowDistribution(offset, 0f, 0f);
-        }
-
-        var perWeight = free / weights;
-        return new FlowDistribution(leading * perWeight, between * perWeight, perWeight);
+        return weights;
     }
+
+    /// <summary>Places the whole free space by the spacing's leading share, or by the content alignment when it has none.</summary>
+    FlowDistribution AlignedFlow(float free, bool horizontal)
+    {
+        var leadingShare = LeadingShare(Style.Spacing);
+        var offset = leadingShare >= 0f
+            ? leadingShare * free
+            : ResolveAlignment(Style, horizontal ? LayoutStyle.AlignContentXSlot : LayoutStyle.AlignContentYSlot,
+                free, horizontal);
+        return new FlowDistribution(offset, 0f, 0f);
+    }
+
+    static float LeadingShare(SpacingTypes spacing) => spacing switch
+    {
+        SpacingTypes.Start => 0f,
+        SpacingTypes.Center => 0.5f,
+        SpacingTypes.End => 1f,
+        _ => -1f,
+    };
 
     static (float Leading, float Between, float Trailing) SpacingWeights(SpacingTypes spacing) => spacing switch
     {

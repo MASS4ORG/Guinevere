@@ -162,8 +162,8 @@ public class ColumnBandTests
         Assert.Equal(-1, band.IndexAt(Viewport + 50f, 0f, Viewport));
 
         // Scrolled past the end of the scrolling columns the gap between the pinned groups is empty.
-        var short_ = Resolve(Viewport, Fixed(50f, TablePin.Left), Fixed(40f), Fixed(50f, TablePin.Right));
-        Assert.Equal(-1, short_.IndexAt(120f, 0f, Viewport));
+        var pinnedBand = Resolve(Viewport, Fixed(50f, TablePin.Left), Fixed(40f), Fixed(50f, TablePin.Right));
+        Assert.Equal(-1, pinnedBand.IndexAt(120f, 0f, Viewport));
     }
 
     [Fact]

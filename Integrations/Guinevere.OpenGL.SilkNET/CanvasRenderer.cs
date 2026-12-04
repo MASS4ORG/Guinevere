@@ -99,7 +99,7 @@ public class CanvasRenderer : ICanvasRenderer
         _gl.LinkProgram(_shaderProgram);
     }
 
-    unsafe void SetupQuad()
+    void SetupQuad()
     {
         // Full screen quad vertices (position + texture coordinates)
         float[] vertices =
@@ -120,36 +120,37 @@ public class CanvasRenderer : ICanvasRenderer
         _vbo = _gl.GenBuffer();
         var ebo = _gl.GenBuffer();
 
+        SetupQuadBuffers(vertices, indices, ebo);
+        SetupQuadAttributes();
+    }
+
+    void SetupQuadBuffers(float[] vertices, uint[] indices, uint ebo)
+    {
         _gl.BindVertexArray(_vao);
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        fixed (float* buffer = vertices)
-        {
-            _gl.BufferData(BufferTargetARB.ArrayBuffer,
-                (nuint)(vertices.Length * sizeof(float)),
-                buffer,
-                BufferUsageARB.StaticDraw);
-        }
+        UploadBuffer(BufferTargetARB.ArrayBuffer, _vbo, vertices);
+        UploadBuffer(BufferTargetARB.ElementArrayBuffer, ebo, indices);
+    }
 
-        _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, ebo);
-        fixed (uint* buffer = indices)
+    unsafe void UploadBuffer<T>(BufferTargetARB target, uint bufferId, ReadOnlySpan<T> values) where T : unmanaged
+    {
+        _gl.BindBuffer(target, bufferId);
+        fixed (T* buffer = values)
         {
-            _gl.BufferData(BufferTargetARB.ElementArrayBuffer,
-                (nuint)(indices.Length * sizeof(uint)),
-                buffer,
-                BufferUsageARB.StaticDraw);
+            _gl.BufferData(target, (nuint)(values.Length * sizeof(T)), buffer, BufferUsageARB.StaticDraw);
         }
+    }
 
+    void SetupQuadAttributes()
+    {
         _gl.EnableVertexAttribArray(0);
         _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 4 * sizeof(float), 0);
-
         _gl.EnableVertexAttribArray(1);
         _gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, 4 * sizeof(float), 2 * sizeof(float));
-
         _gl.BindVertexArray(0);
     }
 
     /// <inheritdoc/>
-    public unsafe void Render(Action<SKCanvas> draw)
+    public void Render(Action<SKCanvas> draw)
     {
         if (_gpu is not null)
         {
@@ -157,18 +158,30 @@ public class CanvasRenderer : ICanvasRenderer
             return;
         }
 
-        if (_canvas == null || _surface == null)
+        RenderRaster(draw);
+    }
+
+    void RenderRaster(Action<SKCanvas> draw)
+    {
+        if (_canvas is not { } canvas)
         {
             return;
         }
 
         // Clear canvas and draw using Skia
-        _canvas.Clear(SKColors.Black);
-        draw(_canvas);
-        _canvas.Flush();
+        canvas.Clear(SKColors.Black);
+        draw(canvas);
+        if (_canvas is { } current)
+        {
+            current.Flush();
+            UploadRaster();
+        }
+    }
 
+    unsafe void UploadRaster()
+    {
         // The surface is read in place; it is not drawn again until the upload below has consumed it.
-        using var pixels = _surface.PeekPixels();
+        using var pixels = _surface?.PeekPixels();
         if (pixels == null)
         {
             return;
@@ -197,7 +210,7 @@ public class CanvasRenderer : ICanvasRenderer
     /// <inheritdoc/>
     public void Resize(int width, int height)
     {
-        if (width <= 0 || height <= 0 || (width == _width && height == _height))
+        if (!CanResize(width, height))
         {
             return;
         }
@@ -211,6 +224,13 @@ public class CanvasRenderer : ICanvasRenderer
             return;
         }
 
+        ResizeRaster(width, height);
+    }
+
+    bool CanResize(int width, int height) => Math.Min(width, height) > 0 && !(_width, _height).Equals((width, height));
+
+    void ResizeRaster(int width, int height)
+    {
         _surface?.Dispose();
         _surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888));
         _canvas = _surface?.Canvas;

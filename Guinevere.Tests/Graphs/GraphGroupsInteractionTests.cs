@@ -32,11 +32,13 @@ public sealed class GraphGroupsInteractionTests
         GraphPlaygroundInput.Submenu(harness, scene, 4, 1, 3);
         var inner = view.Editor.Document.ChildGroups(outer.Id).Single();
         Assert.Contains(member, inner.Nodes);
-        var innerRow = view.Editor.Document.Groups.OrderBy(static group => group.Title).ToList().IndexOf(inner) + 1;
+        var innerRow = view.Editor.Document.Groups.OrderBy(static group => group.Title, StringComparer.CurrentCulture)
+            .ToList().IndexOf(inner) + 1;
         GraphPlaygroundInput.Submenu(harness, scene, 4, innerRow, 4);
         Assert.Null(inner.Parent);
         view.Canvas.Navigation.Select(member.ToString());
-        var outerRow = view.Editor.Document.Groups.OrderBy(static group => group.Title).ToList().IndexOf(outer) + 1;
+        var outerRow = view.Editor.Document.Groups.OrderBy(static group => group.Title, StringComparer.CurrentCulture)
+            .ToList().IndexOf(outer) + 1;
         GraphPlaygroundInput.Submenu(harness, scene, 4, outerRow, 2);
         Assert.Equal(outer.Id, view.Editor.Document.GroupOf(member));
         GraphPlaygroundInput.Menu(harness, scene, 4, 3);

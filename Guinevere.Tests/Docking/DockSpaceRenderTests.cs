@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Docking;
@@ -62,12 +63,12 @@ public class DockSpaceRenderTests
         using var h = new FrameHarness();
         var active = "scene";
         string? closed = null;
-        var changed = false;
+        var changed = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             var strip = gui.TabStrip(ref active, tabs => tabs.Tab("Scene", key: "scene", closable: true,
                 modified: true, onClose: () => closed = "scene"), id: "tabstrip");
-            changed |= strip.Changed;
+            changed.Value |= strip.Changed;
         }
 
         h.Frame(Draw);
@@ -75,11 +76,11 @@ public class DockSpaceRenderTests
         h.Input.MoveTo(close.Center);
         h.Frame(Draw);
         h.Input.PressButton();
-        changed = false;
+        changed.Value = false;
         h.Frame(Draw);
         Assert.Equal("scene", closed);
         Assert.Equal("scene", active);
-        Assert.False(changed);
+        Assert.False(changed.Value);
     }
 
     const float SplitterThickness = 6f;

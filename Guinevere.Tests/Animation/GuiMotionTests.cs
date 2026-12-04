@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Animation;
@@ -10,12 +11,12 @@ public class GuiMotionTests
     public void SmoothdampFollowsOncePerFrame()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         var build = 0f;
         var value = 0f;
         void Draw(Gui gui)
         {
-            ref var smoothed = ref gui.Smoothdamp(target);
+            ref var smoothed = ref gui.Smoothdamp(target.Value);
             if (gui.Pass == Pass.Pass1Build)
             {
                 build = smoothed;
@@ -30,7 +31,7 @@ public class GuiMotionTests
 
         harness.Frame(Draw);
         Assert.Equal(0f, value);
-        target = 10f;
+        target.Value = 10f;
         harness.Frame(Draw);
         Assert.InRange(value, 0.1f, 9.9f);
         var previous = value;
@@ -39,7 +40,7 @@ public class GuiMotionTests
 
         harness.Frame(gui =>
         {
-            ref var smoothed = ref gui.Smoothdamp(target, id: "shared");
+            ref var smoothed = ref gui.Smoothdamp(target.Value, id: "shared");
             if (gui.Pass == Pass.Pass1Build)
             {
                 smoothed = 3f;
@@ -61,8 +62,8 @@ public class GuiMotionTests
         var vector = Vector2.Zero;
         var color = Color.Black;
         var angle = 0f;
-        var angleTarget = 0.1f;
-        var far = false;
+        var angleTarget = new StrongBox<float>(0.1f);
+        var far = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             foreach (var item in targets.Keys)
@@ -70,15 +71,15 @@ public class GuiMotionTests
                 using var key = gui.ItemKey(item);
                 values[item] = gui.Smoothdamp(targets[item]);
             }
-            vector = gui.Smoothdamp(far ? new Vector2(10, 20) : Vector2.Zero);
-            color = gui.SmoothdampColor(far ? Color.White : Color.Black);
-            angle = gui.SmoothdampAngle(angleTarget);
+            vector = gui.Smoothdamp(far.Value ? new Vector2(10, 20) : Vector2.Zero);
+            color = gui.SmoothdampColor(far.Value ? Color.White : Color.Black);
+            angle = gui.SmoothdampAngle(angleTarget.Value);
         }
 
         harness.Frame(Draw);
         Assert.Equal((0f, 100f), (values[1], values[2]));
-        far = true;
-        angleTarget = MathF.Tau - 0.1f;
+        far.Value = true;
+        angleTarget.Value = MathF.Tau - 0.1f;
         for (var i = 0; i < 3; i++)
         {
             harness.Frame(Draw);
@@ -104,12 +105,12 @@ public class GuiMotionTests
     public void AnimateSpringOvershoots()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         var peak = 0f;
         var value = 0f;
-        void Draw(Gui gui) => value = gui.AnimateSpring(target, 20f, 0.2f);
+        void Draw(Gui gui) => value = gui.AnimateSpring(target.Value, 20f, 0.2f);
         harness.Frame(Draw);
-        target = 1f;
+        target.Value = 1f;
         for (var i = 0; i < 60; i++)
         {
             harness.Frame(Draw);
@@ -123,22 +124,22 @@ public class GuiMotionTests
     public void AnimateFloatInterruptsContinuously()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         var value = 0f;
         var color = Color.Black;
         void Draw(Gui gui)
         {
-            value = gui.AnimateFloat(target, 0.16f, Easing.Linear);
-            color = gui.AnimateColor(target > 0f ? Color.White : Color.Black, 0.16f);
+            value = gui.AnimateFloat(target.Value, 0.16f, Easing.Linear);
+            color = gui.AnimateColor(target.Value > 0f ? Color.White : Color.Black, 0.16f);
         }
 
         harness.Frame(Draw);
-        target = 100f;
+        target.Value = 100f;
         harness.Frame(Draw);
         harness.Frame(Draw);
         Assert.Equal(10f, value, 1);
         Assert.InRange(color.R, (byte)1, (byte)254);
-        target = 0f;
+        target.Value = 0f;
         harness.Frame(Draw);
         Assert.Equal(10f, value, 1);
         harness.Frame(Draw);
@@ -157,20 +158,20 @@ public class GuiMotionTests
     public void ReduceMotionJumpsAndClearForgets()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         (float Damp, float Tween, float Spring, float Bool) values = default;
-        void Draw(Gui gui) => values = (gui.Smoothdamp(target), gui.AnimateFloat(target, 1f),
-            gui.AnimateSpring(target, 5f, 0.5f), gui.AnimateBool01(target > 0f, 1f, Easing.Linear));
+        void Draw(Gui gui) => values = (gui.Smoothdamp(target.Value), gui.AnimateFloat(target.Value, 1f),
+            gui.AnimateSpring(target.Value, 5f, 0.5f), gui.AnimateBool01(target.Value > 0f, 1f, Easing.Linear));
 
         harness.Frame(Draw);
         harness.Gui.ReduceMotion = true;
-        target = 1f;
+        target.Value = 1f;
         harness.Frame(Draw);
         Assert.Equal((1f, 1f, 1f, 1f), values);
 
         harness.Gui.ReduceMotion = false;
         harness.Gui.ClearAnimations();
-        target = 5f;
+        target.Value = 5f;
         harness.Frame(Draw);
         Assert.Equal((5f, 5f, 5f, 1f), values);
     }

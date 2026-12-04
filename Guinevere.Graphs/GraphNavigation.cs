@@ -135,7 +135,7 @@ public sealed class GraphNavigation
         candidate.Role is GraphElementRole.Node or GraphElementRole.Group && candidate.Enabled && candidate.Key != currentKey;
 
     static bool IsBetterCandidate(GraphElementView candidate, GraphElementView? best, double distance, double score) =>
-        double.IsFinite(distance) && (distance < score || distance == score && best is not null
+        double.IsFinite(distance) && (distance < score || distance.Equals(score) && best is not null
             && string.CompareOrdinal(candidate.Key, best.Key) < 0);
 
     /// <summary>Moves through an owning node's ports in adapter order, wrapping within that node.</summary>

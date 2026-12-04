@@ -43,7 +43,7 @@ public sealed class Selector
         {
             if (token == ">")
             {
-                if (parts.Count == 0 || relation == Combinator.Child)
+                if (IsMisplacedChild(parts.Count, relation))
                 {
                     throw new FormatException($"Malformed child combinator in '{text}'");
                 }
@@ -51,15 +51,12 @@ public sealed class Selector
                 relation = Combinator.Child;
                 continue;
             }
-            if (parts.Count > 0 && relation == Combinator.None)
-            {
-                relation = Combinator.Descendant;
-            }
 
+            relation = Relate(parts.Count, relation);
             parts.Add(ParsePart(token, relation, text));
             relation = Combinator.None;
         }
-        if (parts.Count == 0 || relation != Combinator.None)
+        if (!IsComplete(parts.Count, relation))
         {
             throw new FormatException($"Malformed selector '{text}'");
         }
@@ -79,30 +76,28 @@ public sealed class Selector
         var ancestorIndex = 0;
         for (var partIndex = _parts.Length - 2; partIndex >= 0; partIndex--)
         {
-            var relation = _parts[partIndex + 1].Relation;
-            if (relation == Combinator.Child)
-            {
-                if (ancestorIndex >= ancestors.Count || !MatchesPart(_parts[partIndex], ancestors[ancestorIndex]))
-                {
-                    return false;
-                }
-
-                ancestorIndex++;
-                continue;
-            }
-            while (ancestorIndex < ancestors.Count && !MatchesPart(_parts[partIndex], ancestors[ancestorIndex]))
-            {
-                ancestorIndex++;
-            }
-
-            if (ancestorIndex >= ancestors.Count)
+            ancestorIndex = MatchAncestor(_parts[partIndex], _parts[partIndex + 1].Relation, ancestors, ancestorIndex);
+            if (ancestorIndex < 0)
             {
                 return false;
             }
-
-            ancestorIndex++;
         }
         return true;
+    }
+
+    /// <summary>Finds the ancestor a part matches from a position; returns the position after it, or -1 when none does.</summary>
+    static int MatchAncestor(Part part, Combinator relation, IReadOnlyList<StyleTarget> ancestors, int ancestorIndex)
+    {
+        if (relation == Combinator.Child)
+        {
+            return ancestorIndex < ancestors.Count && MatchesPart(part, ancestors[ancestorIndex]) ? ancestorIndex + 1 : -1;
+        }
+
+        while (ancestorIndex < ancestors.Count && !MatchesPart(part, ancestors[ancestorIndex]))
+        {
+            ancestorIndex++;
+        }
+        return ancestorIndex < ancestors.Count ? ancestorIndex + 1 : -1;
     }
 
     static Part ParsePart(string text, Combinator relation, string whole)
@@ -227,41 +222,29 @@ public sealed class Selector
         _ => StyleState.None,
     };
 
-    static bool MatchesPart(Part part, in StyleTarget target)
-    {
-        if ((target.State & part.State) != part.State)
-        {
-            return false;
-        }
+    static bool MatchesPart(Part part, in StyleTarget target) =>
+        (target.State & part.State) == part.State
+        && (part.Type is null or "*" || string.Equals(part.Type, target.Type, StringComparison.Ordinal))
+        && (part.Id is null || string.Equals(part.Id, target.Id, StringComparison.Ordinal))
+        && ContainsAll(part.Classes, target.Classes)
+        && ContainsAll(part.Modifiers, target.Modifiers);
 
-        if (part.Type is not (null or "*") && !string.Equals(part.Type, target.Type, StringComparison.Ordinal))
-        {
-            return false;
-        }
+    // A part that requires nothing matches any target, including one without a list.
+    static bool ContainsAll(string[] required, IReadOnlyList<string>? available) =>
+        required.Length == 0
+        || available is not null && required.All(item => available.Contains(item, StringComparer.Ordinal));
 
-        if (part.Id is not null && !string.Equals(part.Id, target.Id, StringComparison.Ordinal))
-        {
-            return false;
-        }
+    static bool IsMisplacedChild(int partCount, Combinator relation) => partCount == 0 || relation == Combinator.Child;
 
-        foreach (var cls in part.Classes)
-        {
-            if (!target.Classes.Contains(cls, StringComparer.Ordinal))
-            {
-                return false;
-            }
-        }
+    static bool IsComplete(int partCount, Combinator relation) => partCount > 0 && relation == Combinator.None;
 
-        foreach (var modifier in part.Modifiers)
-        {
-            if (target.Modifiers is null || !target.Modifiers.Contains(modifier, StringComparer.Ordinal))
-            {
-                return false;
-            }
-        }
+    /// <summary>A part after a plain gap is a descendant of the one before it; any other relation stands.</summary>
+    static Combinator Relate(int partCount, Combinator relation) =>
+        partCount > 0 && relation == Combinator.None ? Combinator.Descendant : relation;
 
-        return true;
-    }
+    /// <summary>Whether a character belongs to a token: anything but a space or a child marker, or any character inside an annotation.</summary>
+    static bool IsTokenCharacter(char character, int depth) =>
+        depth > 0 || (!char.IsWhiteSpace(character) && character != '>');
 
     static List<string> Tokenize(string text)
     {
@@ -270,21 +253,9 @@ public sealed class Selector
         var parentheses = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] == '(')
-            {
-                parentheses++;
-            }
-            else if (text[i] == ')')
-            {
-                parentheses--;
-            }
+            parentheses = AnnotationDepth(text, i, parentheses);
 
-            if (parentheses < 0)
-            {
-                throw new FormatException($"Unbalanced transition annotation in '{text}'");
-            }
-
-            if ((parentheses > 0 || !char.IsWhiteSpace(text[i])) && (parentheses > 0 || text[i] != '>'))
+            if (IsTokenCharacter(text[i], parentheses))
             {
                 if (start < 0)
                 {
@@ -310,6 +281,20 @@ public sealed class Selector
         }
 
         return tokens;
+    }
+
+    static int AnnotationDepth(string text, int index, int depth)
+    {
+        if (text[index] == '(')
+        {
+            depth++;
+        }
+        else if (text[index] == ')')
+        {
+            depth--;
+        }
+
+        return depth < 0 ? throw new FormatException($"Unbalanced transition annotation in '{text}'") : depth;
     }
 
     static int PopCount(StyleState state)

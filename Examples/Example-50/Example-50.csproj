@@ -13,13 +13,13 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="Backgrounds/*.png" />
-        <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="Controls_01.guinevere-badge.png" />
-        <InternalsVisibleTo Include="Guinevere.Tests" />
-        <ProjectReference Include="../../Guinevere/Guinevere.csproj" />
-        <ProjectReference Include="../../Guinevere.Excalibur/Guinevere.Excalibur.csproj" />
-        <ProjectReference Include="../../Guinevere.Excalibur.TextEditor/Guinevere.Excalibur.TextEditor.csproj" />
-        <ProjectReference Include="../../Guinevere.Styling/Guinevere.Styling.csproj" />
+        <EmbeddedResource Include="Backgrounds/*.png"/>
+        <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="Controls_01.guinevere-badge.png"/>
+        <InternalsVisibleTo Include="Guinevere.Tests"/>
+        <ProjectReference Include="../../Guinevere/Guinevere.csproj"/>
+        <ProjectReference Include="../../Guinevere.Excalibur/Guinevere.Excalibur.csproj"/>
+        <ProjectReference Include="../../Guinevere.Excalibur.TextEditor/Guinevere.Excalibur.TextEditor.csproj"/>
+        <ProjectReference Include="../../Guinevere.Styling/Guinevere.Styling.csproj"/>
     </ItemGroup>
 
 </Project>

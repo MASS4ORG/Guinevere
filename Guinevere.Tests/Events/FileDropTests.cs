@@ -35,8 +35,8 @@ public sealed class FileDropTests
         {
             using (gui.Node(200, 150, "folder").Enter())
             {
-                gui.On<FileDropEvent>(drop => calls.Add("capture"), capture: true);
-                gui.On<FileDropEvent>(drop => calls.Add("bubble"));
+                gui.On<FileDropEvent>(_ => calls.Add("capture"), capture: true);
+                gui.On<FileDropEvent>(_ => calls.Add("bubble"));
                 using (gui.Node(100, 100, "child").Enter())
                 {
                     gui.On<FileDropEvent>(drop =>

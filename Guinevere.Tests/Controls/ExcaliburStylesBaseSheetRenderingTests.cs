@@ -1,11 +1,22 @@
 using Autoformers;
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests.Controls;
 
 /// <summary>Exercises Excalibur controls with a compact standalone base that imports no shipped rules.</summary>
-public class ExcaliburStylesBaseSheetRenderingTests
+public class ExcaliburStylesBaseSheetRenderingTests : IDisposable
 {
+    readonly SKImage _image = CreateImage();
+
+    public void Dispose() => _image.Dispose();
+
+    static SKImage CreateImage()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(16, 16));
+        return surface.Snapshot();
+    }
+
     static readonly StyleSheet Base = StyleSheet.Parse("""
                                                        $base-background = #102030; $surface = #29445d; $surface-hover = #385570; $surface-active = #496681;
                                                        $popup = #1b354e; $border = #789abc; $border-active = #abcdef; $divider = #56789a;
@@ -68,13 +79,11 @@ public class ExcaliburStylesBaseSheetRenderingTests
         var files = new FileDialogState();
         var tabKey = "tab";
         var model = FormBuilder.Build(new FormSettings());
-        using var surface = SKSurface.Create(new SKImageInfo(16, 16));
-        using var image = surface.Snapshot();
         Action<Gui>[] controls =
         [
             g => g.Button("Button"),
             g => g.Button(Icon.FromGlyph("+")),
-            g => g.ImageButton(image, image, image),
+            g => g.ImageButton(_image, _image, _image),
             g => g.Checkbox(ref flag, "Checkbox"),
             g => g.RadioButton(ref index, 0, "Radio"),
             g => g.RadioGroup(ref index, [(0, "First"), (1, "Second")]),
@@ -173,12 +182,15 @@ public class ExcaliburStylesBaseSheetRenderingTests
     sealed class FormSettings
     {
         /// <summary>A boolean field rendered by the form's choice control.</summary>
+        [UsedImplicitly]
         public bool Enabled { get; set; } = true;
 
         /// <summary>A text field rendered by the form's input control.</summary>
+        [UsedImplicitly]
         public string Name { get; set; } = "Theme";
 
         /// <summary>A color field rendered by the form's color editor.</summary>
+        [UsedImplicitly]
         public Color Tint { get; set; } = Color.Red;
     }
 }

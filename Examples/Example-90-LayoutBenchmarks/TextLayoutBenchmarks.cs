@@ -28,7 +28,8 @@ static class TextLayoutBenchmarks
         {
             Scenario.Unique => $"Label {i}: a value with several words",
             Scenario.Unicode => "Latin e\u0301 — Ελληνικά — 漢字 — 🙂",
-            _ => "A label with several words to wrap",
+            Scenario.Repeated or Scenario.Width or Scenario.Font => "A label with several words to wrap",
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
         }).ToArray();
         var options = new TextLayoutOptions { WrapMode = TextWrapMode.None };
         var frame = 0;

@@ -32,36 +32,50 @@ sealed unsafe class SkiaGlTarget : IDisposable
     /// <c>GUINEVERE_RENDERER=raster</c> asks for CPU rasterization.
     /// </summary>
     /// <param name="getProcAddress">Looks up a GL entry point of the current context by name.</param>
-    public static SkiaGlTarget? TryCreate(Func<string, IntPtr> getProcAddress)
-    {
-        if (Environment.GetEnvironmentVariable("GUINEVERE_RENDERER") == "raster")
-        {
-            return null;
-        }
+    public static SkiaGlTarget? TryCreate(Func<string, IntPtr> getProcAddress) =>
+        RasterRequested() ? null : CreateOrNull(getProcAddress);
 
+    static bool RasterRequested() => Environment.GetEnvironmentVariable("GUINEVERE_RENDERER") == "raster";
+
+    static SkiaGlTarget? CreateOrNull(Func<string, IntPtr> getProcAddress)
+    {
         try
         {
-            var getIntegerv = getProcAddress("glGetIntegerv");
-            var getAttachment = getProcAddress("glGetFramebufferAttachmentParameteriv");
-            if (getIntegerv == IntPtr.Zero || getAttachment == IntPtr.Zero)
-            {
-                return null;
-            }
-            // GLX-based lookups return a stub for any name; a fake EGL query crashes Skia, which needs no EGL here.
-            using var glInterface = GRGlInterface.Create(name =>
-                name.StartsWith("egl", StringComparison.Ordinal) ? IntPtr.Zero : getProcAddress(name));
-            if (glInterface is null)
-            {
-                return null;
-            }
-
-            var context = GRContext.CreateGl(glInterface);
-            return context is null ? null : new SkiaGlTarget(context, getIntegerv, getAttachment);
+            return TryCreateOnContext(getProcAddress);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    static SkiaGlTarget? TryCreateOnContext(Func<string, IntPtr> getProcAddress)
+    {
+        var getIntegerv = getProcAddress("glGetIntegerv");
+        var getAttachment = getProcAddress("glGetFramebufferAttachmentParameteriv");
+        if (getIntegerv == IntPtr.Zero || getAttachment == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        return TryCreateWithProcAddresses(getProcAddress, getIntegerv, getAttachment);
+    }
+
+    static SkiaGlTarget? TryCreateWithProcAddresses(
+        Func<string, IntPtr> getProcAddress,
+        IntPtr getIntegerv,
+        IntPtr getAttachment)
+    {
+        // GLX-based lookups return a stub for any name; a fake EGL query crashes Skia, which needs no EGL here.
+        using var glInterface = GRGlInterface.Create(name =>
+            name.StartsWith("egl", StringComparison.Ordinal) ? IntPtr.Zero : getProcAddress(name));
+        if (glInterface is null)
+        {
+            return null;
+        }
+
+        var context = GRContext.CreateGl(glInterface);
+        return context is null ? null : new SkiaGlTarget(context, getIntegerv, getAttachment);
     }
 
     /// <summary>Wraps the default framebuffer at the new size, with its actual sample count and stencil depth.</summary>
@@ -89,16 +103,20 @@ sealed unsafe class SkiaGlTarget : IDisposable
             return;
         }
 
-        if (resetState || _resetState)
-        {
-            _context.ResetContext();
-        }
-
+        ResetIfNeeded(resetState);
         _resetState = false;
         var canvas = _surface.Canvas;
         canvas.Clear(clear);
         draw(canvas);
         _context.Flush();
+    }
+
+    void ResetIfNeeded(bool requested)
+    {
+        if (requested || _resetState)
+        {
+            _context.ResetContext();
+        }
     }
 
     /// <inheritdoc />

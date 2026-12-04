@@ -23,7 +23,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
     /// <summary>The second input.</summary>
     public static StableId BKey { get; } = Id(0x102);
     /// <summary>The interpolation factor of Lerp.</summary>
-    public static StableId TKey { get; } = Id(0x103);
+    public static StableId FactorKey { get; } = Id(0x103);
     /// <summary>The coordinates input of Checker.</summary>
     public static StableId UvKey { get; } = Id(0x104);
     /// <summary>A scalar constant.</summary>
@@ -55,7 +55,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
         [In(AKey, "color", ColorType), In(BKey, "factor", Scalar), Out(ColorType)]);
     /// <summary>Interpolates between two colors.</summary>
     public static NodeType Lerp { get; } = new(Id(0x207), "Lerp",
-        [In(AKey, "a", ColorType), In(BKey, "b", ColorType), In(TKey, "t", Scalar), Out(ColorType)]);
+        [In(AKey, "a", ColorType), In(BKey, "b", ColorType), In(FactorKey, "t", Scalar), Out(ColorType)]);
     /// <summary>The conversion the editor inserts between scalar outputs and color inputs.</summary>
     public static NodeType ScalarToColor { get; } = new(Id(0x208), "Scalar to color",
         [In(AKey, "scalar", Scalar), Out(ColorType)]);
@@ -64,6 +64,13 @@ public sealed partial class ShaderDomain : IPreviewDomain
     public ShaderDomain()
     {
         var registry = new GraphTypeRegistry();
+        RegisterTypes(registry);
+        Semantics = BuildSemantics();
+        Editor = new GraphEditor(new GraphDocument(registry), Semantics.Conversions, Semantics.Rules);
+    }
+
+    static void RegisterTypes(GraphTypeRegistry registry)
+    {
         foreach (var type in new[] { Scalar, ColorType, UvType })
         {
             registry.PortTypes.Register(type);
@@ -74,23 +81,27 @@ public sealed partial class ShaderDomain : IPreviewDomain
             registry.NodeTypes.Register(node);
         }
         DataflowNodes.Register(registry);
-        Semantics = new DataflowSemantics()
-            .AddValueType<float>(Scalar.Id)
-            .AddValueType<Rgba>(ColorType.Id)
-            .AddValueType<Uv>(UvType.Id)
-            .AddNode(ScalarConstant.Id, new DataflowNode(static c => c.Write(0, ((ScalarPayload)c.Payload!).Value)))
-            .AddNode(ColorConstant.Id, new DataflowNode(static c => c.Write(0, ((ColorPayload)c.Payload!).Value)))
-            .AddNode(TexCoord.Id, new DataflowNode(static c => c.Write(0, c.Evaluation.Get<Fragment>().Uv),
-                isVolatile: true, typeof(Fragment)))
-            .AddNode(Checker.Id, new DataflowNode(static c => c.Write(3,
-                CheckerColor(c.Read<Uv>(0), c.Read<Rgba>(1), c.Read<Rgba>(2), ((ScalarPayload)c.Payload!).Value))))
-            .AddNode(Multiply.Id, new DataflowNode(static c => c.Write(2, c.Read<Rgba>(0) * c.Read<Rgba>(1))))
-            .AddNode(ScaleColor.Id, new DataflowNode(static c => c.Write(2, c.Read<Rgba>(0) * c.Read<float>(1))))
-            .AddNode(Lerp.Id, new DataflowNode(static c =>
-                c.Write(3, Rgba.Lerp(c.Read<Rgba>(0), c.Read<Rgba>(1), c.Read<float>(2)))))
-            .AddConversionNode(ScalarToColor, new DataflowNode(static c => c.Write(1, Rgba.Splat(c.Read<float>(0)))));
-        Editor = new GraphEditor(new GraphDocument(registry), Semantics.Conversions, Semantics.Rules);
     }
+
+    static DataflowSemantics BuildSemantics() => AddColorNodes(AddSourceNodes(new DataflowSemantics()
+        .AddValueType<float>(Scalar.Id)
+        .AddValueType<Rgba>(ColorType.Id)
+        .AddValueType<Uv>(UvType.Id)));
+
+    static DataflowSemantics AddSourceNodes(DataflowSemantics semantics) => semantics
+        .AddNode(ScalarConstant.Id, new DataflowNode(static c => c.Write(0, ((ScalarPayload)c.Payload!).Value)))
+        .AddNode(ColorConstant.Id, new DataflowNode(static c => c.Write(0, ((ColorPayload)c.Payload!).Value)))
+        .AddNode(TexCoord.Id, new DataflowNode(static c => c.Write(0, c.Evaluation.Get<Fragment>().Uv),
+            isVolatile: true, typeof(Fragment)))
+        .AddNode(Checker.Id, new DataflowNode(static c => c.Write(3,
+            CheckerColor(c.Read<Uv>(0), c.Read<Rgba>(1), c.Read<Rgba>(2), ((ScalarPayload)c.Payload!).Value))));
+
+    static DataflowSemantics AddColorNodes(DataflowSemantics semantics) => semantics
+        .AddNode(Multiply.Id, new DataflowNode(static c => c.Write(2, c.Read<Rgba>(0) * c.Read<Rgba>(1))))
+        .AddNode(ScaleColor.Id, new DataflowNode(static c => c.Write(2, c.Read<Rgba>(0) * c.Read<float>(1))))
+        .AddNode(Lerp.Id, new DataflowNode(static c =>
+            c.Write(3, Rgba.Lerp(c.Read<Rgba>(0), c.Read<Rgba>(1), c.Read<float>(2)))))
+        .AddConversionNode(ScalarToColor, new DataflowNode(static c => c.Write(1, Rgba.Splat(c.Read<float>(0)))));
 
     /// <summary>The material's actual dataflow behaviors, conversion and validation rules.</summary>
     public DataflowSemantics Semantics { get; }
@@ -170,7 +181,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
         Connect(view, tintRead, DataflowNodes.ValueKey, tinted, BKey);
         Connect(view, tinted, OutKey, mix, AKey);
         Connect(view, grey, OutKey, mix, BKey);
-        Connect(view, amount, OutKey, mix, TKey);
+        Connect(view, amount, OutKey, mix, FactorKey);
         Connect(view, mix, OutKey, output, DataflowNodes.ResultKey);
         var conversion = view.Editor.Document.Nodes.Single(static node => node.TypeId == ScalarToColor.Id);
         view.SetPosition(conversion.Id, new GraphPoint(540, 330));

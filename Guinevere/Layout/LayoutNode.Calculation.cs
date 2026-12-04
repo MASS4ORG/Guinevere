@@ -95,28 +95,40 @@ public partial class LayoutNode
             _intrinsicWidthValid &= ChildWidthIsIntrinsic(child);
             _intrinsicHeightValid &= ChildHeightIsIntrinsic(child);
 
-            ref readonly var style = ref child.Style;
-            var childWidth = style.WidthIsFixed ? style.FixedWidth : child._intrinsicContentWidth;
-            if (style.HasWidthBounds)
-            {
-                childWidth = ClampPixels(childWidth, style.MinWidthPixels, style.MaxWidthPixels);
-            }
-
-            var childHeight = style.HeightIsFixed ? style.FixedHeight : child._intrinsicContentHeight;
-            if (style.HasHeightBounds)
-            {
-                childHeight = ClampPixels(childHeight, style.MinHeightPixels, style.MaxHeightPixels);
-            }
-
-            childWidth += child.HorizontalMargin;
-            childHeight += child.VerticalMargin;
-
+            var childWidth = ChildIntrinsicWidth(child);
+            var childHeight = ChildIntrinsicHeight(child);
             width = Style.Direction == Axis.Horizontal ? width + childWidth : Math.Max(width, childWidth);
             height = Style.Direction == Axis.Vertical ? height + childHeight : Math.Max(height, childHeight);
         }
 
         _intrinsicContentWidth = width + horizontalPadding;
         _intrinsicContentHeight = height + verticalPadding;
+    }
+
+    /// <summary>A child's width for its parent's intrinsic size: its fixed or content width, bounded, plus its margins.</summary>
+    static float ChildIntrinsicWidth(LayoutNode child)
+    {
+        ref readonly var style = ref child.Style;
+        var width = style.WidthIsFixed ? style.FixedWidth : child._intrinsicContentWidth;
+        if (style.HasWidthBounds)
+        {
+            width = ClampPixels(width, style.MinWidthPixels, style.MaxWidthPixels);
+        }
+
+        return width + child.HorizontalMargin;
+    }
+
+    /// <summary>A child's height for its parent's intrinsic size: its fixed or content height, bounded, plus its margins.</summary>
+    static float ChildIntrinsicHeight(LayoutNode child)
+    {
+        ref readonly var style = ref child.Style;
+        var height = style.HeightIsFixed ? style.FixedHeight : child._intrinsicContentHeight;
+        if (style.HasHeightBounds)
+        {
+            height = ClampPixels(height, style.MinHeightPixels, style.MaxHeightPixels);
+        }
+
+        return height + child.VerticalMargin;
     }
 
     /// <summary>Clamps a size by pixel bounds, a minimum winning when the bounds conflict.</summary>

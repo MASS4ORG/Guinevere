@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Guinevere;
 
 public static partial class ControlsExtensions
@@ -12,7 +14,7 @@ public static partial class ControlsExtensions
     /// unless the sheet sets one.
     /// </summary>
     static ControlNode ChoiceRow(Gui gui, string type, bool enabled, IReadOnlyList<string>? classes, string? id,
-        string filePath, int lineNumber)
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ExcaliburStyles.Ensure(gui);
         var spacing = gui.ControlStyle.Spacing;

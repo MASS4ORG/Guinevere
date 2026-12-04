@@ -9,7 +9,7 @@ public static partial class ControlsExtensions
     sealed class DialogState
     {
         /// <summary>The open flag, the opening-press guard and the laid-out size shared with other overlays.</summary>
-        public PopupBehavior Popup { get; } = new();
+        public PopupBehavior Behavior { get; } = new();
 
         public Vector2 DragOffset { get; set; }
         public bool IsDragging { get; set; }
@@ -76,7 +76,7 @@ public static partial class ControlsExtensions
         // meant for whatever is behind the dialog — not just the box itself.
         RenderOverlay(gui, isOpen, DialogZIndex, id + "/overlay");
 
-        var size = state.Popup.HasSize ? state.Popup.Size : fallback;
+        var size = state.Behavior.HasSize ? state.Behavior.Size : fallback;
         var position = DialogPosition(gui, state, size);
         HandleDialogDrag(gui, state, position, size.X, titleBarHeight, isOpen, draggable, showCloseButton);
 
@@ -137,7 +137,7 @@ public static partial class ControlsExtensions
     /// <summary>Stores the laid-out size for next frame's centering and asks for a frame when it changed.</summary>
     static void RecordDialogSize(Gui gui, DialogState state, LayoutNode dialogNode)
     {
-        if (state.Popup.RecordSize(new Vector2(dialogNode.Rect.W, dialogNode.Rect.H), 0.5f))
+        if (state.Behavior.RecordSize(new Vector2(dialogNode.Rect.W, dialogNode.Rect.H), 0.5f))
         {
             gui.RequestFrame();
         }
@@ -157,7 +157,7 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var popup = state.Popup;
+        var popup = state.Behavior;
         popup.CloseOnCancel = closeOnEscape;
         popup.CloseOnOutsidePress = closeOnClickOutside;
         popup.Sync(isOpen);
@@ -211,14 +211,14 @@ public static partial class ControlsExtensions
 
     static void DismissDialogOutside(Gui gui, DialogState state, ref bool isOpen, LayoutNode dialogNode)
     {
-        if (isOpen && state.Popup.DismissOutside(gui, dialogNode, includeChildOverlays: false))
+        if (isOpen && state.Behavior.DismissOutside(gui, dialogNode, includeChildOverlays: false))
         {
             isOpen = false;
         }
 
         if (gui.Pass == Pass.Pass2Render)
         {
-            state.Popup.ConsumeJustOpened();
+            state.Behavior.ConsumeJustOpened();
         }
     }
 
@@ -248,7 +248,7 @@ public static partial class ControlsExtensions
         }
 
         // The click that just opened the dialog is not also the click that starts dragging it.
-        if (state.Popup.JustOpened || !gui.Input.IsMouseButtonPressed(MouseButton.Left))
+        if (state.Behavior.JustOpened || !gui.Input.IsMouseButtonPressed(MouseButton.Left))
         {
             return;
         }

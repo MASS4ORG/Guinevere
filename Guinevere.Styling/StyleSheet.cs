@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using JetBrains.Annotations;
 
 namespace Guinevere;
 
@@ -104,6 +105,7 @@ public sealed class StyleSheet
     public IReadOnlyList<StyleDeferredConstruct> Deferred { get; }
 
     /// <summary>The options the sheet was parsed with.</summary>
+    [PublicAPI]
     public StyleSheetOptions Options { get; }
 
     internal bool HasInheritance =>

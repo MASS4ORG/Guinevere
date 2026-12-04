@@ -21,7 +21,7 @@ public class StyleTokensTests
         var gui = new Gui { Input = input };
         gui.StyleSheets.Add(StyleSheet.Parse(Sheet));
         setup?.Invoke(gui);
-        Color? result = null;
+        Color? result;
         gui.SetStage(Pass.Pass1Build);
         gui.BeginFrame(surface.Canvas);
         probe(gui);

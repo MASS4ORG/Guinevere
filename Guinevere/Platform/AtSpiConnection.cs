@@ -202,30 +202,45 @@ sealed partial class AtSpiConnection : IDisposable
     {
         if (Interlocked.Exchange(ref _pending, null) is { } frame)
         {
-            _origin = frame.Origin;
-            var next = frame.Elements.ToDictionary(static e => Path(e.Id), StringComparer.Ordinal);
-            next[Root] = _elements[Root];
-            next[Window] = _elements[Window] with { Bounds = frame.WindowBounds };
-            var previous = _elements;
-            _elements = next;
-            BuildChildren();
-            foreach (var (path, element) in next)
-            {
-                ApplyElement(path, element, previous);
-            }
-            foreach (var (path, element) in previous)
-            {
-                if (next.ContainsKey(path))
-                {
-                    continue;
-                }
-                RemoveElement(path, element, previous);
-            }
+            UpdateElements(frame);
         }
+
         while (_announcements.TryDequeue(out var announcement))
         {
-            var path = Path(announcement.Scope);
-            Emit(_elements.ContainsKey(path) ? path : Window, "Announcement", "", 2, Quote(announcement.Message));
+            EmitAnnouncement(announcement.Scope, announcement.Message);
+        }
+    }
+
+    void EmitAnnouncement(string scope, string message)
+    {
+        var path = Path(scope);
+        Emit(_elements.ContainsKey(path) ? path : Window, "Announcement", "", 2, Quote(message));
+    }
+
+    void UpdateElements(Frame frame)
+    {
+        _origin = frame.Origin;
+        var previous = _elements;
+        var next = frame.Elements.ToDictionary(static e => Path(e.Id), StringComparer.Ordinal);
+        next[Root] = previous[Root];
+        next[Window] = previous[Window] with { Bounds = frame.WindowBounds };
+        _elements = next;
+        BuildChildren();
+        foreach (var (path, element) in next)
+        {
+            ApplyElement(path, element, previous);
+        }
+        RemoveMissingElements(previous);
+    }
+
+    void RemoveMissingElements(Dictionary<string, AccessibilityElement> previous)
+    {
+        foreach (var (path, element) in previous)
+        {
+            if (!_elements.ContainsKey(path))
+            {
+                RemoveElement(path, element, previous);
+            }
         }
     }
 
@@ -251,28 +266,46 @@ sealed partial class AtSpiConnection : IDisposable
     {
         Emit(ParentPath(element, previous), "ChildrenChanged", "remove", -1, Reference(path));
         EmitCache("RemoveAccessible", Reference(path));
-        foreach (var registration in _registrations[path])
+        Unregister(_registrations[path]);
+        _registrations.Remove(path);
+    }
+
+    void Unregister(List<uint> registrations)
+    {
+        foreach (var registration in registrations)
         {
             g_dbus_connection_unregister_object(_connection, registration);
         }
-        _registrations.Remove(path);
     }
 
     void PublishChanges(string path, AccessibilityElement? old, AccessibilityElement element)
     {
         PublishFlags(path, old, element);
-        if (old is not null && old.Name != element.Name)
+        if (old is not null)
         {
-            Emit(path, "PropertyChange", "accessible-name", 0, Quote(element.Name));
+            PublishTextChange(path, "accessible-name", old.Name, element.Name);
+            PublishTextChange(path, "accessible-description", old.Description, element.Description);
         }
-        if (old is not null && old.Description != element.Description)
-        {
-            Emit(path, "PropertyChange", "accessible-description", 0, Quote(element.Description));
-        }
+
         PublishExpansion(path, old, element);
-        if (old is not null && old.Bounds != element.Bounds)
+        if (old is not null)
         {
-            var bounds = element.Bounds;
+            PublishBoundsChange(path, old.Bounds, element.Bounds);
+        }
+    }
+
+    void PublishTextChange(string path, string property, string previous, string current)
+    {
+        if (previous != current)
+        {
+            Emit(path, "PropertyChange", property, 0, Quote(current));
+        }
+    }
+
+    void PublishBoundsChange(string path, Rect previous, Rect bounds)
+    {
+        if (previous != bounds)
+        {
             Emit(path, "BoundsChanged", "", 0, $"({(int)bounds.X}, {(int)bounds.Y}, {(int)bounds.W}, {(int)bounds.H})");
         }
     }
@@ -399,22 +432,7 @@ sealed partial class AtSpiConnection : IDisposable
 
     void Close()
     {
-        if (_connection != 0)
-        {
-            foreach (var ids in _registrations.Values)
-            {
-                foreach (var id in ids)
-                {
-                    g_dbus_connection_unregister_object(_connection, id);
-                }
-            }
-            g_dbus_connection_close_sync(_connection, 0, out var error);
-            if (error != 0)
-            {
-                g_error_free(error);
-            }
-            g_object_unref(_connection);
-        }
+        CloseBus();
         if (_info != 0)
         {
             g_dbus_node_info_unref(_info);
@@ -423,6 +441,35 @@ sealed partial class AtSpiConnection : IDisposable
         {
             Marshal.FreeHGlobal(_vtable);
         }
+
+        ReleaseContext();
+        GC.KeepAlive(_method);
+        GC.KeepAlive(_property);
+        GC.KeepAlive(_setProperty);
+        GC.KeepAlive(_embedded);
+    }
+
+    void CloseBus()
+    {
+        if (_connection == 0)
+        {
+            return;
+        }
+
+        foreach (var ids in _registrations.Values)
+        {
+            Unregister(ids);
+        }
+        g_dbus_connection_close_sync(_connection, 0, out var error);
+        if (error != 0)
+        {
+            g_error_free(error);
+        }
+        g_object_unref(_connection);
+    }
+
+    void ReleaseContext()
+    {
         lock (_lifetime)
         {
             if (_context != 0)
@@ -432,10 +479,6 @@ sealed partial class AtSpiConnection : IDisposable
                 _context = 0;
             }
         }
-        GC.KeepAlive(_method);
-        GC.KeepAlive(_property);
-        GC.KeepAlive(_setProperty);
-        GC.KeepAlive(_embedded);
     }
 
     sealed record Frame(AccessibilityElement[] Elements, Vector2 Origin, Rect WindowBounds);

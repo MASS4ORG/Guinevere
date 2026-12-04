@@ -297,7 +297,7 @@ public abstract class TableTestBase
     {
         public List<float> TextSizes { get; } = [];
 
-        public string? Label => "icon";
+        public string Label => "icon";
 
         public void Build(Gui gui)
         {

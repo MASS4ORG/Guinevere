@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -101,7 +102,7 @@ public class GuiFillTests
             new FillOptions { Kind = FillKind.Radial, InnerRadius = 0.5f }));
         Assert.Equal(0, pixels.GetPixel(50, 50).Alpha);
         Assert.Equal(value == 0 ? 0 : 255, pixels.GetPixel(72, 28).Alpha);
-        Assert.Equal(value == 1 ? 255 : 0, pixels.GetPixel(28, 72).Alpha);
+        Assert.Equal(value >= 1 ? 255 : 0, pixels.GetPixel(28, 72).Alpha);
         Assert.Equal(0, pixels.GetPixel(11, 11).Alpha);
     }
 
@@ -124,16 +125,18 @@ public class GuiFillTests
     {
         using var maskSurface = SKSurface.Create(new SKImageInfo(80, 80));
         maskSurface.Canvas.Clear(SKColors.Transparent);
-        using var paint = new SKPaint { Color = new SKColor(255, 0, 0, 128) };
+        using var paint = new SKPaint();
+        paint.Color = new SKColor(255, 0, 0, 128);
         maskSurface.Canvas.DrawCircle(40, 40, 30, paint);
         using var mask = maskSurface.Snapshot();
+        var options = new FillOptions { Mask = mask, Color = Color.Blue };
         using var pixels = Render(gui =>
         {
-            gui.DrawFill(new Rect(10, 10, 80, 80), value, new FillOptions { Mask = mask, Color = Color.Blue });
+            gui.DrawFill(new Rect(10, 10, 80, 80), value, options);
             gui.DrawRect(new Rect(1, 1, 4, 4), Color.Red);
         });
         Assert.Equal(value == 0 ? 0 : 128, pixels.GetPixel(30, 50).Alpha);
-        Assert.Equal(value == 1 ? 128 : 0, pixels.GetPixel(70, 50).Alpha);
+        Assert.Equal(value >= 1 ? 128 : 0, pixels.GetPixel(70, 50).Alpha);
         Assert.Equal(0, pixels.GetPixel(11, 11).Alpha);
         Assert.Equal(SKColors.Red, pixels.GetPixel(2, 2));
     }
@@ -144,19 +147,21 @@ public class GuiFillTests
     {
         using var spriteSurface = SKSurface.Create(new SKImageInfo(20, 10));
         spriteSurface.Canvas.Clear(SKColors.Red);
-        using var paint = new SKPaint { Color = SKColors.White };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
         spriteSurface.Canvas.DrawRect(10, 0, 10, 10, paint);
         using var sprite = spriteSurface.Snapshot();
         using var builder = new SKPathBuilder();
         builder.AddCircle(50, 50, 30);
         using var shape = builder.Detach();
-        using var pixels = Render(gui => gui.DrawFill(new Rect(10, 10, 80, 80), 0.5f, new FillOptions
+        var options = new FillOptions
         {
             Sprite = sprite,
             Source = new Rect(10, 0, 10, 10),
             Shape = shape,
             Color = Color.Blue
-        }));
+        };
+        using var pixels = Render(gui => gui.DrawFill(new Rect(10, 10, 80, 80), 0.5f, options));
         Assert.Equal(SKColors.Blue, pixels.GetPixel(30, 50));
         Assert.Equal(0, pixels.GetPixel(70, 50).Alpha);
         Assert.Equal(0, pixels.GetPixel(11, 11).Alpha);
@@ -238,21 +243,21 @@ public class GuiFillTests
     public void SmoothingIsOptInAndSampledOncePerFrame()
     {
         using var harness = new FrameHarness();
-        var target = 0f;
+        var target = new StrongBox<float>(0f);
         var samples = new List<float>();
         void Draw(Gui gui)
         {
-            Assert.Equal(target, gui.AnimatedRange(target, id: "immediate").Value);
-            samples.Add(gui.AnimatedRange(target, duration: 1f, id: "health").Value);
+            Assert.Equal(target.Value, gui.AnimatedRange(target.Value, id: "immediate").Value);
+            samples.Add(gui.AnimatedRange(target.Value, duration: 1f, id: "health").Value);
         }
         harness.Frame(Draw);
-        target = 1;
+        target.Value = 1;
         harness.Frame(Draw);
         harness.Frame(Draw, 0.2);
         Assert.Equal(samples[^1], samples[^2]);
         Assert.InRange(samples[^1], 0.001f, 0.999f);
         harness.Gui.ReduceMotion = true;
-        target = 0.5f;
+        target.Value = 0.5f;
         harness.Frame(Draw);
         Assert.Equal(0.5f, samples[^1]);
     }
@@ -347,9 +352,10 @@ public class GuiFillTests
         using var surface = SKSurface.Create(new SKImageInfo(10, 10));
         surface.Canvas.Clear(SKColors.Lime);
         using var sprite = surface.Snapshot();
+        var spriteOptions = new FillOptions { Sprite = sprite };
         using var pixels = Render(gui =>
         {
-            gui.DrawFill(new Rect(10, 10, 40, 20), 1, new FillOptions { Sprite = sprite });
+            gui.DrawFill(new Rect(10, 10, 40, 20), 1, spriteOptions);
             gui.DrawFill(new Rect(10, 50, 80, 20), 1,
                 new FillOptions { Kind = FillKind.Segmented, Segments = 0, Gap = -2 });
         });
@@ -413,7 +419,8 @@ public class GuiFillTests
     {
         using var surface = SKSurface.Create(new SKImageInfo(24, 12));
         surface.Canvas.Clear(SKColors.Red);
-        using var paint = new SKPaint { Color = SKColors.White };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
         surface.Canvas.DrawRect(4, 2, 12, 8, paint);
         paint.Color = SKColors.Lime;
         surface.Canvas.DrawRect(6, 4, 8, 4, paint);
@@ -422,15 +429,16 @@ public class GuiFillTests
         paint.Color = SKColors.Yellow;
         surface.Canvas.DrawRect(14, 8, 2, 2, paint);
         using var sprite = surface.Snapshot();
-        using var pixels = Render(gui => gui.DrawFill(new Rect(10, 10, 80, 40), value, new FillOptions
+        var options = new FillOptions
         {
             Sprite = sprite,
             Source = new Rect(4, 2, 12, 8),
             SpriteBorder = new Insets(2)
-        }));
+        };
+        using var pixels = Render(gui => gui.DrawFill(new Rect(10, 10, 80, 40), value, options));
         Assert.Equal(SKColors.Blue, pixels.GetPixel(10, 10));
         Assert.Equal(SKColors.Lime, pixels.GetPixel(30, 25));
-        if (value == 1)
+        if (value >= 1)
         {
             Assert.Equal(SKColors.Yellow, pixels.GetPixel(89, 49));
         }
@@ -447,9 +455,9 @@ public class GuiFillTests
         using var surface = SKSurface.Create(new SKImageInfo(8, 8));
         surface.Canvas.Clear(SKColors.Blue);
         using var sprite = surface.Snapshot();
+        var options = new FillOptions { Sprite = sprite, SpriteBorder = new Insets(4) };
         using var pixels = Render(gui =>
         {
-            var options = new FillOptions { Sprite = sprite, SpriteBorder = new Insets(4) };
             gui.DrawFill(new Rect(10, 10, 1, 1), 1, options);
             gui.DrawFill(new Rect(20, 20, 40, 40), 1, options);
         });

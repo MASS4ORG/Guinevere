@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Shared;
 
 /// <summary>Draws the shared demo header with the badge embedded in the example assembly.</summary>
@@ -41,6 +43,7 @@ static class Common
         }
     }
 
+    [UsedImplicitly]
     public static Action<bool>? ThemeCallback { get; set; }
 
     static Bitmap LoadBadge()

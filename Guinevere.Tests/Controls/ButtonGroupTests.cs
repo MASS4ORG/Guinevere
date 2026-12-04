@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -97,9 +98,10 @@ public sealed class ButtonGroupTests
         using var h = new FrameHarness();
         var selected = 0;
         var icon = Icon.FromGlyph("+").Labeled("Add");
+        var gui = h.Gui;
         ButtonGroupItem[] items =
         [
-            "Text", icon, Content.Row(icon, "Both"), new(Content.Build(() => h.Gui.Node(10, 10)), Id: "custom")
+            "Text", icon, Content.Row(icon, "Both"), new(Content.Build(() => gui.Node(10, 10)), Id: "custom")
         ];
         h.Frame(g => g.ButtonGroup(ref selected, items));
 
@@ -115,21 +117,22 @@ public sealed class ButtonGroupTests
     {
         using var h = new FrameHarness();
         var selected = 0;
-        bool clicked = false, changed = false;
+        var clicked = new StrongBox<bool>(false);
+        var changed = new StrongBox<bool>(false);
         void Draw(Gui g)
         {
             var node = g.ButtonGroup(ref selected, Three);
-            clicked |= node.Clicked;
-            changed |= node.Changed;
+            clicked.Value |= node.Clicked;
+            changed.Value |= node.Changed;
         }
 
         h.Frame(Draw);
         h.Click(Draw, Item(h, 2).Center);
-        Assert.Equal((2, true, true), (selected, clicked, changed));
+        Assert.Equal((2, true, true), (selected, clicked.Value, changed.Value));
 
-        (clicked, changed) = (false, false);
+        (clicked.Value, changed.Value) = (false, false);
         h.Click(Draw, Item(h, 2).Center);
-        Assert.Equal((2, true, false), (selected, clicked, changed));
+        Assert.Equal((2, true, false), (selected, clicked.Value, changed.Value));
     }
 
     /// <summary>Only the selected item matches <c>:checked</c>, and a negative selection checks none.</summary>
@@ -137,12 +140,12 @@ public sealed class ButtonGroupTests
     public void SingleModeMarksTheSelectedItemChecked()
     {
         using var h = new FrameHarness();
-        var selected = 1;
-        void Draw(Gui g) => g.ButtonGroup(ref selected, Three);
+        var selected = new StrongBox<int>(1);
+        void Draw(Gui g) => g.ButtonGroup(ref selected.Value, Three);
 
         h.Frame(Draw);
         Assert.Equal([false, true, false], Group(h).Children.Select(static i => HasChecked(i)));
-        selected = -1;
+        selected.Value = -1;
         h.Frame(Draw);
         Assert.All(Group(h).Children, static item => Assert.False(HasChecked(item)));
     }
@@ -196,8 +199,8 @@ public sealed class ButtonGroupTests
     {
         using var h = new FrameHarness();
         var selected = 0;
-        var enabled = true;
-        void Draw(Gui g) => g.ButtonGroup(ref selected, MiddleDisabled, enabled: enabled);
+        var enabled = new StrongBox<bool>(true);
+        void Draw(Gui g) => g.ButtonGroup(ref selected, MiddleDisabled, enabled: enabled.Value);
 
         h.Frame(Draw);
         h.Click(Draw, Item(h, 1).Center);
@@ -206,7 +209,7 @@ public sealed class ButtonGroupTests
         h.Click(Draw, Item(h, 2).Center);
         Assert.Equal(2, selected);
 
-        enabled = false;
+        enabled.Value = false;
         h.Frame(Draw);
         h.Click(Draw, Item(h, 0).Center);
         Assert.Equal(2, selected);

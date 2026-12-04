@@ -104,25 +104,15 @@ public unsafe partial class GuiWindow
         }
     }
 
-    bool TryMoveX11(Vector2 position)
+    void TryMoveX11(Vector2 position)
     {
-        if (!OperatingSystem.IsLinux())
+        if (CanMoveX11)
         {
-            return false;
+            X11WindowPosition.TrySet(GLFW.GetX11Display(), GLFW.GetX11Window(WindowPtr), position);
         }
-
-        return TryMoveOnX11(position);
     }
 
-    bool TryMoveOnX11(Vector2 position)
-    {
-        if (!CanMove)
-        {
-            return false;
-        }
-
-        return X11WindowPosition.TrySet(GLFW.GetX11Display(), GLFW.GetX11Window(WindowPtr), position);
-    }
+    bool CanMoveX11 => OperatingSystem.IsLinux() && CanMove;
 
     /// <inheritdoc />
     public bool TryBeginMove()

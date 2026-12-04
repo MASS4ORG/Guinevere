@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -38,11 +39,11 @@ public class GuiTextLayoutTests
     public void FillWidthTextReflowsInTheFrameItsWidthChanges()
     {
         using var harness = new FrameHarness();
-        var width = 300f;
+        var width = new StrongBox<float>(300f);
         RichTextResult result = default;
         void Draw(Gui gui)
         {
-            using (gui.Node(width, 400).Enter())
+            using (gui.Node(width.Value, 400).Enter())
             {
                 result = gui.DrawRichText(Sentence, TextLayoutOptions.FillWidth, 14);
             }
@@ -50,7 +51,7 @@ public class GuiTextLayoutTests
 
         harness.Frame(Draw);
         var wide = result.Layout;
-        width = 120f;
+        width.Value = 120f;
         harness.Frame(Draw);
 
         Assert.True(result.Layout.Lines.Count > wide.Lines.Count);

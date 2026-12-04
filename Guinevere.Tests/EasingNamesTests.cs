@@ -3,6 +3,16 @@ namespace Guinevere.Tests;
 /// <summary>Checks easings.net aliases, CSS keywords and <c>cubic-bezier()</c> parsing.</summary>
 public class EasingNamesTests
 {
+    /// <summary>Spring easing clamps its endpoints and only overshoots under light damping.</summary>
+    [Fact]
+    public void SpringOvershootsOnlyWithLightDamping()
+    {
+        Assert.Equal(0f, Easing.Spring(-1));
+        Assert.Equal(1f, Easing.Spring(2));
+        Assert.True(Easing.Spring(0.2f, dampingRatio: 0.2f) > 1f);
+        Assert.InRange(Easing.Spring(0.2f, dampingRatio: 1f), 0f, 1f);
+    }
+
     /// <summary>Every alias evaluates like the function it names.</summary>
     [Fact]
     public void AliasesMatchTheirFunctions()

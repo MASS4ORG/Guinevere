@@ -30,9 +30,7 @@ public readonly struct BarBand
         float gap = 0, float topInset = 0)
     {
         bounds = default;
-        if (gui.Pass != Pass.Pass2Render || !double.IsFinite(value) || value <= 0 ||
-            !double.IsFinite(maximum) || maximum <= 0 || !float.IsFinite(gap) || gap < 0 ||
-            !float.IsFinite(topInset) || topInset < 0)
+        if (!HasValidBarInput(gui, value, maximum, gap, topInset))
         {
             return false;
         }
@@ -47,6 +45,15 @@ public readonly struct BarBand
         gui.DrawRect(bounds, color);
         return true;
     }
+
+    static bool HasValidBarInput(Gui gui, double value, double maximum, float gap, float topInset) =>
+        gui.Pass == Pass.Pass2Render && ValidBarScale(value, maximum) && ValidBarSpacing(gap, topInset);
+
+    static bool ValidBarScale(double value, double maximum) =>
+        double.IsFinite(value) && value > 0 && double.IsFinite(maximum) && maximum > 0;
+
+    static bool ValidBarSpacing(float gap, float topInset) =>
+        float.IsFinite(gap) && gap >= 0 && float.IsFinite(topInset) && topInset >= 0;
 
     /// <summary>Returns the source index in the slot under the pointer, or -1.</summary>
     public int HitTest(Vector2 pointer)

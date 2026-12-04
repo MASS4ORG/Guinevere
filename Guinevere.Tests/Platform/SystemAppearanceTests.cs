@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Platform;
@@ -102,17 +103,17 @@ public class SystemAppearanceTests
     [Fact]
     public void MonitorRaisesChangedOnDifferences()
     {
-        var current = new SystemAppearance(ColorScheme.Light);
-        using var monitor = new SystemAppearanceMonitor(() => current);
+        var current = new StrongBox<SystemAppearance>(new(ColorScheme.Light));
+        using var monitor = new SystemAppearanceMonitor(() => current.Value);
         var raised = new List<SystemAppearance>();
         monitor.Changed += raised.Add;
 
         monitor.Refresh();
-        current = new SystemAppearance(ColorScheme.Dark, Color.Red);
+        current.Value = new SystemAppearance(ColorScheme.Dark, Color.Red);
         monitor.Refresh();
 
-        Assert.Equal([current], raised);
-        Assert.Equal(current, monitor.Appearance);
+        Assert.Equal([current.Value], raised);
+        Assert.Equal(current.Value, monitor.Appearance);
     }
 
     /// <summary>A failing reader counts as no preference instead of throwing.</summary>
@@ -127,13 +128,13 @@ public class SystemAppearanceTests
     [Fact]
     public async Task MonitorPolls()
     {
-        var current = SystemAppearance.NoPreference;
-        using var monitor = new SystemAppearanceMonitor(() => current, TimeSpan.FromMilliseconds(10));
+        var current = new StrongBox<SystemAppearance>(SystemAppearance.NoPreference);
+        using var monitor = new SystemAppearanceMonitor(() => current.Value, TimeSpan.FromMilliseconds(10));
         var changed = new TaskCompletionSource<SystemAppearance>();
         monitor.Changed += value => changed.TrySetResult(value);
-        current = new SystemAppearance(ColorScheme.Dark);
+        current.Value = new SystemAppearance(ColorScheme.Dark);
 
-        Assert.Equal(current, await changed.Task.WaitAsync(TimeSpan.FromSeconds(5),
+        Assert.Equal(current.Value, await changed.Task.WaitAsync(TimeSpan.FromSeconds(5),
             TestContext.Current.CancellationToken));
     }
 
@@ -171,8 +172,8 @@ public class SystemAppearanceTests
     public void ExcaliburFollowsTheSystemAppearance()
     {
         using var harness = new FrameHarness();
-        var current = new SystemAppearance(ColorScheme.Light, Color.ParseHex("#ff0000"));
-        using var monitor = new SystemAppearanceMonitor(() => current);
+        var current = new StrongBox<SystemAppearance>(new(ColorScheme.Light, Color.ParseHex("#ff0000")));
+        using var monitor = new SystemAppearanceMonitor(() => current.Value);
         harness.Gui.Platform.Register<IAppearanceCapability>(monitor);
         Color accent = default;
         harness.Frame(g =>
@@ -184,7 +185,7 @@ public class SystemAppearanceTests
         Assert.Contains(ExcaliburStyles.Light, harness.Gui.StyleSheets);
         Assert.Equal(Color.ParseHex("#ff0000"), accent);
 
-        current = SystemAppearance.NoPreference;
+        current.Value = SystemAppearance.NoPreference;
         monitor.Refresh();
         harness.Frame(g => ExcaliburStyles.FollowSystemAppearance(g));
         Assert.DoesNotContain(ExcaliburStyles.Light, harness.Gui.StyleSheets);

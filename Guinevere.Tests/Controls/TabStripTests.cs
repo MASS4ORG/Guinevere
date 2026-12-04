@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -11,12 +12,12 @@ public class TabStripTests
     {
         using var h = new FrameHarness();
         var active = "one";
-        var changed = false;
+        var changed = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             var strip = gui.TabStrip(ref active, tabs => tabs.Tab("One", key: "one").Tab("Two", key: "two"),
                 id: "tabs");
-            changed |= strip.Changed;
+            changed.Value |= strip.Changed;
         }
 
         h.Frame(Draw);
@@ -25,16 +26,16 @@ public class TabStripTests
         h.Frame(Draw);
 
         h.Input.PressButton();
-        changed = false;
+        changed.Value = false;
         h.Frame(Draw);
         Assert.Equal("two", active);
-        Assert.True(changed);
+        Assert.True(changed.Value);
 
         h.Input.ReleaseButton();
-        changed = false;
+        changed.Value = false;
         h.Frame(Draw);
         Assert.Equal("two", active);
-        Assert.False(changed);
+        Assert.False(changed.Value);
     }
 
     /// <summary>A closable tab with an <c>onClose</c> calls it once and stays built, so the caller removes it.</summary>
@@ -86,6 +87,34 @@ public class TabStripTests
         var withIcon = TabWidth(static tabs => tabs.Tab(Content.Row(Icon.FromGlyph("+"), "Text"), key: "text"));
 
         Assert.True(withIcon > plain, $"icon tab {withIcon} should be wider than text-only tab {plain}");
+    }
+
+    /// <summary>The previous arrow returns to the earlier page after advancing through overflowing tabs.</summary>
+    [Fact]
+    public void ClickingPreviousArrowReturnsToEarlierPage()
+    {
+        using var h = new FrameHarness(width: 260);
+        string? active = null;
+        void Draw(Gui gui) => gui.TabStrip(ref active, tabs =>
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                tabs.Tab($"Tab {i}", key: $"tab-{i}");
+            }
+        }, id: "tabs");
+
+        h.Frame(Draw);
+        h.Frame(Draw);
+        var next = h.Gui.RootNode!.FindChildById("tabs/next");
+        Assert.NotNull(next);
+        h.Click(Draw, FrameHarness.Center(next));
+        Assert.Null(h.Gui.RootNode!.FindChildById("tabs/tab-0"));
+
+        var previous = h.Gui.RootNode.FindChildById("tabs/previous");
+        Assert.NotNull(previous);
+        h.Click(Draw, FrameHarness.Center(previous));
+
+        Assert.NotNull(h.Gui.RootNode!.FindChildById("tabs/tab-0"));
     }
 
     static float TabWidth(Action<TabBuilder> build)

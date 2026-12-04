@@ -8,10 +8,10 @@ namespace Guinevere.Tests.Controls;
 /// </summary>
 public class ListTableSourceTests
 {
-    static readonly TableColumn<Item> Name = TableColumn<Item>.Of("Name", static item => item.Name);
-    static readonly TableColumn<Item> Category = TableColumn<Item>.Of("Category", static item => item.Category);
-    static readonly TableColumn<Item> Size = TableColumn<Item>.Of("Size", static item => item.Size);
-    static readonly TableColumn<Item> Opaque = TableColumn<Item>.Of("Opaque", static item => item.Opaque);
+    static readonly TableColumn<Item> NameColumn = TableColumn<Item>.Of("Name", static item => item.Name);
+    static readonly TableColumn<Item> CategoryColumn = TableColumn<Item>.Of("Category", static item => item.Category);
+    static readonly TableColumn<Item> SizeColumn = TableColumn<Item>.Of("Size", static item => item.Size);
+    static readonly TableColumn<Item> OpaqueColumn = TableColumn<Item>.Of("Opaque", static item => item.Opaque);
     static readonly TableColumn<Item> Whole = TableColumn<Item>.Row("Whole");
 
     static long _frames;
@@ -32,10 +32,10 @@ public class ListTableSourceTests
     {
         var source = Source([new(1, "b", "x", 3), new(2, "a", "x", 1), new(3, "c", "x", 2)]);
 
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
         Assert.Equal(["a", "b", "c"], Names(source));
 
-        Sort(source, new TableSort(Name, TableSortDirection.Descending));
+        Sort(source, new TableSort(NameColumn, TableSortDirection.Descending));
         Assert.Equal(["c", "b", "a"], Names(source));
     }
 
@@ -72,10 +72,11 @@ public class ListTableSourceTests
             new(4, "s", "a", 2), new(5, "t", "b", 2), new(6, "u", "a", 1)
         ]);
 
-        Sort(source, new TableSort(Category), new TableSort(Size, TableSortDirection.Descending), new TableSort(Name));
+        Sort(source, new TableSort(CategoryColumn), new TableSort(SizeColumn, TableSortDirection.Descending),
+            new TableSort(NameColumn));
         Assert.Equal(["q", "s", "u", "p", "t", "r"], Names(source));
 
-        Sort(source, new TableSort(Category), new TableSort(Size));
+        Sort(source, new TableSort(CategoryColumn), new TableSort(SizeColumn));
         Assert.Equal(["u", "q", "s", "r", "p", "t"], Names(source));
     }
 
@@ -83,7 +84,7 @@ public class ListTableSourceTests
     public void AnEmptyKeyListRestoresTheOriginalOrder()
     {
         var source = Source([new(1, "b", "x", 0), new(2, "a", "x", 0)]);
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
         Assert.Equal(["a", "b"], Names(source));
 
         Sort(source);
@@ -98,7 +99,7 @@ public class ListTableSourceTests
         var raised = 0;
         source.Invalidated += (_, _) => raised++;
 
-        source.ApplySort([new TableSort(Name)]);
+        source.ApplySort([new TableSort(NameColumn)]);
         source.Refresh();
         source.Replace([new Item(2, "b", "x", 0)]);
 
@@ -111,9 +112,9 @@ public class ListTableSourceTests
         var source = Source([new(1, "b", "x", 0), new(2, "a", "x", 0)]);
         var foreign = TableColumn<int>.Of("Foreign", static row => row);
 
-        Assert.Throws<ArgumentException>(() => source.ApplySort([new TableSort(Opaque)]));
+        Assert.Throws<ArgumentException>(() => source.ApplySort([new TableSort(OpaqueColumn)]));
         Assert.Throws<ArgumentException>(() => source.ApplySort([new TableSort(Whole)]));
-        Assert.Throws<ArgumentException>(() => source.ApplySort([new TableSort(Name), new TableSort(foreign)]));
+        Assert.Throws<ArgumentException>(() => source.ApplySort([new TableSort(NameColumn), new TableSort(foreign)]));
         Publish(source);
 
         Assert.Equal(["b", "a"], Names(source));
@@ -126,7 +127,7 @@ public class ListTableSourceTests
         var before = source.GetRowIdentity(0);
         Assert.Equal("b", source[0].Name);
 
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
 
         Assert.Equal("a", source[0].Name);
         Assert.Equal("20", source.GetRowIdentity(0).Key);
@@ -140,7 +141,7 @@ public class ListTableSourceTests
         var source = Source([new(1, "b", "x", 0), new(2, "a", "x", 0)]);
         Publish(source);
 
-        source.ApplySort([new TableSort(Name)]);
+        source.ApplySort([new TableSort(NameColumn)]);
         source.Replace([new Item(9, "z", "x", 0)]);
 
         Assert.Equal(2, source.RowCount);
@@ -170,7 +171,7 @@ public class ListTableSourceTests
     public void AReplacedListKeepsTheSortAndTheIdentitiesOfRowsThatSurvive()
     {
         var source = Source([new(1, "c", "x", 0), new(2, "a", "x", 0), new(3, "b", "x", 0)]);
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
         Assert.Equal("2", source.GetRowIdentity(0).Key);
 
         source.Replace([new Item(1, "c", "x", 0), new Item(2, "a2", "x", 0), new Item(3, "b", "x", 0), new Item(4, "d", "x", 0)]);
@@ -205,7 +206,7 @@ public class ListTableSourceTests
     {
         List<Item> rows = [new(1, "c", "x", 0), new(2, "a", "x", 0)];
         var source = new ListTableSource<Item>(rows, static item => item.Id.ToString());
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
 
         rows.Add(new(3, "b", "x", 0));
         Assert.Equal(2, source.RowCount);
@@ -220,7 +221,7 @@ public class ListTableSourceTests
     {
         var rows = new Item[] { new(1, "a", "x", 0), new(2, "b", "x", 0) };
         var source = new ListTableSource<Item>(rows, static item => item.Id.ToString());
-        Sort(source, new TableSort(Name));
+        Sort(source, new TableSort(NameColumn));
 
         rows[0] = rows[0] with { Name = "z" };
         source.Refresh();
@@ -256,10 +257,11 @@ public class ListTableSourceTests
             .ToArray();
         var source = new ListTableSource<Item>(rows, static item => item.Id.ToString());
 
-        Sort(source, new TableSort(Category), new TableSort(Size, TableSortDirection.Descending), new TableSort(Name));
+        Sort(source, new TableSort(CategoryColumn), new TableSort(SizeColumn, TableSortDirection.Descending),
+            new TableSort(NameColumn));
 
-        var expected = rows.OrderBy(static r => r.Category, Comparer<string>.Default)
-            .ThenByDescending(static r => r.Size).ThenBy(static r => r.Name, Comparer<string>.Default)
+        var expected = rows.OrderBy(static r => r.Category, StringComparer.Ordinal)
+            .ThenByDescending(static r => r.Size).ThenBy(static r => r.Name, StringComparer.Ordinal)
             .Select(static r => r.Id);
         Assert.Equal(expected, Enumerable.Range(0, source.RowCount).Select(i => source[i].Id));
     }
@@ -269,7 +271,7 @@ public class ListTableSourceTests
     {
         var rows = Enumerable.Range(0, 20_000).Select(static i => new Item(i, "n" + (i * 7919 % 1000), "c" + i % 9, i % 100)).ToArray();
         var source = new ListTableSource<Item>(rows, static item => item.Id.ToString());
-        TableSort[] keys = [new(Category), new(Size, TableSortDirection.Descending), new(Name)];
+        TableSort[] keys = [new(CategoryColumn), new(SizeColumn, TableSortDirection.Descending), new(NameColumn)];
         source.ApplySort(keys);
         Publish(source);
 
@@ -309,8 +311,8 @@ public class ListTableSourceTests
     /// <summary>A row; <see cref="Opaque"/> has no natural order.</summary>
     sealed record Item(int Id, string Name, string Category, int Size)
     {
-        public Unordered Opaque => new(Size);
+        public Unordered Opaque => default;
     }
 
-    readonly record struct Unordered(int Weight);
+    readonly record struct Unordered;
 }

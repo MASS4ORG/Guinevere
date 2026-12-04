@@ -22,9 +22,7 @@ public static class BarChart
         ReadOnlySpan<int> stacks, Span<BarChartRect> destination, float width, double baseline = 0,
         bool horizontal = false)
     {
-        if (!plot.IsValid || stacks.IsEmpty || (long)categories.Length * stacks.Length != values.Length ||
-            destination.Length < values.Length || !float.IsFinite(width) || width <= 0 || !double.IsFinite(baseline) ||
-            !AreValidStacks(stacks))
+        if (!CanProject(plot, categories, values, stacks, destination, width, baseline))
         {
             return 0;
         }
@@ -45,6 +43,12 @@ public static class BarChart
         }
         return count;
     }
+
+    static bool CanProject(CartesianPlot plot, ReadOnlySpan<double> categories, ReadOnlySpan<double> values,
+        ReadOnlySpan<int> stacks, Span<BarChartRect> destination, float width, double baseline) =>
+        plot.IsValid && !stacks.IsEmpty && (long)categories.Length * stacks.Length == values.Length &&
+        destination.Length >= values.Length && float.IsFinite(width) && width > 0 && double.IsFinite(baseline) &&
+        AreValidStacks(stacks);
 
     static bool AreValidStacks(ReadOnlySpan<int> stacks)
     {

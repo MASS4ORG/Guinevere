@@ -1,5 +1,6 @@
 using Autoformers;
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 using MASS4.Attributes;
 
 namespace Guinevere.Tests.Autoformers;
@@ -397,33 +398,39 @@ public class FormRendererTests
     static IEnumerable<LayoutNode> Walk(LayoutNode node) =>
         node.Children.SelectMany(Walk).Prepend(node);
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     enum Mode
     {
         Slow,
         [EnumLabel("Fast Mode")] Fast,
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     struct Bounds
     {
         public int Low { get; set; }
         public int High { get; set; }
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Inner
     {
         public int Value { get; set; }
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Named
     {
         public string Name { get; set; } = "";
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Broken
     {
         public string Name => throw new InvalidOperationException();
     }
 
+    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Settings
     {
         public bool Enabled { get; set; }

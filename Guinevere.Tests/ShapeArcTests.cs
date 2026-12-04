@@ -3,6 +3,29 @@ namespace Guinevere.Tests;
 /// <summary>Checks rounded arcs form a single filled lane without internal shadow seams.</summary>
 public class ShapeArcTests
 {
+    /// <summary>Equivalent pie turns cover the same quarter ring after wrapping.</summary>
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-270)]
+    [InlineData(450)]
+    public void PieWrapsEquivalentAngles(int turn)
+    {
+        var path = Shape.Pie(40, 10, null, Angle.Degrees(turn)).Path;
+        Assert.True(path.Contains(28, 28));
+        Assert.False(path.Contains(-28, 28));
+        Assert.False(path.Contains(0, 0));
+    }
+
+    /// <summary>An unspecified pie turn fills a complete ring.</summary>
+    [Fact]
+    public void PieDefaultsToACompleteRing()
+    {
+        var path = Shape.Pie(40, 10, Angle.Degrees(90)).Path;
+        Assert.True(path.Contains(28, 28));
+        Assert.True(path.Contains(-28, -28));
+        Assert.False(path.Contains(0, 0));
+    }
+
     /// <summary>A rounded quarter arc contains the whole lane and excludes the center.</summary>
     [Fact]
     public void ArcContainsLaneAndRoundedCaps()

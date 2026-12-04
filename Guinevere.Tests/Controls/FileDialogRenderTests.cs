@@ -15,7 +15,6 @@ public sealed class FileDialogRenderTests : IDisposable
     public void Dispose()
     {
         Directory.Delete(_root, recursive: true);
-        GC.SuppressFinalize(this);
     }
 
     [Theory]
@@ -102,8 +101,12 @@ public sealed class FileDialogRenderTests : IDisposable
         using var harness = new FrameHarness(1000, 700);
         var state = new FileDialogState();
         await state.OpenAsync(
-            new FileDialogRequest { Mode = FileDialogMode.OpenFile, StartPath = _root,
-                Filters = [FileDialogFilter.Of("Scenes", ".scene")] },
+            new FileDialogRequest
+            {
+                Mode = FileDialogMode.OpenFile,
+                StartPath = _root,
+                Filters = [FileDialogFilter.Of("Scenes", ".scene")]
+            },
             TestContext.Current.CancellationToken);
 
         void Draw(Gui gui) => gui.FileDialog(state).Width(840).Height(544);

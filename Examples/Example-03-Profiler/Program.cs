@@ -7,15 +7,15 @@ var headless = args.Contains("--headless");
 var smoke = args.Contains("--smoke");
 var nativeGate = args.Contains("--gate-smoke");
 using var session = new ProfileSession();
-using var view = new ProfilerView(session);
+var view = new ProfilerView(session);
 var font = Font.FromFamilyName("sans-serif", 14);
 var target = new Gui { Input = new ScriptedInputHandler() };
 target.ConfigureFonts(font);
 view.Gui.ConfigureFonts(font);
-using var targetSurface = SKSurface.Create(new SKImageInfo(640, 360));
-using var registration = view.Attach(target, "Counter application");
+var targetSurface = SKSurface.Create(new SKImageInfo(640, 360));
+var registration = view.Attach(target, "Counter application");
 registration.Profiler.Detailed = true;
-using var worker = session.Register("Engine-shaped producer", "engine");
+var worker = session.Register("Engine-shaped producer", "engine");
 var counter = 0;
 var nativeInputObserved = false;
 var hostFrames = 0;
@@ -164,3 +164,7 @@ else
     }
 }
 font.Dispose();
+worker.Dispose();
+registration.Dispose();
+targetSurface.Dispose();
+view.Dispose();
