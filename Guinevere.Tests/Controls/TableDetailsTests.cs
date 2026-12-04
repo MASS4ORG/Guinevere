@@ -157,7 +157,7 @@ public class TableDetailsTests : TableTestBase
         Assert.NotNull(s.Harness.Gui.RootNode!.FindChildById("table/rowa.zip/details"));
         var topBefore = s.Harness.Gui.RootNode.FindChildById("table/rowa.zip")!.Rect.Y;
 
-        s.Source.ApplySort([new TableSort(s.Columns[0], TableSortDirection.Descending)]);
+        s.Source.ApplySort([new TableSort(s.EntryColumns[0], TableSortDirection.Descending)]);
         s.Frames(3);
 
         var details = s.Harness.Gui.RootNode.FindChildById("table/rowa.zip/details");
@@ -263,24 +263,20 @@ public class TableDetailsTests : TableTestBase
 
     sealed class Fixture
     {
-        readonly GridSource _source;
-        readonly TableColumns<int> _columns;
-        readonly TableOptions<int> _options;
-
         public Fixture(int rows = 40, bool expander = false, bool selection = false)
         {
-            _source = new GridSource(rows);
-            _columns = expander
+            var source = new GridSource(rows);
+            var columns = expander
                 ? new TableColumns<int>([TableColumn<int>.Expander(), .. Fixed(2, 100f)])
                 : Fixed(3, 100f);
-            _options = new TableOptions<int>
+            var options = new TableOptions<int>
             {
                 RowDetails = Details,
                 Selection = selection ? TableSelectionMode.Multiple : TableSelectionMode.None
             };
             Harness = new FrameHarness(Width, Height);
             State = new TableState();
-            Draw = gui => gui.Table(State, _source, _columns, _options);
+            Draw = gui => gui.Table(State, source, columns, options);
         }
 
         public FakeDetails Details { get; } = new();
@@ -322,7 +318,7 @@ public class TableDetailsTests : TableTestBase
 
         public ListFixture()
         {
-            Columns = new TableColumns<Entry>(
+            EntryColumns = new TableColumns<Entry>(
             [
                 TableColumn<Entry>.Of("Name", static entry => entry.Name, id: "name", width: 200f)
             ]);
@@ -331,10 +327,10 @@ public class TableDetailsTests : TableTestBase
             Options = new TableOptions<Entry> { RowDetails = new AlwaysDetails() };
             Harness = new FrameHarness(Width, Height);
             State = new TableState();
-            Draw = gui => gui.Table(State, Source, Columns, Options);
+            Draw = gui => gui.Table(State, Source, EntryColumns, Options);
         }
 
-        public TableColumns<Entry> Columns { get; }
+        public TableColumns<Entry> EntryColumns { get; }
 
         public ListTableSource<Entry> Source { get; }
 

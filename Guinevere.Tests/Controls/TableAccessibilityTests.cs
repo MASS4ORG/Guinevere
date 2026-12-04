@@ -77,7 +77,7 @@ public class TableAccessibilityTests : TableTestBase
     {
         var f = new Fixture();
         f.Frames(2);
-        f.State.SortBy(f.Source, f.Columns[0]);
+        f.State.SortBy(f.Source, f.ItemColumns[0]);
         f.Frames(3);
 
         var header = f.Tree.Elements.Values.Single(static element => element.Role == ControlRole.ColumnHeader && element.Key == "name");
@@ -98,7 +98,7 @@ public class TableAccessibilityTests : TableTestBase
         var scope = f.Tree.Elements.Values.Single(static element => element.Role == ControlRole.Table).Id;
         Assert.All(f.Tree.Announcements, note => Assert.Equal(scope, note.Scope));
 
-        f.State.SortBy(f.Source, f.Columns[1]);
+        f.State.SortBy(f.Source, f.ItemColumns[1]);
         f.Frames(3);
         Assert.Equal(1, f.Tree.Announcements.Count(static note => note.Message == "Sorted by Downloads, ascending"));
 
@@ -132,7 +132,7 @@ public class TableAccessibilityTests : TableTestBase
     {
         public Fixture(int rows = 3, bool details = false, bool register = true)
         {
-            Columns = new TableColumns<Item>(
+            ItemColumns = new TableColumns<Item>(
             [
                 TableColumn<Item>.Of("Name", static item => item.FileName, id: "name", width: 150f),
                 TableColumn<Item>.Of("Downloads", static item => item.Downloads, id: "downloads", width: 100f)
@@ -154,10 +154,10 @@ public class TableAccessibilityTests : TableTestBase
             }
 
             State = new TableState();
-            Draw = gui => gui.Table(State, Source, Columns, Options);
+            Draw = gui => gui.Table(State, Source, ItemColumns, Options);
         }
 
-        public TableColumns<Item> Columns { get; }
+        public TableColumns<Item> ItemColumns { get; }
 
         public ListTableSource<Item> Source { get; }
 

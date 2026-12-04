@@ -345,7 +345,7 @@ public class TableSortListTests
         var items = Enumerable.Range(0, 8).Select(static i => new Item($"item{i}", "c", i)).ToList();
         var source = new ListTableSource<Item>(items, static item => item.Name);
         var state = new TableState();
-        using var harness = new FrameHarness(400, 300);
+        using var harness = new FrameHarness();
         void Draw(Gui gui) => gui.Table(state, source, columns);
 
         harness.Frame(Draw);
@@ -373,7 +373,7 @@ public class TableSortListTests
 
     static void DrawOnce(TableState state, RecordingSource source, TableColumns<Item> columns)
     {
-        using var harness = new FrameHarness(400, 300);
+        using var harness = new FrameHarness();
         harness.Frame(gui => gui.Table(state, source, columns));
     }
 

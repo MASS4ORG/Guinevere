@@ -1,6 +1,6 @@
+using System.Runtime.CompilerServices;
 using Example72PanGuiAirbnbSlider;
 using Guinevere.Tests.Mocks;
-using System.Runtime.CompilerServices;
 
 namespace Guinevere.Tests;
 

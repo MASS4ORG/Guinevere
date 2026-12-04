@@ -286,7 +286,7 @@ public class TableColumnInteractionTests : TableTestBase
     static List<string> HeaderOrder(Gui gui, int count) =>
     [
         .. Enumerable.Range(0, count)
-            .Select(i => (Id: $"c{i}", X: gui.RootNode!.FindChildById($"table/header/c{i}")!.Rect.X))
+            .Select(i => (Id: $"c{i}", gui.RootNode!.FindChildById($"table/header/c{i}")!.Rect.X))
             .OrderBy(static column => column.X)
             .Select(static column => column.Id)
     ];

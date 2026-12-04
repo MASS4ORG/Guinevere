@@ -12,9 +12,6 @@ namespace Guinevere.Tests.Controls;
 /// </summary>
 public class TableAllocationTests
 {
-    const int WarmFrames = 60;
-    const int MeasuredFrames = 300;
-
     [Fact]
     public void AStaticTableStaysWithinItsAllocationBaseline()
     {
@@ -65,7 +62,7 @@ public class TableAllocationTests
         // Measured: the table holds about 1,070 identities at most (the built rows and cells plus the ones kept for
         // 64 passes), reached within 500 frames and never exceeded in the next 2,500. A leak would add one
         // row's worth for each of the 9,000 rows scrolled past, so the bound has room for noise and not for that.
-        const int Bound = 1_500;
+        const int bound = 1_500;
         var early = 0;
         var late = 0;
         for (var frame = 0; frame < 3_000; frame++)
@@ -83,7 +80,7 @@ public class TableAllocationTests
             }
         }
 
-        Assert.True(late < Bound, $"{late} identities after 3000 frames, limit {Bound}");
+        Assert.True(late < bound, $"{late} identities after 3000 frames, limit {bound}");
         Assert.True(late <= early, $"identities grew from {early} to {late} while scrolling");
     }
 
@@ -110,27 +107,33 @@ public class TableAllocationTests
         ]);
         var state = new TableState();
         var source = new RowSource(1_000_000);
-        using var harness = new FrameHarness(560, 400);
-
-        var options = select ? new TableOptions { Selection = TableSelectionMode.Multiple } : null;
-        void Draw(Gui gui) => gui.Table(state, source, columns, options);
-        var tick = 0;
-        void Step()
+        var harness = new FrameHarness(560, 400);
+        try
         {
-            if (scroll)
+            var options = select ? new TableOptions { Selection = TableSelectionMode.Multiple } : null;
+            void Draw(Gui gui) => gui.Table(state, source, columns, options);
+            var tick = 0;
+            void Step()
             {
-                harness.Gui.ScrollBy("table/body", new Vector2(0, 72));
+                if (scroll)
+                {
+                    harness.Gui.ScrollBy("table/body", new Vector2(0, 72));
+                }
+
+                if (resize)
+                {
+                    state.Columns.SetWidth(columns[0], TableLength.Pixels(100f + (tick++ % 2 * 10f)));
+                }
+
+                harness.Frame(Draw);
             }
 
-            if (resize)
-            {
-                state.Columns.SetWidth(columns[0], TableLength.Pixels(100f + (tick++ % 2 * 10f)));
-            }
-
-            harness.Frame(Draw);
+            return AllocationProbe.BytesPerFrame(Step);
         }
-
-        return AllocationProbe.BytesPerFrame(Step, WarmFrames, MeasuredFrames);
+        finally
+        {
+            harness.Dispose();
+        }
     }
 
     sealed class RowSource(int rows) : ITableViewSource<int>

@@ -1,10 +1,15 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
 
 /// <summary>Application chrome, direct composition, movement and runtime decoration changes.</summary>
-public class AppBarTests
+public class AppBarTests : IDisposable
 {
+    readonly Bitmap _badge = Bitmap.FromPixels(new SKImageInfo(1, 1), [255, 255, 255, 255]);
+
+    public void Dispose() => _badge.Dispose();
+
     sealed class Window(FrameHarness harness) : IWindowChromeCapability
     {
         /// <inheritdoc />
@@ -296,14 +301,13 @@ public class AppBarTests
         using var h = new FrameHarness();
         var window = new Window(h);
         h.Gui.Platform.Register<IWindowChromeCapability>(window);
-        using var badge = Bitmap.FromPixels(new SKImageInfo(1, 1), [255, 255, 255, 255]);
         void Images(Gui gui)
         {
             using var bar = gui.AppBar();
             bar.Node.Gap(6);
-            gui.Image(badge, width: 15, height: 15);
-            gui.Image(badge, width: 15, height: 15);
-            gui.Image(badge, width: 15, height: 15);
+            gui.Image(_badge, width: 15, height: 15);
+            gui.Image(_badge, width: 15, height: 15);
+            gui.Image(_badge, width: 15, height: 15);
         }
         h.Frame(Images);
         var children = Content(h).Children;
@@ -429,14 +433,14 @@ public class AppBarTests
         using var h = new FrameHarness();
         var window = new Window(h);
         h.Gui.Platform.Register<IWindowChromeCapability>(window);
-        var native = false;
+        var native = new StrongBox<bool>(false);
         var manage = true;
         void Toggle(Gui gui)
         {
-            using var bar = gui.AppBar(windowControls: manage, nativeTitlebar: native);
+            using var bar = gui.AppBar(windowControls: manage, nativeTitlebar: native.Value);
             if (gui.Button("Decorations").Width(100).Height(36).Clicked)
             {
-                native = !native;
+                native.Value = !native.Value;
             }
         }
         h.Frame(Toggle);

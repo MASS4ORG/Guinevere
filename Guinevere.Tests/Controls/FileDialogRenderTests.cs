@@ -15,7 +15,6 @@ public sealed class FileDialogRenderTests : IDisposable
     public void Dispose()
     {
         Directory.Delete(_root, recursive: true);
-        GC.SuppressFinalize(this);
     }
 
     [Theory]

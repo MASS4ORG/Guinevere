@@ -37,7 +37,7 @@ public class TableCacheTests
         Assert.Equal(["a", "c"], view.Shown.Select(static column => column.Id));
         Assert.Equal(["table/header/a", "table/header/c"], view.HeaderIds);
         Assert.Equal(["/a", "/c"], view.CellSuffixes);
-        Assert.Equal(view.Shown, view.Typed<int>());
+        Assert.Equal(view.Shown, [.. view.Typed<int>()]);
     }
 
     [Fact]

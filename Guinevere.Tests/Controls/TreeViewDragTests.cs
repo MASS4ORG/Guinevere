@@ -1,4 +1,5 @@
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 
 namespace Guinevere.Tests.Controls;
 
@@ -149,5 +150,6 @@ public class TreeViewDragTests : IDisposable
         Assert.False(_gui.IsDragging);
     }
 
+    [UsedImplicitly]
     readonly record struct RowPayload(string Label);
 }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -32,8 +33,6 @@ public sealed class FileBrowserTests : IDisposable
         {
             Directory.Delete(_root, true);
         }
-
-        GC.SuppressFinalize(this);
     }
 
     string Names() => string.Join(",", _browser.Entries.Select(static entry => entry.Name));
@@ -289,11 +288,11 @@ public sealed class FileBrowserTests : IDisposable
         var tree = new InMemoryFileDialogFileSystem().AddFile("a", "x.txt").AddFile("b", "y.txt");
         var browser = new FileBrowser(tree);
         await browser.NavigateAsync(tree.P("a"), TestContext.Current.CancellationToken);
-        var stop = false;
+        var stop = new StrongBox<bool>(false);
         var reader = Task.Run(() =>
         {
             var torn = 0;
-            while (!Volatile.Read(ref stop))
+            while (!Volatile.Read(ref stop.Value))
             {
                 var path = browser.CurrentPath;
                 if (path.Length == 0 || browser.Entries is null || browser.CanGoBack && browser.CanGoForward)
@@ -311,7 +310,7 @@ public sealed class FileBrowserTests : IDisposable
                 TestContext.Current.CancellationToken);
         }
 
-        Volatile.Write(ref stop, true);
+        Volatile.Write(ref stop.Value, true);
         Assert.Equal(0, await reader);
     }
 

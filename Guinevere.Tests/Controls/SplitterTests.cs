@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -91,31 +92,31 @@ public class SplitterTests
     {
         using var harness = new FrameHarness(200, 100);
         var fraction = 0.5f;
-        var changed = false;
+        var changed = new StrongBox<bool>(false);
         void Draw(Gui g)
         {
             using (g.Node(200, 100).Direction(axis).Enter())
             {
-                changed |= g.Splitter(ref fraction, axis, id: "divider");
+                changed.Value |= g.Splitter(ref fraction, axis, id: "divider");
             }
         }
         harness.Frame(Draw);
-        Assert.False(changed);
+        Assert.False(changed.Value);
         harness.Input.MoveTo(new Vector2(3, 3));
         harness.Input.PressButton();
         harness.Frame(Draw);
         harness.Input.MoveTo(new Vector2(-200, -100));
         harness.Frame(Draw);
-        Assert.True(changed);
+        Assert.True(changed.Value);
         Assert.Equal(0.1f, fraction);
-        changed = false;
+        changed.Value = false;
         harness.Frame(Draw);
-        Assert.False(changed);
+        Assert.False(changed.Value);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         harness.Input.MoveTo(new Vector2(150, 80));
         harness.Frame(Draw);
-        Assert.False(changed);
+        Assert.False(changed.Value);
         Assert.Equal(0.1f, fraction);
     }
 

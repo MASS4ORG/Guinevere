@@ -209,21 +209,17 @@ public class TableWidgetTests : TableTestBase
 
     sealed class Fixture
     {
-        readonly TableColumns<Item> _columns;
-        readonly ListTableSource<Item> _source;
         readonly TableOptions _options = new() { Selection = TableSelectionMode.Single };
-        readonly bool _enabled;
 
         public Fixture(string? sheet = null, bool enabled = true)
         {
-            _enabled = enabled;
-            _columns = new TableColumns<Item>(
+            var columns = new TableColumns<Item>(
             [
                 TableColumn<Item>.Of("Name", static item => item.FileName, id: "name", width: 140f),
                 TableColumn<Item>.Of("Downloads", static item => item.Downloads, id: "downloads", width: 140f,
                     classes: ["end"])
             ]);
-            _source = new ListTableSource<Item>(
+            var source = new ListTableSource<Item>(
                 [.. Enumerable.Range(0, 60).Select(static i => new Item("1", i.ToString(), i))],
                 static item => item.FileName);
             Harness = new FrameHarness(Width, Height);
@@ -235,7 +231,7 @@ public class TableWidgetTests : TableTestBase
             State = new TableState();
             Draw = gui =>
             {
-                var node = gui.Table(State, _source, _columns, _options, _enabled, id: "tbl");
+                var node = gui.Table(State, source, columns, _options, enabled, id: "tbl");
                 if (gui.Pass == Pass.Pass2Render)
                 {
                     Changes += node.Changed ? 1 : 0;

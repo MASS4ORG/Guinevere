@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -338,18 +339,18 @@ public class TableTests : TableTestBase
     [Fact]
     public void AnIconAndALocalizedTextAreHeaderContents()
     {
-        var language = "one";
+        var language = new StrongBox<string>("one");
         var columns = new TableColumns<int>(
         [
             TableColumn<int>.Of("", static row => row, header: WidgetIcons.ChevronUp),
-            TableColumn<int>.Of("Name", static row => row, header: Content.Text(() => language))
+            TableColumn<int>.Of("Name", static row => row, header: Content.Text(() => language.Value!))
         ]);
         var state = new TableState();
         var gui = RunFrames(new GridSource(2), columns, state, frames: 2);
         var shortWidth = HeaderContent(gui, "name")[0].Rect.W;
         Assert.Single(HeaderContent(gui, "column1"));
 
-        language = "a much longer text";
+        language.Value = "a much longer text";
         gui = RunFrames(new GridSource(2), columns, state, frames: 2, reuse: gui);
 
         Assert.True(HeaderContent(gui, "name")[0].Rect.W > shortWidth);

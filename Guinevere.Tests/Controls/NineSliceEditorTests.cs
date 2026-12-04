@@ -3,8 +3,12 @@ using Guinevere.Tests.Mocks;
 namespace Guinevere.Tests.Controls;
 
 /// <summary>Checks slice authoring input, instance isolation and visual previews.</summary>
-public sealed class NineSliceEditorTests
+public sealed class NineSliceEditorTests : IDisposable
 {
+    readonly SKImage _image = Texture();
+
+    public void Dispose() => _image.Dispose();
+
     static SKImage Texture()
     {
         using var bitmap = new SKBitmap(24, 24);
@@ -29,12 +33,11 @@ public sealed class NineSliceEditorTests
     public void GuidesEditInsets(float x, float y, float dx, float dy, float left, float top, float right, float bottom)
     {
         using var harness = new FrameHarness(400, 400);
-        using var image = Texture();
         var border = new Insets(4);
         var changes = 0;
         void Draw(Gui g)
         {
-            if (g.NineSliceEditor(image, ref border, 120, 120, id: "editor"))
+            if (g.NineSliceEditor(_image, ref border, 120, 120, id: "editor"))
             {
                 changes++;
             }
@@ -68,9 +71,8 @@ public sealed class NineSliceEditorTests
         float left, float top, float right, float bottom)
     {
         using var harness = new FrameHarness(400, 400);
-        using var image = Texture();
         var border = new Insets(4);
-        void Draw(Gui g) => g.NineSliceEditor(image, ref border, 120, 120);
+        void Draw(Gui g) => g.NineSliceEditor(_image, ref border, 120, 120);
         harness.Frame(Draw);
         harness.Input.MoveTo(new Vector2(x, y));
         harness.Input.PressButton();
@@ -88,15 +90,14 @@ public sealed class NineSliceEditorTests
     public void DisabledAndMultipleEditors(bool enabled)
     {
         using var harness = new FrameHarness(400, 400);
-        using var image = Texture();
         var first = new Insets(4);
         var second = new Insets(4);
         void Draw(Gui g)
         {
             using (g.Node().Direction(Axis.Horizontal).Enter())
             {
-                g.NineSliceEditor(image, ref first, 120, 120, enabled: enabled, id: "first");
-                g.NineSliceEditor(image, ref second, 120, 120, id: "second");
+                g.NineSliceEditor(_image, ref first, 120, 120, enabled: enabled, id: "first");
+                g.NineSliceEditor(_image, ref second, 120, 120, id: "second");
             }
         }
         harness.Frame(Draw);
@@ -119,9 +120,8 @@ public sealed class NineSliceEditorTests
     public void NumericFieldsEditEdges(int edge, int typed, float left, float top, float right, float bottom)
     {
         using var harness = new FrameHarness(400, 400);
-        using var image = Texture();
         var border = new Insets(4);
-        void Draw(Gui g) => g.NineSliceEditor(image, ref border, 256, 120);
+        void Draw(Gui g) => g.NineSliceEditor(_image, ref border, 256, 120);
         harness.Frame(Draw);
         var field = harness.Gui.RootNode!.Children[0].Children[edge + 1].Children[1];
         harness.Click(Draw, FrameHarness.Center(field));
@@ -142,14 +142,13 @@ public sealed class NineSliceEditorTests
     public void TransformedGuideUsesLogicalPixels()
     {
         using var harness = new FrameHarness(500, 700);
-        using var image = Texture();
         var border = new Insets(4);
         void Draw(Gui g)
         {
             using (g.Node().Enter())
             {
                 g.SetTransform(Matrix3x2.CreateScale(2));
-                g.NineSliceEditor(image, ref border, 120, 120);
+                g.NineSliceEditor(_image, ref border, 120, 120);
             }
         }
         harness.Frame(Draw);
@@ -167,12 +166,11 @@ public sealed class NineSliceEditorTests
     public void NormalizesExternalBorders()
     {
         using var harness = new FrameHarness();
-        using var image = Texture();
         var border = new Insets(-2, 40, 50, float.NaN);
-        harness.Frame(g => g.NineSliceEditor(image, ref border));
+        harness.Frame(g => g.NineSliceEditor(_image, ref border));
         Assert.Equal(new Insets(0, 24, 24, 0), border);
-        Assert.Throws<ArgumentOutOfRangeException>(() => harness.Gui.NineSliceEditor(image, ref border, width: 24));
-        Assert.Throws<ArgumentOutOfRangeException>(() => harness.Gui.NineSliceEditor(image, ref border, height: 24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => harness.Gui.NineSliceEditor(_image, ref border, width: 24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => harness.Gui.NineSliceEditor(_image, ref border, height: 24));
     }
 
     /// <summary>Previews use the same border-preserving renderer as runtime images, with optional guide overlays.</summary>
@@ -182,8 +180,7 @@ public sealed class NineSliceEditorTests
     public void PreviewRendersCornersAndCenter(bool guides)
     {
         using var harness = new FrameHarness(120, 80);
-        using var image = Texture();
-        harness.Frame(g => g.NineSlicePreview(image, new Insets(4), guides).Width(100).Height(60));
+        harness.Frame(g => g.NineSlicePreview(_image, new Insets(4), guides).Width(100).Height(60));
         using var snapshot = harness.Snapshot();
         using var pixels = SKBitmap.FromImage(snapshot);
         Assert.Equal(SKColors.Green, pixels.GetPixel(2, 30));

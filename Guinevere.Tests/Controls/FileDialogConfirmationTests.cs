@@ -13,7 +13,6 @@ public sealed class FileDialogConfirmationTests : IDisposable
     public void Dispose()
     {
         Directory.Delete(_root, recursive: true);
-        GC.SuppressFinalize(this);
     }
 
     async Task<FileDialogState> Open(FileDialogMode mode, Action<string?> complete, Func<string, string?>? validate = null)

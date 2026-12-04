@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -41,9 +42,10 @@ public class PopupTests
 
             var state = open;
 
-            // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
             void Draw() => _gui.Popup(ref state, () => { },
-                position: new Vector2(10, 10), filePath: "popup-test", lineNumber: 1).Width(150).Height(100);
+                position: new Vector2(10, 10),
+                // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
+                filePath: "popup-test", lineNumber: 1).Width(150).Height(100);
 
             _gui.Time.Update(0.016);
             _gui.SetStage(Pass.Pass1Build);
@@ -115,7 +117,7 @@ public class PopupTests
         var queue = new FileDropQueue();
         harness.Gui.Platform.Register<IFileDropCapability>(queue);
         var deliveries = 0;
-        var open = false;
+        var open = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             using (gui.Node(300, 200, "destination").Enter())
@@ -123,7 +125,7 @@ public class PopupTests
                 gui.On<FileDropEvent>(_ => deliveries++);
             }
 
-            gui.Popup(ref open, () => { }, title: "Hidden", position: Vector2.Zero).Width(150).Height(130);
+            gui.Popup(ref open.Value, () => { }, title: "Hidden", position: Vector2.Zero).Width(150).Height(130);
         }
         harness.Frame(Draw);
         queue.Enqueue(["/file.png"], new Vector2(50, 15));
@@ -131,7 +133,7 @@ public class PopupTests
         queue.Enqueue(["/file.png"], new Vector2(50, 60));
         harness.Frame(Draw);
         Assert.Equal(2, deliveries);
-        open = true;
+        open.Value = true;
         harness.Frame(Draw);
         queue.Enqueue(["/file.png"], new Vector2(50, 60));
         harness.Frame(Draw);

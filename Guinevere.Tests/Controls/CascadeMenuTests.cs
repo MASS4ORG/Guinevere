@@ -50,10 +50,10 @@ public class CascadeMenuTests
                 }
 
                 var open = IsOpen;
-                // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
                 _gui.CascadeMenu(ref open, At, menu => menu
                         .Item("Rename", () => Log.Add("rename"))
                         .Submenu("New", sub => sub.Item("Folder", () => Log.Add("folder"))),
+                    // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
                     filePath: "cascade-test", lineNumber: 1);
                 IsOpen = open;
             }

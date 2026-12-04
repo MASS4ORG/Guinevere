@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -11,12 +12,12 @@ public class TabStripTests
     {
         using var h = new FrameHarness();
         var active = "one";
-        var changed = false;
+        var changed = new StrongBox<bool>(false);
         void Draw(Gui gui)
         {
             var strip = gui.TabStrip(ref active, tabs => tabs.Tab("One", key: "one").Tab("Two", key: "two"),
                 id: "tabs");
-            changed |= strip.Changed;
+            changed.Value |= strip.Changed;
         }
 
         h.Frame(Draw);
@@ -25,16 +26,16 @@ public class TabStripTests
         h.Frame(Draw);
 
         h.Input.PressButton();
-        changed = false;
+        changed.Value = false;
         h.Frame(Draw);
         Assert.Equal("two", active);
-        Assert.True(changed);
+        Assert.True(changed.Value);
 
         h.Input.ReleaseButton();
-        changed = false;
+        changed.Value = false;
         h.Frame(Draw);
         Assert.Equal("two", active);
-        Assert.False(changed);
+        Assert.False(changed.Value);
     }
 
     /// <summary>A closable tab with an <c>onClose</c> calls it once and stays built, so the caller removes it.</summary>

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -191,11 +192,11 @@ public class SliderTests
             slider:disabled > track { background-color = #ffff00; }
             """));
         var value = 0.5f;
-        var enabled = true;
+        var enabled = new StrongBox<bool>(true);
         void Draw(Gui g)
         {
             g.DrawBackgroundRect(Color.White);
-            g.Slider(ref value, 0, 1, enabled: enabled, id: "volume").Width(200).Height(40);
+            g.Slider(ref value, 0, 1, enabled: enabled.Value, id: "volume").Width(200).Height(40);
         }
         SKColor Pixel(int x)
         {
@@ -214,7 +215,7 @@ public class SliderTests
         harness.Frame(Draw);
         Assert.True(harness.Gui.HasFocus("volume"));
         Assert.Equal(new SKColor(0, 255, 0), Pixel(100));
-        enabled = false;
+        enabled.Value = false;
         harness.Input.PressKey(KeyboardKey.End);
         harness.Frame(Draw);
         Assert.Equal(SKColors.Yellow, Pixel(180));
@@ -245,16 +246,16 @@ public class SliderTests
     {
         using var harness = new FrameHarness(200, 40);
         var value = 0.5f;
-        var enabled = true;
-        void Draw(Gui g) => g.Slider(ref value, 0, 1, enabled: enabled, id: "volume").Width(200).Height(40);
+        var enabled = new StrongBox<bool>(true);
+        void Draw(Gui g) => g.Slider(ref value, 0, 1, enabled: enabled.Value, id: "volume").Width(200).Height(40);
         harness.Frame(Draw);
         harness.Input.MoveTo(new Vector2(100, 20));
         harness.Input.PressButton();
         harness.Frame(Draw);
-        enabled = false;
+        enabled.Value = false;
         harness.Input.MoveTo(new Vector2(180, 20));
         harness.Frame(Draw);
-        enabled = true;
+        enabled.Value = true;
         harness.Frame(Draw);
         Assert.Equal(0.5f, value);
     }
