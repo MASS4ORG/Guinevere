@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere.Tests.Mocks;
 
 /// <summary>Runs full frames — build, layout, render, draw lists — against a scripted input handler.</summary>
@@ -18,7 +20,7 @@ public sealed class FrameHarness : IDisposable
     /// <summary>Captures the rendered pixels for clipping and feedback assertions.</summary>
     public SKImage Snapshot() => _surface.Snapshot();
 
-    public void Frame(Action<Gui> draw, double deltaTime = 0.016)
+    public void Frame([InstantHandle] Action<Gui> draw, double deltaTime = 0.016)
     {
         Gui.Time.Update(deltaTime);
         Gui.SetStage(Pass.Pass1Build);

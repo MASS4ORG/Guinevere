@@ -22,6 +22,10 @@ public sealed class InputScriptRecording
         long maximumBytes = 64 * 1024 * 1024)
     {
         ArgumentNullException.ThrowIfNull(script);
+        if (IsMalformed(script.Steps))
+        {
+            throw new InvalidDataException("Script steps are missing or malformed.");
+        }
         var input = new ScriptedInputHandler();
         var retained = new RetainedFrames(maximumFrames, maximumBytes);
         var checks = new Dictionary<int, InputScriptStep>();
@@ -44,6 +48,9 @@ public sealed class InputScriptRecording
         }
         return new InputScriptRecording(new InputRecording(retained.Frames), checks);
     }
+
+    static bool IsMalformed(IReadOnlyList<InputScriptStep?>? steps) =>
+        steps is null || steps.Any(static step => step is null);
 
     /// <summary>The frames captured so far, refused once the frame or byte budget is exceeded.</summary>
     sealed class RetainedFrames(int maximumFrames, long maximumBytes)

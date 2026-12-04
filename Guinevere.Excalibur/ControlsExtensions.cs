@@ -139,10 +139,7 @@ public static partial class ControlsExtensions
     {
         ExcaliburStyles.Ensure(gui);
         var all = classes is null ? variant : variant is null ? classes : [.. variant, .. classes];
-        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
-        var node = gui.StyledControl("button", all, id, disabled: !enabled, filePath: filePath, lineNumber: lineNumber);
-        // ReSharper restore ExplicitCallerInfoArgument
-        return node;
+        return gui.StyledControl("button", all, id, disabled: !enabled, filePath: filePath, lineNumber: lineNumber);
     }
 
     /// <summary>Clicked this frame, or Space/Enter pressed while focused; a click also takes keyboard focus.</summary>

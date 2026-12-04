@@ -57,7 +57,6 @@ static void Work(double milliseconds)
     while (System.Diagnostics.Stopwatch.GetTimestamp() < end) { }
 }
 
-// ReSharper disable AccessToDisposedClosure - these callbacks run synchronously while their using scopes are alive
 void EngineFrame()
 {
     worker.BeginFrame(hostFrames);
@@ -133,7 +132,6 @@ void Exercise()
         view.Command("panel", "timeline");
     }
 }
-// ReSharper restore AccessToDisposedClosure
 
 if (headless)
 {

@@ -373,7 +373,8 @@ public class TypographyTests
         var layout = Layout("A V", new TextLayoutOptions { LetterSpacing = 0.3f });
         var run = layout.Runs[0];
         var blob = run.Glyphs!.Blob(run.Font.SkFont);
-        using var paint = new SKPaint { Color = SKColors.White };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
         var text = new Text(blob!, run.Text, new Vector2(10, 30), run.Font.SkFont, paint, null);
         using var surface = SKSurface.Create(new SKImageInfo(120, 50));
         surface.Canvas.Clear(SKColors.Transparent);

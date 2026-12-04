@@ -83,6 +83,7 @@ public interface IDisplayCapability : IPlatformCapability
 public enum PlatformFileDialogKind { OpenFile, SaveFile, SelectFolder }
 
 /// <summary>A native file-picker request.</summary>
+[PublicAPI]
 public sealed record PlatformFileDialogRequest(
     PlatformFileDialogKind Kind,
     string? Title = null,
@@ -98,6 +99,7 @@ public interface IPlatformFileDialogCapability : IPlatformCapability
 }
 
 /// <summary>Opaque platform texture handle.</summary>
+[PublicAPI]
 public readonly record struct PlatformTexture(nint Handle, int Width, int Height);
 
 /// <summary>Optional platform-owned texture lifecycle.</summary>

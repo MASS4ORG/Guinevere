@@ -11,6 +11,7 @@ public sealed class TypeIdAttribute : Attribute
     /// <summary>
     /// Stable identifier for the annotated class.
     /// </summary>
+    [PublicAPI]
     public Guid Id { get; }
 
     /// <summary>

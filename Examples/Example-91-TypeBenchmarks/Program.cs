@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Guinevere;
+using JetBrains.Annotations;
 using SkiaSharp;
 
 var quick = args.Contains("--quick");
@@ -313,6 +314,7 @@ sealed class NoopDrawable : IDrawable
     }
 }
 
+[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 sealed class ReferenceTextEffects
 {
     public TextEffects.TextOutline? Outline { get; }

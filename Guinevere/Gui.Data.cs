@@ -8,7 +8,6 @@ public partial class Gui
     readonly Stack<int> _openDataScopes = new();
     int _dataScopeToken;
     ulong _dataFrame;
-    // ReSharper disable once UnusedAutoPropertyAccessor.Local - the identity is the key's value
     readonly record struct AutomaticDataScopeKey(int Identity);
 
     /// <summary>

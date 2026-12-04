@@ -12,6 +12,7 @@ namespace Guinevere;
 /// <param name="Baseline">Baseline distance from the line's top.</param>
 /// <param name="FirstRun">Index of the line's first run in <see cref="TextLayout.Runs"/>.</param>
 /// <param name="RunCount">Number of runs on the line.</param>
+[PublicAPI]
 public readonly record struct TextLayoutLine(int Start, int End, float X, float Y, float Width, float Height,
     float Baseline, int FirstRun, int RunCount);
 

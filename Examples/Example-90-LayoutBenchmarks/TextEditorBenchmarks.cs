@@ -41,7 +41,6 @@ static class TextEditorBenchmarks
         {
             gui.Time.Update(0.016);
             gui.SetStage(Pass.Pass1Build);
-            // ReSharper disable once AccessToDisposedClosure - Sample runs Frame synchronously inside this method
             gui.BeginFrame(surface.Canvas);
             Draw();
             gui.CalculateLayout();

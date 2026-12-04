@@ -37,7 +37,6 @@ public static class Program
             void Render(string scenario)
             {
                 gui.UpdateFrameTime(1d / 60);
-                // ReSharper disable once AccessToDisposedClosure - Render runs synchronously inside this using scope
                 gui.RenderFrame(surface.Canvas, gallery.Draw);
                 if (gallery.PlotCommands == 0)
                 {

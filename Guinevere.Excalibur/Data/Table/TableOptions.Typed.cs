@@ -6,6 +6,7 @@ namespace Guinevere;
 /// <param name="Item">The row.</param>
 /// <param name="Identity">The row's stable key.</param>
 /// <param name="State">The table's state: selection, expansion and column choices.</param>
+[PublicAPI]
 public readonly record struct TableRowContext<TRow>(int Index, TRow Item, RowIdentity Identity, TableState State);
 
 /// <summary>

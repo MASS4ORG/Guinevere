@@ -113,9 +113,7 @@ public static partial class ControlsExtensions
         string filePath, int lineNumber)
     {
         ExcaliburStyles.Ensure(gui);
-        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var stateId = id ?? gui.AutomaticId(filePath, lineNumber);
-        // ReSharper restore ExplicitCallerInfoArgument
         var initial = activeTabIndex;
         var state = gui.ControlState(stateId, () => new TabsState { ActiveTabIndex = initial });
 
@@ -126,10 +124,8 @@ public static partial class ControlsExtensions
         }
 
         var hasTabs = LoadTabs(state, buildTabs, ref activeTabIndex, enabled);
-        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var node = gui.StyledControl("tabs", classes, stateId, NoModifiers, disabled: !enabled,
             filePath: filePath, lineNumber: lineNumber);
-        // ReSharper restore ExplicitCallerInfoArgument
         UseControlFontSize(gui, node);
         SizeTabSet(gui, node, state, look, hasTabs);
 

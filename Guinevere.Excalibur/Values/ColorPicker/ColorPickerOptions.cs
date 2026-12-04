@@ -57,6 +57,7 @@ public sealed record ColorPickerOptions
     public float AreaHeight { get; init; } = 150;
 
     /// <summary>Height of a color field's popup; <c>null</c> estimates it from the default layout.</summary>
+    [PublicAPI]
     public float? PopupHeight { get; init; }
 
     /// <summary>Replaces the default layout; the picker keeps its node, state and change reporting.</summary>

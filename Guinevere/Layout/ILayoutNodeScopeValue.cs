@@ -26,10 +26,8 @@ public interface ILayoutNodeScopeValue<out T> : ILayoutNodeScopeValue where T : 
     abstract static T Default { get; }
 }
 
-// ReSharper disable once UnusedTypeParameter - T selects a distinct static slot for each value type
 static class LayoutNodeScopeValueSlot<T>
 {
-    // ReSharper disable once StaticMemberInGenericType - one slot per value type T is the point
     public static readonly int Index = LayoutNodeScopeValueSlots.Next();
 }
 

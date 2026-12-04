@@ -1,6 +1,9 @@
+using JetBrains.Annotations;
+
 namespace Example11ExcaliburAttributes;
 
 /// <summary>Minimum and maximum values for a numeric interval.</summary>
+[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 public struct Bounds
 {
     /// <summary>Lower end of the interval.</summary>

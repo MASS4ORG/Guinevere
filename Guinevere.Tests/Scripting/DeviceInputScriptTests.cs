@@ -100,8 +100,8 @@ public class DeviceInputScriptTests
         Assert.NotNull(script);
         Assert.True(new InputScriptPlayer(input).Play(script, gui, Draw));
         Assert.Contains(samples, sample => sample.Button(GameButton.South).Pressed);
-        Assert.Contains(samples, sample => sample.Axes[0] == 0.7f);
-        Assert.Contains(gestures, gesture => gesture.Kind == TouchGestureKind.Pinch && gesture.Scale == 2);
+        Assert.Contains(samples, sample => MathF.Abs(sample.Axes[0] - 0.7f) < 0.001f);
+        Assert.Contains(gestures, gesture => gesture.Kind == TouchGestureKind.Pinch && MathF.Abs(gesture.Scale - 2) < 0.001f);
         Assert.Contains(gestures, gesture => gesture.Kind == TouchGestureKind.Rotate
             && MathF.Abs(gesture.Rotation - MathF.PI / 2) < 0.001f);
         Assert.Contains(gestures, gesture => gesture.Kind == TouchGestureKind.Swipe);

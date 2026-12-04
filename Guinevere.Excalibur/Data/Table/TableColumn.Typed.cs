@@ -129,6 +129,7 @@ public sealed class TableColumn<TRow, TValue> : TableColumn<TRow>
     public Func<TRow, TValue> Value { get; }
 
     /// <summary>The comparer given when the column was built, or null to use the value type's own order.</summary>
+    [PublicAPI]
     public IComparer<TValue>? Comparer { get; }
 
     /// <summary>Draws the cell, or null for the text of the value.</summary>

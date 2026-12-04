@@ -23,9 +23,7 @@ public static partial class ControlsExtensions
     {
         ExcaliburStyles.Ensure(gui);
         var all = classes is null ? variant : variant is null ? classes : [.. variant, .. classes];
-        // ReSharper disable ExplicitCallerInfoArgument - forwards the public caller's location
         var node = gui.StyledControl("input", all, id, disabled: !enabled, filePath: filePath, lineNumber: lineNumber);
-        // ReSharper restore ExplicitCallerInfoArgument
         UseControlFontSize(gui, node);
         SizeUnlessStyled(node, width, height);
         var spacing = gui.ControlStyle.Spacing;

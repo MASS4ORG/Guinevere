@@ -36,7 +36,7 @@ public sealed class NineSliceLayoutTests
         Assert.Equal(320, sourceArea);
         Assert.Equal(width * height, destinationArea, 3);
         Assert.Equal(new Rect(3, 2, 12, 10), grid.SourceCenter);
-        if (width == 100)
+        if (MathF.Abs(width - 100) < 0.001f)
         {
             Assert.Equal(new Rect(13, 14, 92, 74), grid.DestinationCenter);
         }

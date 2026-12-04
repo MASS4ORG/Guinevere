@@ -49,7 +49,7 @@ public class RichTextTests
         Assert.NotEqual(before, first.Content);
         Assert.Equal("bold plain!", first.Text);
         Assert.False(before.Equals(null));
-        Assert.False(before.Equals("text"));
+        Assert.False(Equals(before, "text"));
     }
 
     [Fact]

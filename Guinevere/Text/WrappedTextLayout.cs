@@ -12,6 +12,7 @@ public readonly record struct WrappedLine(string Text, int Start);
 /// <param name="Width">The run's width.</param>
 /// <param name="Start">The run's character offset.</param>
 /// <param name="End">The first character after the run.</param>
+[PublicAPI]
 public readonly record struct LineSelection(float X, float Width, int Start, int End);
 
 /// <summary>A visual line as a source range plus the marker drawn after it, such as a truncation ellipsis.</summary>

@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Example02;
 
 /// <summary>The Excalibur application shell for the graph playground.</summary>
@@ -13,6 +15,7 @@ public sealed class GraphPlayground
     /// <summary>The active sandbox, flow, State or Groups scenario.</summary>
     public int Scenario { get; private set; }
     /// <summary>Retained for consumers that previously enabled unfinished scenarios; all scenarios are available.</summary>
+    [UsedImplicitly]
     public bool ShowPendingScenarios { get; set; }
     /// <summary>The real dataflow sandbox and its independent layout.</summary>
     public SandboxScene Sandbox { get; } = new();

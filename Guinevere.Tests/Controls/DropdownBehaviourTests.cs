@@ -49,7 +49,6 @@ public class DropdownBehaviorTests
             LastFramePasses.Clear();
             void Draw()
             {
-                // ReSharper disable once ExplicitCallerInfoArgument - the fixed id is what this fixture tests.
                 _gui.Dropdown([.. _options], ref index, filePath: Id, lineNumber: 0).Width(120).Height(24);
                 LastFramePasses.Add((_gui.Pass, Exists(_gui.RootNode!, "/list")));
             }

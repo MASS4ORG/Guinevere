@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere;
 
 /// <summary>How a text editor lays out; its colors come from the sheets' <c>editor-*</c> and <c>syntax-*</c> rules.</summary>
@@ -10,6 +12,7 @@ public sealed record TextEditorOptions
     public float FontSize { get; init; }
 
     /// <summary>The font, or null for the code font role and then the scope's font.</summary>
+    [PublicAPI]
     public Font? Font { get; init; }
 
     /// <summary>Line height as a multiple of the font size.</summary>
@@ -31,4 +34,5 @@ public sealed record TextEditorOptions
 /// <summary>What a text editor reports for the frame.</summary>
 /// <param name="Node">The editor's node.</param>
 /// <param name="Changed">Whether the text changed this frame.</param>
+[PublicAPI]
 public readonly record struct TextEditorResult(LayoutNode Node, bool Changed);

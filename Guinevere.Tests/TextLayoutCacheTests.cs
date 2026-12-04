@@ -390,7 +390,7 @@ public class TextLayoutCacheTests
         Assert.Equal(key, new FontKey(copy, 14));
         copy.Dispose();
         Assert.True(key.Equals((object)equal));
-        Assert.False(key.Equals("font"));
+        Assert.False(Equals(key, "font"));
         Assert.Equal(key.GetHashCode(), equal.GetHashCode());
         Assert.NotEqual(key, new FontKey(source, 16));
         var resolved = key.Resolve();

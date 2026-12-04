@@ -1,3 +1,5 @@
+using JetBrains.Annotations;
+
 namespace Guinevere.Graphs;
 
 /// <summary>The graph-specific role of a logical view element.</summary>
@@ -33,6 +35,7 @@ public sealed record GraphElementView(
     string? StateDescription = null);
 
 /// <summary>A logical graph element, including virtualized elements which have no layout control.</summary>
+[PublicAPI]
 public sealed record GraphElementSemantics(
     string Id,
     string? ParentId,
@@ -75,6 +78,7 @@ public enum GraphSemanticEventKind
 }
 
 /// <summary>A semantic change with optional related element and an accessible announcement.</summary>
+[PublicAPI]
 public sealed record GraphSemanticEvent(GraphSemanticEventKind Kind, string? Key, string? RelatedKey, string Message,
     string? GraphId = null);
 

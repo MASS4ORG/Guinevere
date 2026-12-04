@@ -120,7 +120,7 @@ public sealed class StyledNineSliceTests
         {
             Assert.Equal(SKColors.White, pixels.GetPixel(0, 0));
         }
-        else if (width == 40)
+        else if (MathF.Abs(width - 40) < 0.001f)
         {
             Assert.Equal(SKColors.Green, pixels.GetPixel(1, 15));
             Assert.Equal(SKColors.Blue, pixels.GetPixel(20, 15));

@@ -25,6 +25,7 @@ public sealed record MarkdownStyle
     /// <summary>Behind code blocks, or null for a faint body color.</summary>
     public Color? CodeBackground { get; init; }
     /// <summary>Behind inline code, or null for a faint body color.</summary>
+    [PublicAPI]
     public Color? InlineCodeBackground { get; init; }
     /// <summary>Quote bars and rules, or null for a faded body color.</summary>
     public Color? Rule { get; init; }

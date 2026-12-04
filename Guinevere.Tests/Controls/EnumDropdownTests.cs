@@ -247,7 +247,6 @@ public sealed class EnumDropdownTests
         foreach (var presentation in Enum.GetValues<EnumPresentation>())
         {
             void Draw(Gui gui) =>
-                // ReSharper disable once ExplicitCallerInfoArgument - each presentation needs its own control identity.
                 gui.EnumDropdown(ref value, presentation, filePath: presentation.ToString(), lineNumber: 0);
             h.Frame(Draw);
             if (presentation == EnumPresentation.Paging)

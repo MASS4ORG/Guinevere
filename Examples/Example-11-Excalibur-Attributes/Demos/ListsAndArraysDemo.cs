@@ -1,6 +1,9 @@
+using JetBrains.Annotations;
+
 namespace Example11ExcaliburAttributes;
 
 /// <summary>A route location and the time to wait there.</summary>
+[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 public sealed class Waypoint
 {
     /// <summary>Name of the route location.</summary>

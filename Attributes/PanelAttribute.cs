@@ -32,11 +32,13 @@ public sealed class PanelAttribute : Attribute
     /// <example>
     /// "File/Open"
     /// </example>
+    [PublicAPI]
     public string Path { get; }
 
     /// <summary>
     /// The name of the panel. It will be used as the title of the panel and the menu item name.
     /// </summary>
+    [PublicAPI]
     public string Name { get; }
 
     /// <summary>
