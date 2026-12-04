@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.3.1] - 2026-12-04
+
 - Changed: several code style optimizations
 
 ## [7.3.0] - 2026-12-03
@@ -298,7 +300,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.1...HEAD
+[7.3.1]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...v7.3.1
 [7.3.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.0.0...v7.1.0
