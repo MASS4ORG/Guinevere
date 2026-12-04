@@ -27,30 +27,48 @@ sealed partial class TextEditorView
     /// </summary>
     void ResolveGutter()
     {
-        var mask = (_options.Breakpoints ? 1 : 0) | (_options.LineNumbers ? 2 : 0) | (_options.FoldMarkers ? 4 : 0);
-        var digits = _options.LineNumbers ? Math.Max(3, DigitCount(Buffer.LineCount)) : 0;
-        var key = _view.GutterKey;
-        if (mask != key.Mask || digits != key.Digits || Math.Abs(DigitWidth - key.DigitWidth) > Tolerance
-            || Math.Abs(LineHeight - key.LineHeight) > Tolerance)
+        var key = CurrentGutterKey();
+        if (GutterNeedsResolve(key))
         {
-            var count = 0;
-            if (_options.Breakpoints)
-            {
-                AddGutterColumn(ref count, GutterColumn.Breakpoints, LineHeight);
-            }
-
-            if (_options.LineNumbers)
-            {
-                AddGutterColumn(ref count, GutterColumn.LineNumbers, digits * DigitWidth);
-            }
-
-            AddGutterColumn(ref count, _options.FoldMarkers ? GutterColumn.Folds : GutterColumn.Spacer,
-                _options.FoldMarkers ? LineHeight : DigitWidth);
-            _view.Gutter.Resolve(_view.GutterSpecs.AsSpan(0, count), 0f, []);
-            _view.GutterKey = (mask, digits, DigitWidth, LineHeight);
+            ResolveGutterColumns(key);
         }
 
         GutterWidth = _view.Gutter.Total;
+    }
+
+    (int Mask, int Digits, float DigitWidth, float LineHeight) CurrentGutterKey()
+    {
+        var mask = (_options.Breakpoints ? 1 : 0) | (_options.LineNumbers ? 2 : 0)
+                   | (_options.FoldMarkers ? 4 : 0);
+        var digits = _options.LineNumbers ? Math.Max(3, DigitCount(Buffer.LineCount)) : 0;
+        return (mask, digits, DigitWidth, LineHeight);
+    }
+
+    bool GutterNeedsResolve((int Mask, int Digits, float DigitWidth, float LineHeight) key)
+    {
+        var current = _view.GutterKey;
+        return key.Mask != current.Mask || key.Digits != current.Digits
+            || Math.Abs(key.DigitWidth - current.DigitWidth) > Tolerance
+            || Math.Abs(key.LineHeight - current.LineHeight) > Tolerance;
+    }
+
+    void ResolveGutterColumns((int Mask, int Digits, float DigitWidth, float LineHeight) key)
+    {
+        var count = 0;
+        if (_options.Breakpoints)
+        {
+            AddGutterColumn(ref count, GutterColumn.Breakpoints, LineHeight);
+        }
+
+        if (_options.LineNumbers)
+        {
+            AddGutterColumn(ref count, GutterColumn.LineNumbers, key.Digits * DigitWidth);
+        }
+
+        AddGutterColumn(ref count, _options.FoldMarkers ? GutterColumn.Folds : GutterColumn.Spacer,
+            _options.FoldMarkers ? LineHeight : DigitWidth);
+        _view.Gutter.Resolve(_view.GutterSpecs.AsSpan(0, count), 0f, []);
+        _view.GutterKey = key;
     }
 
     void AddGutterColumn(ref int count, GutterColumn kind, float width)

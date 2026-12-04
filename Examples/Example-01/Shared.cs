@@ -37,7 +37,7 @@ public partial class Example01(Gui gui)
         new("Style", "Stylesheets", "PSS selectors, inheritance, variables and transitions.", Styling),
     ];
 
-    static int _demoIndex;
+    internal static int _demoIndex;
     static ColorPalette? _appliedPalette;
 
     /// <summary>Draws one frame of the tour; call it from both passes.</summary>

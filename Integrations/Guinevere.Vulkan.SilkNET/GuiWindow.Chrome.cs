@@ -136,7 +136,8 @@ public unsafe partial class GuiWindow
     {
         if (OperatingSystem.IsWindows())
         {
-            return WindowsWindowMove.TryBegin(_window.Native?.Win32?.Hwnd ?? 0);
+            var win32 = _window.Native?.Win32;
+            return WindowsWindowMove.TryBegin(win32.GetValueOrDefault().Hwnd);
         }
 
         return BeginX11Move();

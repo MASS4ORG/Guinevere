@@ -344,12 +344,7 @@ public static partial class ControlsExtensions
 
     static int PreviousRange(int first, IReadOnlyList<float> widths, float available)
     {
-        if (first == 0)
-        {
-            return 0;
-        }
-
-        var previous = first - 1;
+        var previous = Math.Max(0, first - 1);
         while (previous > 0 && VisibleRange(previous - 1, widths, available, overflowing: true).End >= first)
         {
             previous--;

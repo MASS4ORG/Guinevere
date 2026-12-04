@@ -99,12 +99,23 @@ public static class CartesianTransforms
         }
         if (source.Length <= destination.Length)
         {
-            for (var i = 0; i < source.Length; i++)
-            {
-                destination[i] = offset + i;
-            }
-            return source.Length;
+            return CopyIndices(source.Length, destination, offset);
         }
+
+        return DecimateBuckets(source, destination, offset);
+    }
+
+    static int CopyIndices(int length, Span<int> destination, int offset)
+    {
+        for (var i = 0; i < length; i++)
+        {
+            destination[i] = offset + i;
+        }
+        return length;
+    }
+
+    static int DecimateBuckets(ReadOnlySpan<ChartPoint> source, Span<int> destination, int offset)
+    {
         destination[0] = offset;
         var count = 1;
         var buckets = (destination.Length - 2) / 2;
@@ -113,19 +124,7 @@ public static class CartesianTransforms
         {
             var start = 1 + (int)((long)b * interior / buckets);
             var end = 1 + (int)((long)(b + 1) * interior / buckets);
-            var min = start;
-            var max = start;
-            for (var i = start + 1; i < end; i++)
-            {
-                if (source[i].Y < source[min].Y)
-                {
-                    min = i;
-                }
-                if (source[i].Y > source[max].Y)
-                {
-                    max = i;
-                }
-            }
+            var (min, max) = BucketExtrema(source, start, end);
             destination[count++] = offset + Math.Min(min, max);
             if (min != max)
             {
@@ -134,6 +133,24 @@ public static class CartesianTransforms
         }
         destination[count++] = offset + source.Length - 1;
         return count;
+    }
+
+    static (int Min, int Max) BucketExtrema(ReadOnlySpan<ChartPoint> source, int start, int end)
+    {
+        var min = start;
+        var max = start;
+        for (var i = start + 1; i < end; i++)
+        {
+            if (source[i].Y < source[min].Y)
+            {
+                min = i;
+            }
+            if (source[i].Y > source[max].Y)
+            {
+                max = i;
+            }
+        }
+        return (min, max);
     }
 
     static bool IsOrderedFinite(ReadOnlySpan<ChartPoint> source)

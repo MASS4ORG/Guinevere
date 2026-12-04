@@ -88,6 +88,34 @@ public class TabStripTests
         Assert.True(withIcon > plain, $"icon tab {withIcon} should be wider than text-only tab {plain}");
     }
 
+    /// <summary>The previous arrow returns to the earlier page after advancing through overflowing tabs.</summary>
+    [Fact]
+    public void ClickingPreviousArrowReturnsToEarlierPage()
+    {
+        using var h = new FrameHarness(width: 260);
+        string? active = null;
+        void Draw(Gui gui) => gui.TabStrip(ref active, tabs =>
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                tabs.Tab($"Tab {i}", key: $"tab-{i}");
+            }
+        }, id: "tabs");
+
+        h.Frame(Draw);
+        h.Frame(Draw);
+        var next = h.Gui.RootNode!.FindChildById("tabs/next");
+        Assert.NotNull(next);
+        h.Click(Draw, FrameHarness.Center(next));
+        Assert.Null(h.Gui.RootNode!.FindChildById("tabs/tab-0"));
+
+        var previous = h.Gui.RootNode.FindChildById("tabs/previous");
+        Assert.NotNull(previous);
+        h.Click(Draw, FrameHarness.Center(previous));
+
+        Assert.NotNull(h.Gui.RootNode!.FindChildById("tabs/tab-0"));
+    }
+
     static float TabWidth(Action<TabBuilder> build)
     {
         using var h = new FrameHarness();

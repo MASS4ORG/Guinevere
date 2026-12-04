@@ -217,7 +217,7 @@ sealed partial class AtSpiConnection
 
     string HitTest(string path, Vector2 point) => Children(path).LastOrDefault(child => ContainsPoint(_elements[child], point)) ?? Null;
 
-    static string State(AccessibilityElement element)
+    internal static string State(AccessibilityElement element)
     {
         var bits = 1UL << 11 | 1UL << 30;
         if (!element.State.HasFlag(ControlVisualState.Disabled))

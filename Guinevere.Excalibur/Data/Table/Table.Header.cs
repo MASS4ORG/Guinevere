@@ -129,16 +129,7 @@ public static partial class ControlsExtensions
         var position = column.Sortable ? state.Sort.IndexOf(column) : -1;
         var more = state.Sort.SecondaryCount;
         var ascending = position >= 0 && state.Sort[position].Direction == TableSortDirection.Ascending;
-        IReadOnlyList<string> modifiers = position switch
-        {
-            < 0 => [],
-            0 => more > 0
-                ? ascending ? SortedAscendingMore : SortedDescendingMore
-                : ascending ? SortedAscending : SortedDescending,
-            _ => ascending ? SecondaryAscending : SecondaryDescending
-        };
-
-        var cell = gui.StyledNode("table-header-cell", column.Classes, id, modifiers)
+        var cell = gui.StyledNode("table-header-cell", column.Classes, id, HeaderSortClasses(position, more, ascending))
             .Width(width).Direction(Axis.Horizontal).Gap(4f);
         SizeUnlessStyled(cell, null, Size.Pixels(metrics.HeaderHeight));
         PadUnlessStyled(cell, metrics.CellPadding, 0f);
@@ -146,26 +137,43 @@ public static partial class ControlsExtensions
         using (cell.Enter())
         {
             gui.ClipContent();
-            if (!column.Header.IsEmpty)
-            {
-                gui.SetTextSize(metrics.FontSize);
-                gui.Content(column.Header);
-            }
-            else if (column.Title.Length > 0)
-            {
-                gui.DrawText(column.Title, metrics.FontSize, centerInRect: false, clip: true);
-            }
-
+            DrawHeaderTitle(gui, column, metrics.FontSize);
             if (position == 0)
             {
-                gui.DrawText(ascending ? WidgetIcons.ChevronUp : WidgetIcons.ChevronDown, metrics.FontSize * 0.7f);
-                if (more > 0)
-                {
-                    gui.DrawText(more <= MoreLabels.Length ? MoreLabels[more - 1] : "+" + more, metrics.FontSize * 0.7f);
-                }
+                DrawHeaderSortIndicator(gui, more, ascending, metrics.FontSize * 0.7f);
             }
 
             HeaderInteraction(b, index, id);
+        }
+    }
+
+    static IReadOnlyList<string> HeaderSortClasses(int position, int more, bool ascending) => position switch
+    {
+        < 0 => [],
+        0 when more > 0 => ascending ? SortedAscendingMore : SortedDescendingMore,
+        0 => ascending ? SortedAscending : SortedDescending,
+        _ => ascending ? SecondaryAscending : SecondaryDescending,
+    };
+
+    static void DrawHeaderTitle(Gui gui, TableColumn column, float size)
+    {
+        if (!column.Header.IsEmpty)
+        {
+            gui.SetTextSize(size);
+            gui.Content(column.Header);
+        }
+        else if (column.Title.Length > 0)
+        {
+            gui.DrawText(column.Title, size, centerInRect: false, clip: true);
+        }
+    }
+
+    static void DrawHeaderSortIndicator(Gui gui, int more, bool ascending, float size)
+    {
+        gui.DrawText(ascending ? WidgetIcons.ChevronUp : WidgetIcons.ChevronDown, size);
+        if (more > 0)
+        {
+            gui.DrawText(more <= MoreLabels.Length ? MoreLabels[more - 1] : "+" + more, size);
         }
     }
 

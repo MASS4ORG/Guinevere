@@ -4,6 +4,13 @@ public static partial class EditorCommands
 {
     static void RegisterMovement()
     {
+        RegisterHorizontalMovement();
+        RegisterDocumentExtremes();
+        RegisterVerticalMovement();
+    }
+
+    static void RegisterHorizontalMovement()
+    {
         Movement("cursorLeft", static (state, selection, extend) => !extend && !selection.IsEmpty
             ? selection.Start
             : TextNavigation.PreviousBoundary(state.Document.Buffer, selection.Caret));
@@ -16,8 +23,16 @@ public static partial class EditorCommands
             TextNavigation.WordRight(state.Document.Buffer, selection.Caret));
         Movement("cursorHome", static (state, selection, _) => SmartHome(state.Document.Buffer, selection.Caret));
         Movement("cursorEnd", static (state, selection, _) => LineEnd(state.Document.Buffer, selection.Caret));
+    }
+
+    static void RegisterDocumentExtremes()
+    {
         Movement("cursorTop", static (_, _, _) => 0);
         Movement("cursorBottom", static (state, _, _) => state.Document.Buffer.Length);
+    }
+
+    static void RegisterVerticalMovement()
+    {
         Vertical("cursorUp", static _ => -1);
         Vertical("cursorDown", static _ => 1);
         Vertical("cursorPageUp", static state => -Math.Max(1, state.PageRows - 1));

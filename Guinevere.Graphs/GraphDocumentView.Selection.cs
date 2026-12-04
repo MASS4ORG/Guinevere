@@ -14,7 +14,7 @@ public sealed partial class GraphDocumentView
     /// <remarks>Uses the same seed and collapsed-group behavior as <see cref="SelectUpstream"/>.</remarks>
     public void SelectDownstream() => SelectReachable(upstream: false);
 
-    void SelectReachable(bool upstream)
+    HashSet<ElementId> ReachableSeeds()
     {
         var document = Editor.Document;
         var seeds = SelectionOrFocus().Where(static key => ElementId.TryParse(key, out _))
@@ -31,6 +31,13 @@ public sealed partial class GraphDocumentView
                 seeds.Add(document.GetPort(edge.Target).NodeId);
             }
         }
+        return seeds;
+    }
+
+    void SelectReachable(bool upstream)
+    {
+        var document = Editor.Document;
+        var seeds = ReachableSeeds();
         var groups = seeds.Where(id => document.TryGetGroup(id, out _)).ToArray();
         var visited = document.Nodes.Where(node => seeds.Contains(node.Id)
             || groups.Any(id => InGroup(node.Id, id)))
@@ -39,17 +46,7 @@ public sealed partial class GraphDocumentView
         {
             return;
         }
-        var neighbors = new Dictionary<ElementId, List<ElementId>>();
-        foreach (var edge in document.Edges)
-        {
-            var source = document.GetPort(upstream ? edge.Target : edge.Source).NodeId;
-            var target = document.GetPort(upstream ? edge.Source : edge.Target).NodeId;
-            if (!neighbors.TryGetValue(source, out var targets))
-            {
-                neighbors.Add(source, targets = []);
-            }
-            targets.Add(target);
-        }
+        var neighbors = ReachableNeighbors(upstream);
         var pending = new Queue<ElementId>(visited);
         while (pending.TryDequeue(out var node))
         {
@@ -63,5 +60,22 @@ public sealed partial class GraphDocumentView
             }
         }
         Canvas.Navigation.SetSelection(visited.Select(id => (document.CollapsedContainer(id) ?? id).ToString()));
+    }
+
+    Dictionary<ElementId, List<ElementId>> ReachableNeighbors(bool upstream)
+    {
+        var document = Editor.Document;
+        var neighbors = new Dictionary<ElementId, List<ElementId>>();
+        foreach (var edge in document.Edges)
+        {
+            var source = document.GetPort(upstream ? edge.Target : edge.Source).NodeId;
+            var target = document.GetPort(upstream ? edge.Source : edge.Target).NodeId;
+            if (!neighbors.TryGetValue(source, out var targets))
+            {
+                neighbors.Add(source, targets = []);
+            }
+            targets.Add(target);
+        }
+        return neighbors;
     }
 }

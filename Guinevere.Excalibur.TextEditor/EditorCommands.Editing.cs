@@ -4,6 +4,13 @@ public static partial class EditorCommands
 {
     static void RegisterEditing()
     {
+        RegisterTextAndDeletionCommands();
+        RegisterTabAndIndentationCommands();
+        RegisterHistoryCommands();
+    }
+
+    static void RegisterTextAndDeletionCommands()
+    {
         Register("newline", Editing(NewLine));
         Register("deleteLeft", Editing(static state => DeleteLeft(state)));
         Register("deleteRight", Editing(static state => Delete(state, static (buffer, caret) =>
@@ -12,10 +19,18 @@ public static partial class EditorCommands
             (TextNavigation.WordLeft(buffer, caret), caret))));
         Register("deleteWordRight", Editing(static state => Delete(state, static (buffer, caret) =>
             (caret, TextNavigation.WordRight(buffer, caret)))));
+    }
+
+    static void RegisterTabAndIndentationCommands()
+    {
         Register("tab", Editing(Tab));
         Register("outdent", Editing(static state => Indent(state, outdent: true)));
         Register("indentLines", Editing(static state => Indent(state, outdent: false)));
         Register("outdentLines", Editing(static state => Indent(state, outdent: true)));
+    }
+
+    static void RegisterHistoryCommands()
+    {
         Register("undo", Editing(static state => state.Document.Undo()));
         Register("redo", Editing(static state => state.Document.Redo()));
     }

@@ -34,11 +34,7 @@ public class CanvasRenderer : ICanvasRenderer
             return;
         }
 
-        // Init Skia
-        _surface = SKSurface.Create(
-            new SKImageInfo(width, height, SKColorType.Rgba8888));
-        _canvas = _surface?.Canvas;
-
+        CreateRasterSurface(width, height);
         SetupTexture();
         SetupShaders();
         SetupQuad();
@@ -47,7 +43,7 @@ public class CanvasRenderer : ICanvasRenderer
     /// <inheritdoc />
     public void Resize(int width, int height)
     {
-        if (_width == width && _height == height)
+        if (HasSameSize(width, height))
         {
             return;
         }
@@ -62,13 +58,18 @@ public class CanvasRenderer : ICanvasRenderer
             return;
         }
 
+        ResizeRaster(width, height);
+    }
+
+    bool HasSameSize(int width, int height) => _width == width && _height == height;
+
+    void ResizeRaster(int width, int height)
+    {
         // Dispose old surface and canvas
         _canvas = null;
         _surface?.Dispose();
 
-        // Create new surface with new dimensions
-        _surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888));
-        _canvas = _surface?.Canvas;
+        CreateRasterSurface(width, height);
 
         // Update texture
         GL.BindTexture(TextureTarget.Texture2D, _texture);
@@ -80,6 +81,12 @@ public class CanvasRenderer : ICanvasRenderer
 
         // Update viewport
         GL.Viewport(0, 0, width, height);
+    }
+
+    void CreateRasterSurface(int width, int height)
+    {
+        _surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888));
+        _canvas = _surface?.Canvas;
     }
 
     void SetupQuad()
@@ -157,15 +164,27 @@ public class CanvasRenderer : ICanvasRenderer
             return;
         }
 
-        if (_canvas == null || _surface == null)
+        RenderRaster(draw);
+    }
+
+    void RenderRaster(Action<SKCanvas> draw)
+    {
+        if (_canvas is not { } canvas)
         {
             return;
         }
 
-        _canvas?.Clear(SKColors.Black);
-        draw(_canvas!);
-        _canvas?.Flush();
+        canvas.Clear(SKColors.Black);
+        draw(canvas);
+        if (_canvas is { } current)
+        {
+            current.Flush();
+            UploadRaster();
+        }
+    }
 
+    void UploadRaster()
+    {
         // The surface is read in place; it is not drawn again until the upload below has consumed it.
         using var pixels = _surface?.PeekPixels();
         if (pixels == null)

@@ -7,6 +7,13 @@ public static partial class EditorCommands
 
     static void RegisterSelection()
     {
+        RegisterSelectionAndOccurrences();
+        RegisterSelectionActions();
+        RegisterCompletionCommands();
+    }
+
+    static void RegisterSelectionAndOccurrences()
+    {
         Register("selectAll", static state =>
             state.Document.SetSelections([new TextSelection(0, state.Document.Buffer.Length)]));
         Register("selectLine", SelectLine);
@@ -14,10 +21,18 @@ public static partial class EditorCommands
         Register("addCursorBelow", static state => AddCursor(state, 1));
         Register("selectNextOccurrence", SelectNextOccurrence);
         Register("selectAllOccurrences", SelectAllOccurrences);
+    }
+
+    static void RegisterSelectionActions()
+    {
         Register("cancel", Cancel);
         Register("jumpToBracket", JumpToBracket);
         Register("fold", static state => FoldAtCaret(state, fold: true));
         Register("unfold", static state => FoldAtCaret(state, fold: false));
+    }
+
+    static void RegisterCompletionCommands()
+    {
         Register("triggerSuggest", static state => state.TriggerCompletion());
         Register("acceptSuggestion", Editing(AcceptCompletion));
         Register("nextSuggestion", static state => state.Completion?.MoveSelection(1));

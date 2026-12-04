@@ -10,8 +10,7 @@ public static class RadarChart
     public static int DrawAxisLabels(Gui gui, Rect area, Rect labelBounds, ReadOnlySpan<Vector2> axes,
         ReadOnlySpan<string> labels, Span<Rect> placed, Color color, float size = 0, float gap = 12, Font? font = null)
     {
-        if (gui.Pass != Pass.Pass2Render || !ChartArea.IsValid(area) || !ChartArea.IsValid(labelBounds) ||
-            axes.Length != labels.Length || !float.IsFinite(gap) || gap < 0)
+        if (!CanDrawAxisLabels(gui, area, labelBounds, axes, labels, gap))
         {
             return 0;
         }
@@ -20,21 +19,40 @@ public static class RadarChart
         var center = area.Center;
         for (var i = 0; i < axes.Length && count < placed.Length; i++)
         {
-            if (!IsFinite(axes[i]) || string.IsNullOrEmpty(labels[i]))
+            if (DrawAxisLabel(gui, area, labelBounds, axes[i], labels[i], placed[..count], color, size, font,
+                    center, radius, out var bounds))
             {
-                continue;
+                placed[count++] = bounds;
             }
-            var layout = gui.LayoutPlainText(labels[i], size: size, font: font);
-            var anchor = center + axes[i] * radius;
-            var bounds = new Rect(anchor.X - layout.Width / 2, anchor.Y - layout.Height / 2, layout.Width, layout.Height);
-            if (!CanPlaceLabel(labelBounds, bounds, placed[..count]))
-            {
-                continue;
-            }
-            gui.DrawTextLayout(layout, bounds.Position, color);
-            placed[count++] = bounds;
         }
         return count;
+    }
+
+    static bool CanDrawAxisLabels(Gui gui, Rect area, Rect labelBounds, ReadOnlySpan<Vector2> axes,
+        ReadOnlySpan<string> labels, float gap) =>
+        gui.Pass == Pass.Pass2Render && ChartArea.IsValid(area) && ChartArea.IsValid(labelBounds) &&
+        axes.Length == labels.Length && float.IsFinite(gap) && gap >= 0;
+
+    static bool DrawAxisLabel(Gui gui, Rect area, Rect labelBounds, Vector2 axis, string label,
+        ReadOnlySpan<Rect> placed, Color color, float size, Font? font, Vector2 center, float radius,
+        out Rect bounds)
+    {
+        bounds = default;
+        if (!IsFinite(axis) || string.IsNullOrEmpty(label))
+        {
+            return false;
+        }
+
+        var layout = gui.LayoutPlainText(label, size: size, font: font);
+        var anchor = center + axis * radius;
+        bounds = new Rect(anchor.X - layout.Width / 2, anchor.Y - layout.Height / 2, layout.Width, layout.Height);
+        if (!CanPlaceLabel(labelBounds, bounds, placed))
+        {
+            return false;
+        }
+
+        gui.DrawTextLayout(layout, bounds.Position, color);
+        return true;
     }
 
     static bool CanPlaceLabel(Rect available, Rect label, ReadOnlySpan<Rect> placed)

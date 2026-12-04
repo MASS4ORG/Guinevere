@@ -3,6 +3,59 @@ namespace Guinevere.Tests;
 /// <summary>Runtime family lookup, descriptor selection, roles and ordered fallback.</summary>
 public class FontRegistryTests
 {
+    /// <summary>Maps the weight and slant of a Skia style to the matching Guinevere style.</summary>
+    [Theory]
+    [InlineData(SKFontStyleWeight.Normal, SKFontStyleSlant.Upright, FontStyle.Normal)]
+    [InlineData(SKFontStyleWeight.Bold, SKFontStyleSlant.Upright, FontStyle.Bold)]
+    [InlineData(SKFontStyleWeight.Normal, SKFontStyleSlant.Italic, FontStyle.Italic)]
+    [InlineData(SKFontStyleWeight.Bold, SKFontStyleSlant.Italic, FontStyle.BoldItalic)]
+    [InlineData(SKFontStyleWeight.Bold, SKFontStyleSlant.Oblique, FontStyle.Normal)]
+    public void TypefaceMapsWeightAndSlant(SKFontStyleWeight weight, SKFontStyleSlant slant, FontStyle expected)
+    {
+        using var style = new SKFontStyle(weight, SKFontStyleWidth.Normal, slant);
+        Assert.Equal(expected, Typeface.ToFontStyle(style));
+    }
+
+    /// <summary>Reads the normal style of the bundled text face through the public property.</summary>
+    [Fact]
+    public void BundledTextTypefaceReportsItsStyle()
+    {
+        var typeface = Typeface.FromFile(FontPath("font.ttf"));
+        try
+        {
+            Assert.Equal(FontStyle.Normal, typeface.Style);
+        }
+        finally
+        {
+            typeface.Dispose();
+        }
+    }
+
+    /// <summary>Requests the matching native font style when resolving a system family.</summary>
+    [Theory]
+    [InlineData(FontStyle.Normal, SKFontStyleWeight.Normal, SKFontStyleSlant.Upright)]
+    [InlineData(FontStyle.Bold, SKFontStyleWeight.Bold, SKFontStyleSlant.Upright)]
+    [InlineData(FontStyle.Italic, SKFontStyleWeight.Normal, SKFontStyleSlant.Italic)]
+    [InlineData(FontStyle.BoldItalic, SKFontStyleWeight.Bold, SKFontStyleSlant.Italic)]
+    public void TypefaceFromFamilyUsesTheRequestedNativeStyle(FontStyle style, SKFontStyleWeight weight,
+        SKFontStyleSlant slant)
+    {
+        var family = SKTypeface.Default.FamilyName;
+        using var requested = new SKFontStyle(weight, SKFontStyleWidth.Normal, slant);
+        using var expected = SKTypeface.FromFamilyName(family, requested);
+        var actual = Typeface.FromFamilyName(family, style);
+        try
+        {
+            Assert.Equal(expected.FamilyName, actual.FamilyName);
+            Assert.Equal(expected.FontWeight, actual.SkTypeface.FontWeight);
+            Assert.Equal(expected.FontSlant, actual.SkTypeface.FontSlant);
+        }
+        finally
+        {
+            actual.Dispose();
+        }
+    }
+
     internal static string FontPath(string name = "font.ttf") => Path.GetFullPath(Path.Combine(
         AppContext.BaseDirectory, "../../../../Integrations/Resources/Fonts", name));
 

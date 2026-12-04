@@ -270,21 +270,9 @@ public sealed class Selector
         var parentheses = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] == '(')
-            {
-                parentheses++;
-            }
-            else if (text[i] == ')')
-            {
-                parentheses--;
-            }
+            parentheses = AnnotationDepth(text, i, parentheses);
 
-            if (parentheses < 0)
-            {
-                throw new FormatException($"Unbalanced transition annotation in '{text}'");
-            }
-
-            if ((parentheses > 0 || !char.IsWhiteSpace(text[i])) && (parentheses > 0 || text[i] != '>'))
+            if (parentheses > 0 || (!char.IsWhiteSpace(text[i]) && text[i] != '>'))
             {
                 if (start < 0)
                 {
@@ -310,6 +298,20 @@ public sealed class Selector
         }
 
         return tokens;
+    }
+
+    static int AnnotationDepth(string text, int index, int depth)
+    {
+        if (text[index] == '(')
+        {
+            depth++;
+        }
+        else if (text[index] == ')')
+        {
+            depth--;
+        }
+
+        return depth < 0 ? throw new FormatException($"Unbalanced transition annotation in '{text}'") : depth;
     }
 
     static int PopCount(StyleState state)

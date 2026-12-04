@@ -97,6 +97,12 @@ public static partial class StyleValue
             return true;
         }
 
+        return TryWeightedTerm(term, out value);
+    }
+
+    static bool TryWeightedTerm(ReadOnlySpan<char> term, out Size value)
+    {
+        value = default;
         var open = term.IndexOf('(');
         if (open <= 0 || term[^1] != ')'
             || !float.TryParse(term[(open + 1)..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var weight))

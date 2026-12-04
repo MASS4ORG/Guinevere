@@ -224,49 +224,83 @@ public static class TextEditor
             return;
         }
 
-        if (input.IsKeyPressed(KeyboardKey.Backspace))
-        {
-            Backspace(state, word);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Delete))
-        {
-            ForwardDelete(state, word);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Left))
-        {
-            state.MoveTo(word ? WordBoundaryLeft(state) : Collapse(state, extend, forward: false), extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Right))
-        {
-            state.MoveTo(word ? WordBoundaryRight(state) : Collapse(state, extend, forward: true), extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Up))
-        {
-            MoveByLine(state, -1, extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Down))
-        {
-            MoveByLine(state, 1, extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Home))
-        {
-            state.MoveTo(LineStart(state), extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.End))
-        {
-            state.MoveTo(LineEnd(state), extend);
-        }
-        else if (input.IsKeyPressed(KeyboardKey.Escape))
-        {
-            state.IsFocused = false;
-        }
-        else
+        if (!HandleDeleteKeys(input, state, word) && !HandleMovementKeys(input, state, extend, word)
+            && !HandleEscapeKey(input, state))
         {
             return;
         }
 
         state.ShowCursor = true;
         state.BlinkTimer = 0f;
+    }
+
+    static bool HandleDeleteKeys(IInputHandler input, TextEditState state, bool word)
+    {
+        if (input.IsKeyPressed(KeyboardKey.Backspace))
+        {
+            Backspace(state, word);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Delete))
+        {
+            ForwardDelete(state, word);
+            return true;
+        }
+
+        return false;
+    }
+
+    static bool HandleMovementKeys(IInputHandler input, TextEditState state, bool extend, bool word)
+    {
+        if (input.IsKeyPressed(KeyboardKey.Left))
+        {
+            state.MoveTo(word ? WordBoundaryLeft(state) : Collapse(state, extend, forward: false), extend);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Right))
+        {
+            state.MoveTo(word ? WordBoundaryRight(state) : Collapse(state, extend, forward: true), extend);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Up))
+        {
+            MoveByLine(state, -1, extend);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Down))
+        {
+            MoveByLine(state, 1, extend);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Home))
+        {
+            state.MoveTo(LineStart(state), extend);
+            return true;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.End))
+        {
+            state.MoveTo(LineEnd(state), extend);
+            return true;
+        }
+
+        return false;
+    }
+
+    static bool HandleEscapeKey(IInputHandler input, TextEditState state)
+    {
+        if (!input.IsKeyPressed(KeyboardKey.Escape))
+        {
+            return false;
+        }
+
+        state.IsFocused = false;
+        return true;
     }
 
     static bool HandleClipboard(Gui gui, TextEditState state, bool control)

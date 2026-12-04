@@ -4,7 +4,7 @@ namespace Controls01;
 
 public abstract partial class Program
 {
-    static void FeedbackContent(Gui gui)
+    internal static void FeedbackContent(Gui gui)
     {
         gui.SetTextColor(Token(gui, "text"));
         using (gui.Node().ExpandWidth().Direction(Axis.Vertical).Gap(16).Padding(10).Enter())

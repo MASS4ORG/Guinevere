@@ -309,54 +309,69 @@ public partial class Gui
         scrollState.IsHorizontalScrollbarHovered = scrollState.ShowScrollbarX &&
                                                    scrollState.IsPointOverHorizontalThumb(mousePos, nodeRect);
 
-        // Handle vertical scrollbar interaction
-        if (scrollState.ShowScrollbarY)
-        {
-            if (Input.IsMouseButtonPressed(MouseButton.Left) && !IsHoverBlocked(node) &&
-                scrollState.IsPointOverVerticalThumb(mousePos, nodeRect))
-            {
-                scrollState.IsDraggingScrollbarY = true;
-                scrollState.DragStartMousePos = mousePos;
-                scrollState.DragStartScrollOffset = scrollState.ScrollOffset;
-            }
+        HandleVerticalScrollbarDragging(node, scrollState, mousePos, nodeRect);
+        HandleHorizontalScrollbarDragging(node, scrollState, mousePos, nodeRect);
+    }
 
-            if (scrollState.IsDraggingScrollbarY)
-            {
-                if (Input.IsMouseButtonDown(MouseButton.Left))
-                {
-                    scrollState.HandleVerticalScrollbarDrag(mousePos, nodeRect);
-                    SetLocalScrollOffset(scrollState.ScrollOffset, node.Scope);
-                }
-                else
-                {
-                    scrollState.IsDraggingScrollbarY = false;
-                }
-            }
+    void HandleVerticalScrollbarDragging(LayoutNode node, ScrollState scrollState, Vector2 mousePos, Rect nodeRect)
+    {
+        if (!scrollState.ShowScrollbarY)
+        {
+            return;
         }
 
-        // Handle horizontal scrollbar interaction
-        if (scrollState.ShowScrollbarX)
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && !IsHoverBlocked(node) &&
+            scrollState.IsPointOverVerticalThumb(mousePos, nodeRect))
         {
-            if (Input.IsMouseButtonPressed(MouseButton.Left) && !IsHoverBlocked(node) &&
-                scrollState.IsPointOverHorizontalThumb(mousePos, nodeRect))
-            {
-                scrollState.IsDraggingScrollbarX = true;
-                scrollState.DragStartMousePos = mousePos;
-                scrollState.DragStartScrollOffset = scrollState.ScrollOffset;
-            }
+            scrollState.IsDraggingScrollbarY = true;
+            scrollState.DragStartMousePos = mousePos;
+            scrollState.DragStartScrollOffset = scrollState.ScrollOffset;
+        }
 
-            if (scrollState.IsDraggingScrollbarX)
-            {
-                if (Input.IsMouseButtonDown(MouseButton.Left))
-                {
-                    scrollState.HandleHorizontalScrollbarDrag(mousePos, nodeRect);
-                    SetLocalScrollOffset(scrollState.ScrollOffset, node.Scope);
-                }
-                else
-                {
-                    scrollState.IsDraggingScrollbarX = false;
-                }
-            }
+        if (!scrollState.IsDraggingScrollbarY)
+        {
+            return;
+        }
+
+        if (Input.IsMouseButtonDown(MouseButton.Left))
+        {
+            scrollState.HandleVerticalScrollbarDrag(mousePos, nodeRect);
+            SetLocalScrollOffset(scrollState.ScrollOffset, node.Scope);
+        }
+        else
+        {
+            scrollState.IsDraggingScrollbarY = false;
+        }
+    }
+
+    void HandleHorizontalScrollbarDragging(LayoutNode node, ScrollState scrollState, Vector2 mousePos, Rect nodeRect)
+    {
+        if (!scrollState.ShowScrollbarX)
+        {
+            return;
+        }
+
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && !IsHoverBlocked(node) &&
+            scrollState.IsPointOverHorizontalThumb(mousePos, nodeRect))
+        {
+            scrollState.IsDraggingScrollbarX = true;
+            scrollState.DragStartMousePos = mousePos;
+            scrollState.DragStartScrollOffset = scrollState.ScrollOffset;
+        }
+
+        if (!scrollState.IsDraggingScrollbarX)
+        {
+            return;
+        }
+
+        if (Input.IsMouseButtonDown(MouseButton.Left))
+        {
+            scrollState.HandleHorizontalScrollbarDrag(mousePos, nodeRect);
+            SetLocalScrollOffset(scrollState.ScrollOffset, node.Scope);
+        }
+        else
+        {
+            scrollState.IsDraggingScrollbarX = false;
         }
     }
 

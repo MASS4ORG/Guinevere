@@ -455,25 +455,10 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
             return;
         }
 
-        _mouse.Cursor.CursorMode = _pointerLocked ? CursorMode.Disabled
-            : _pointerVisible ? CursorMode.Normal
-            : CursorMode.Hidden;
+        _mouse.Cursor.CursorMode = SilkCursorMap.ToCursorMode(_pointerLocked, _pointerVisible);
     }
 
-    static StandardCursor ToStandardCursor(PointerCursor cursor) => cursor switch
-    {
-        PointerCursor.Arrow => StandardCursor.Arrow,
-        PointerCursor.Text => StandardCursor.IBeam,
-        PointerCursor.Hand => StandardCursor.Hand,
-        PointerCursor.Crosshair => StandardCursor.Crosshair,
-        PointerCursor.ResizeHorizontal => StandardCursor.HResize,
-        PointerCursor.ResizeVertical => StandardCursor.VResize,
-        PointerCursor.ResizeDiagonalNorthWestSouthEast => StandardCursor.NwseResize,
-        PointerCursor.ResizeDiagonalNorthEastSouthWest => StandardCursor.NeswResize,
-        PointerCursor.NotAllowed => StandardCursor.NotAllowed,
-        PointerCursor.Move => StandardCursor.ResizeAll,
-        _ => StandardCursor.Default
-    };
+    static StandardCursor ToStandardCursor(PointerCursor cursor) => SilkCursorMap.ToStandardCursor(cursor);
 
     #endregion Cursor and pointer
 

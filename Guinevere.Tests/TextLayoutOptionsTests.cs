@@ -4,6 +4,23 @@ namespace Guinevere.Tests;
 
 public class TextLayoutOptionsTests
 {
+    /// <summary>Finds the nearest prefix on a measured line and prefers the earlier offset in a tie.</summary>
+    [Theory]
+    [InlineData("", 9f, 0)]
+    [InlineData("im", -2f, 0)]
+    [InlineData("im", 1f, 0)]
+    [InlineData("im", 3f, 1)]
+    [InlineData("im", 6f, 2)]
+    public void PositionInLineChoosesTheNearestMeasuredPrefix(string line, float x, int expected)
+    {
+        Assert.Equal(expected, WrappedTextLayout.PositionInLine(static prefix => prefix.Length switch
+        {
+            0 => 0f,
+            1 => 2f,
+            _ => 7f,
+        }, line, x));
+    }
+
     static float Measure(string text) => text.Length;
 
     [Fact]

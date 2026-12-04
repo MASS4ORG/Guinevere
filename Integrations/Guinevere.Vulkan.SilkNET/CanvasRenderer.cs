@@ -101,24 +101,18 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
             return;
         }
 
-        var fence = _inFlight[_currentFrame];
-        _vk.WaitForFences(_device, 1, in fence, true, ulong.MaxValue);
-
-        uint imageIndex = 0;
-        var acquired = _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue,
-            _imageAvailable[_currentFrame], default, ref imageIndex);
-        if (acquired == Result.ErrorOutOfDateKhr)
+        if (!TryAcquireImage(out var imageIndex))
         {
-            _swapchainStale = true;
-            return;
-        }
-        if (acquired != Result.Success && acquired != Result.SuboptimalKhr)
-        {
-            _logger.Error("Failed to acquire swapchain image: {Result}", acquired);
             return;
         }
 
-        _vk.ResetFences(_device, 1, in fence);
+        RenderImage(imageIndex, draw);
+        Present(imageIndex);
+        _currentFrame = (_currentFrame + 1) % MaxFramesInFlight;
+    }
+
+    void RenderImage(uint imageIndex, Action<SKCanvas> draw)
+    {
         if (IsGpuAccelerated)
         {
             RenderGpu(imageIndex, draw);
@@ -127,15 +121,35 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
         {
             RenderRaster(imageIndex, draw);
         }
+    }
 
-        Present(imageIndex);
-        _currentFrame = (_currentFrame + 1) % MaxFramesInFlight;
+    bool TryAcquireImage(out uint imageIndex)
+    {
+        var fence = _inFlight[_currentFrame];
+        _vk.WaitForFences(_device, 1, in fence, true, ulong.MaxValue);
+
+        imageIndex = 0;
+        var acquired = _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue,
+            _imageAvailable[_currentFrame], default, ref imageIndex);
+        if (acquired == Result.ErrorOutOfDateKhr)
+        {
+            _swapchainStale = true;
+            return false;
+        }
+        if (acquired != Result.Success && acquired != Result.SuboptimalKhr)
+        {
+            _logger.Error("Failed to acquire swapchain image: {Result}", acquired);
+            return false;
+        }
+
+        _vk.ResetFences(_device, 1, in fence);
+        return true;
     }
 
     /// <inheritdoc/>
     public void Resize(int width, int height)
     {
-        if (width <= 0 || height <= 0 || (width == _width && height == _height))
+        if (HasInvalidDimensions(width, height) || HasCurrentDimensions(width, height))
         {
             return;
         }
@@ -144,6 +158,10 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
         _height = height;
         _swapchainStale = true;
     }
+
+    static bool HasInvalidDimensions(int width, int height) => width <= 0 || height <= 0;
+
+    bool HasCurrentDimensions(int width, int height) => width == _width && height == _height;
 
     void Present(uint imageIndex)
     {
@@ -225,6 +243,12 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
 
     void CreateFrameObjects()
     {
+        CreateCommandPoolAndBuffers();
+        CreateFrameSynchronization();
+    }
+
+    void CreateCommandPoolAndBuffers()
+    {
         var poolInfo = new CommandPoolCreateInfo
         {
             SType = StructureType.CommandPoolCreateInfo,
@@ -233,6 +257,11 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
         };
         Check(_vk.CreateCommandPool(_device, in poolInfo, null, out _commandPool), "create command pool");
 
+        AllocateFrameCommandBuffers();
+    }
+
+    void AllocateFrameCommandBuffers()
+    {
         var allocInfo = new CommandBufferAllocateInfo
         {
             SType = StructureType.CommandBufferAllocateInfo,
@@ -240,16 +269,20 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
             Level = CommandBufferLevel.Primary,
             CommandBufferCount = MaxFramesInFlight,
         };
-        fixed (CommandBuffer* begin = _beginCommands)
-        {
-            Check(_vk.AllocateCommandBuffers(_device, in allocInfo, begin), "allocate command buffers");
-        }
+        AllocateCommandBuffers(_beginCommands, allocInfo);
+        AllocateCommandBuffers(_endCommands, allocInfo);
+    }
 
-        fixed (CommandBuffer* end = _endCommands)
+    void AllocateCommandBuffers(CommandBuffer[] buffers, CommandBufferAllocateInfo allocInfo)
+    {
+        fixed (CommandBuffer* commands = buffers)
         {
-            Check(_vk.AllocateCommandBuffers(_device, in allocInfo, end), "allocate command buffers");
+            Check(_vk.AllocateCommandBuffers(_device, in allocInfo, commands), "allocate command buffers");
         }
+    }
 
+    void CreateFrameSynchronization()
+    {
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
         var fenceInfo = new FenceCreateInfo { SType = StructureType.FenceCreateInfo, Flags = FenceCreateFlags.SignaledBit };
         for (var i = 0; i < MaxFramesInFlight; i++)
@@ -270,6 +303,13 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
     /// <inheritdoc/>
     public void Dispose()
     {
+        DisposeDeviceResources();
+        DisposeInstanceResources();
+        _vk.Dispose();
+    }
+
+    void DisposeDeviceResources()
+    {
         if (_device.Handle != 0)
         {
             _vk.DeviceWaitIdle(_device);
@@ -283,7 +323,10 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
             _vk.DestroyCommandPool(_device, _commandPool, null);
             _vk.DestroyDevice(_device, null);
         }
+    }
 
+    void DisposeInstanceResources()
+    {
         if (_instance.Handle != 0)
         {
             if (_surface.Handle != 0)
@@ -292,7 +335,5 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
             }
             _vk.DestroyInstance(_instance, null);
         }
-
-        _vk.Dispose();
     }
 }

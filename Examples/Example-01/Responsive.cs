@@ -7,7 +7,7 @@ public partial class Example01
     static int _responsiveTab;
 
     /// <summary>The layout depends on the width the stage has: a column, two columns or three.</summary>
-    static void Responsive(Gui gui, ColorPalette p)
+    internal static void Responsive(Gui gui, ColorPalette p)
     {
         var screenWidth = gui.ScreenRect.W;
         var width = screenWidth - (screenWidth < NarrowWidth ? 64f : 270f);

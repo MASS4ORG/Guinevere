@@ -181,22 +181,4 @@ public partial class Gui
             node.DrawList.Add(shape);
         }
     }
-
-    void AddDraw(IDrawListEntry entry, LayoutNode? node = null, bool prepend = false)
-    {
-        if (Pass != Pass.Pass2Render)
-        {
-            return;
-        }
-
-        node ??= CurrentNode;
-        if (prepend)
-        {
-            node.DrawList.Prepend(entry);
-        }
-        else
-        {
-            node.DrawList.Add(entry);
-        }
-    }
 }

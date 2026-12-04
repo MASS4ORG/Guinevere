@@ -11,6 +11,19 @@ public sealed class AtSpiProtocolTests
     const string Window = "/org/a11y/atspi/accessible/window";
     public static bool NativeEnabled => AtSpiAccessibilityTests.NativeEnabled;
 
+    /// <summary>Checks the state bits sent for visible, virtualized, and expanded elements.</summary>
+    [Theory]
+    [InlineData(ControlVisualState.None, false, null, 0x43000900u)]
+    [InlineData(ControlVisualState.Disabled, true, true, 0x40000e00u)]
+    [InlineData(ControlVisualState.Focused | ControlVisualState.Selected | ControlVisualState.Checked,
+        false, false, 0x43c01b30u)]
+    public void StateEncodesTheAtSpiFlags(ControlVisualState state, bool virtualized, bool? expanded, uint bits)
+    {
+        var element = new AccessibilityElement("item", null, ControlRole.Group, "", "", default, state,
+            Virtualized: virtualized, Expanded: expanded);
+        Assert.Equal($"[uint32 {bits}, uint32 0]", AtSpiConnection.State(element));
+    }
+
     [Fact(Skip = "Set MASS4_NATIVE_A11Y_TESTS=1 with Linux native libraries.", SkipUnless = nameof(NativeEnabled))]
     public void UnavailableNativeBusLeavesTheHostCapabilityAbsent()
     {

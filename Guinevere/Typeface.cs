@@ -24,11 +24,12 @@ public class Typeface
     /// <summary>
     /// Gets the style of the typeface.
     /// </summary>
-    public FontStyle Style => _skTypeface.FontStyle.Slant switch
+    public FontStyle Style => ToFontStyle(_skTypeface.FontStyle);
+
+    internal static FontStyle ToFontStyle(SKFontStyle style) => style.Slant switch
     {
-        SKFontStyleSlant.Upright when _skTypeface.FontStyle.Weight == (int)SKFontStyleWeight.Bold => FontStyle.Bold,
-        SKFontStyleSlant.Italic when _skTypeface.FontStyle.Weight == (int)SKFontStyleWeight.Bold =>
-            FontStyle.BoldItalic,
+        SKFontStyleSlant.Upright when style.Weight == (int)SKFontStyleWeight.Bold => FontStyle.Bold,
+        SKFontStyleSlant.Italic when style.Weight == (int)SKFontStyleWeight.Bold => FontStyle.BoldItalic,
         SKFontStyleSlant.Italic => FontStyle.Italic,
         _ => FontStyle.Normal
     };
@@ -72,7 +73,6 @@ public class Typeface
     {
         var skStyle = style switch
         {
-            FontStyle.Normal => SKFontStyle.Normal,
             FontStyle.Bold => SKFontStyle.Bold,
             FontStyle.Italic => SKFontStyle.Italic,
             FontStyle.BoldItalic => SKFontStyle.BoldItalic,

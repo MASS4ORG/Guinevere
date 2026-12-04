@@ -214,12 +214,7 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
             // Input edges compare against the state saved here, so it is saved before waiting for events.
             NewInputFrame();
             PollGameInput();
-            double wait;
-            while (!GLFW.WindowShouldClose(WindowPtr) && (wait = Pacing.WaitSeconds(_gui, InputHeld)) > 0)
-            {
-                GLFW.WaitEventsTimeout(Math.Min(wait, 0.008));
-                PollGameInput();
-            }
+            WaitForEvents();
             ProcessWindowEvents(false);
             if (GLFW.WindowShouldClose(WindowPtr))
             {
@@ -235,8 +230,22 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
         }
     }
 
-    bool InputHeld => (_nativeMove ? OtherMouseButtonHeld : MouseState.IsAnyButtonDown)
-                      || KeyboardState.IsAnyKeyDown || _gameInput.AnyButtonDown || _gui.ControllerNavigation.HasPendingRepeat;
+    unsafe void WaitForEvents()
+    {
+        double wait;
+        while (!GLFW.WindowShouldClose(WindowPtr) && (wait = Pacing.WaitSeconds(_gui, InputHeld)) > 0)
+        {
+            GLFW.WaitEventsTimeout(Math.Min(wait, 0.008));
+            PollGameInput();
+        }
+    }
+
+    bool InputHeld => PointerInputHeld || OtherInputHeld;
+
+    bool PointerInputHeld => _nativeMove ? OtherMouseButtonHeld : MouseState.IsAnyButtonDown;
+
+    bool OtherInputHeld => KeyboardState.IsAnyKeyDown || _gameInput.AnyButtonDown
+                           || _gui.ControllerNavigation.HasPendingRepeat;
 
     bool OtherMouseButtonHeld
     {
@@ -361,6 +370,20 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
     bool _pointerVisible = true;
     bool _pointerLocked;
     (Vector2 From, Vector2 To)? _warp;
+    static readonly Dictionary<PointerCursor, MouseCursor> MouseCursors = new()
+    {
+        [PointerCursor.Arrow] = MouseCursor.Default,
+        [PointerCursor.Default] = MouseCursor.Default,
+        [PointerCursor.Text] = MouseCursor.IBeam,
+        [PointerCursor.Hand] = MouseCursor.PointingHand,
+        [PointerCursor.Crosshair] = MouseCursor.Crosshair,
+        [PointerCursor.ResizeHorizontal] = MouseCursor.ResizeEW,
+        [PointerCursor.ResizeVertical] = MouseCursor.ResizeNS,
+        [PointerCursor.ResizeDiagonalNorthWestSouthEast] = MouseCursor.ResizeNWSE,
+        [PointerCursor.ResizeDiagonalNorthEastSouthWest] = MouseCursor.ResizeNESW,
+        [PointerCursor.NotAllowed] = MouseCursor.NotAllowed,
+        [PointerCursor.Move] = MouseCursor.ResizeAll
+    };
 
     PointerCursor ICursorCapability.Cursor
     {
@@ -368,20 +391,7 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
         set
         {
             _cursor = value;
-            Cursor = value switch
-            {
-                PointerCursor.Arrow or PointerCursor.Default => MouseCursor.Default,
-                PointerCursor.Text => MouseCursor.IBeam,
-                PointerCursor.Hand => MouseCursor.PointingHand,
-                PointerCursor.Crosshair => MouseCursor.Crosshair,
-                PointerCursor.ResizeHorizontal => MouseCursor.ResizeEW,
-                PointerCursor.ResizeVertical => MouseCursor.ResizeNS,
-                PointerCursor.ResizeDiagonalNorthWestSouthEast => MouseCursor.ResizeNWSE,
-                PointerCursor.ResizeDiagonalNorthEastSouthWest => MouseCursor.ResizeNESW,
-                PointerCursor.NotAllowed => MouseCursor.NotAllowed,
-                PointerCursor.Move => MouseCursor.ResizeAll,
-                _ => MouseCursor.Default
-            };
+            Cursor = MouseCursors.GetValueOrDefault(value, MouseCursor.Default);
         }
     }
 
