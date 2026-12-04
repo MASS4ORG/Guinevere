@@ -14,8 +14,7 @@ public readonly record struct TimelinePlot(Rect Area, ChartRange Time, float Row
         float horizontalGap = 0, float rowGap = 0)
     {
         bounds = default;
-        if (!IsValid || !VisibleInterval(start, end) || row < 0 ||
-            !ValidSpacing(minimumWidth) || !ValidSpacing(horizontalGap) || !ValidSpacing(rowGap))
+        if (!CanProject(start, end, row, minimumWidth, horizontalGap, rowGap))
         {
             return false;
         }
@@ -34,6 +33,10 @@ public readonly record struct TimelinePlot(Rect Area, ChartRange Time, float Row
         bounds = new Rect((float)left, (float)top, (float)(right - left), (float)(bottom - top));
         return bounds.W > 0 && bounds.H > 0;
     }
+
+    bool CanProject(double start, double end, int row, float minimumWidth, float horizontalGap, float rowGap) =>
+        IsValid && VisibleInterval(start, end) && row >= 0
+        && ValidSpacing(minimumWidth) && ValidSpacing(horizontalGap) && ValidSpacing(rowGap);
 
     bool VisibleInterval(double start, double end) =>
         double.IsFinite(start) && double.IsFinite(end) && end >= start && start < Time.Max &&

@@ -229,7 +229,7 @@ static class ShapeDistanceField
                 var tr = field[i + 1] < 0;
                 var br = field[i + width + 1] < 0;
                 var bl = field[i + width] < 0;
-                if (tl == tr && tr == br && br == bl)
+                if (IsUniform(tl, tr, br, bl))
                 {
                     continue;
                 }
@@ -241,25 +241,38 @@ static class ShapeDistanceField
                 AddCrossing(bl, tl, size + i, ids, enters, ref count);
                 if (count == 2)
                 {
-                    if (enters[0])
-                    {
-                        next[ids[0]] = ids[1];
-                    }
-                    else
-                    {
-                        next[ids[1]] = ids[0];
-                    }
-
+                    LinkPair(next, ids, enters);
                     continue;
                 }
                 var joined = field[i] + field[i + 1] + field[i + width + 1] + field[i + width] < 0;
-                for (var j = 0; j < 4; j++)
-                {
-                    if (enters[j])
-                    {
-                        next[ids[j]] = ids[joined ? (j + 3) & 3 : (j + 1) & 3];
-                    }
-                }
+                LinkRing(next, ids, enters, joined);
+            }
+        }
+    }
+
+    static bool IsUniform(bool a, bool b, bool c, bool d) => a == b && b == c && c == d;
+
+    /// <summary>Connects the two crossings of a cell that has exactly one segment.</summary>
+    static void LinkPair(int[] next, ReadOnlySpan<int> ids, ReadOnlySpan<bool> enters)
+    {
+        if (enters[0])
+        {
+            next[ids[0]] = ids[1];
+        }
+        else
+        {
+            next[ids[1]] = ids[0];
+        }
+    }
+
+    /// <summary>Connects each entering crossing of a cell with two segments, joined or split by the corner values.</summary>
+    static void LinkRing(int[] next, ReadOnlySpan<int> ids, ReadOnlySpan<bool> enters, bool joined)
+    {
+        for (var j = 0; j < 4; j++)
+        {
+            if (enters[j])
+            {
+                next[ids[j]] = ids[joined ? (j + 3) & 3 : (j + 1) & 3];
             }
         }
     }

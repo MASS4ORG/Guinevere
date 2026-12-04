@@ -22,5 +22,7 @@ static class SilkCursorMap
         Cursors.GetValueOrDefault(cursor, StandardCursor.Default);
 
     internal static CursorMode ToCursorMode(bool locked, bool visible) =>
-        locked ? CursorMode.Disabled : visible ? CursorMode.Normal : CursorMode.Hidden;
+        locked ? CursorMode.Disabled : UnlockedCursorMode(visible);
+
+    static CursorMode UnlockedCursorMode(bool visible) => visible ? CursorMode.Normal : CursorMode.Hidden;
 }

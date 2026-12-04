@@ -84,6 +84,15 @@ public static class StyleLayout
                 node.Direction(value is "row" or "row-reverse" or "x" or "x-reverse"
                     ? Axis.Horizontal : Axis.Vertical);
                 break;
+            case "gap" when StyleValue.TrySize(value, out var gap): node.Gap(gap); break;
+            default: ApplyFlexBehavior(node, prop, value); break;
+        }
+    }
+
+    static void ApplyFlexBehavior(LayoutNode node, string prop, string value)
+    {
+        switch (prop)
+        {
             case "flex-wrap":
                 if (value is "wrap" or "wrap-reverse")
                 {
@@ -98,10 +107,17 @@ public static class StyleLayout
                 }
 
                 break;
+            default: ApplyAlignment(node, prop, value); break;
+        }
+    }
+
+    static void ApplyAlignment(LayoutNode node, string prop, string value)
+    {
+        switch (prop)
+        {
             case "align-self": node.AlignSelf(AlignFraction(value)); break;
             case "align-items": node.AlignContentX(AlignFraction(value)); break;
             case "justify-content": node.AlignContentY(AlignFraction(value)); break;
-            case "gap" when StyleValue.TrySize(value, out var gap): node.Gap(gap); break;
         }
     }
 

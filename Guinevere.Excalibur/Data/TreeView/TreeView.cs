@@ -391,10 +391,7 @@ public static partial class ControlsExtensions
         VirtualRows.FixedPitch(rowNode, theme.RowHeight);
         using (rowNode.Enter())
         {
-            if (!isEditing && dragPayload?.Invoke(item) is { } payload)
-            {
-                AddDragSource(gui, theme, item, payload);
-            }
+            AddDragSourceIfAny(gui, theme, item, dragPayload, isEditing);
 
             if (gui.Pass == Pass.Pass2Render)
             {
@@ -409,6 +406,16 @@ public static partial class ControlsExtensions
             {
                 RenderRowParts(gui, state, theme, item, ids, isEditing, isSelected, onRename);
             }
+        }
+    }
+
+    /// <summary>A row being renamed is not a drag source; any other row offers the payload its callback gives.</summary>
+    static void AddDragSourceIfAny(Gui gui, TreeViewMetrics theme, TreeItem item, Func<TreeItem, object?>? dragPayload,
+        bool isEditing)
+    {
+        if (!isEditing && dragPayload?.Invoke(item) is { } payload)
+        {
+            AddDragSource(gui, theme, item, payload);
         }
     }
 

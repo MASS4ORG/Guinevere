@@ -302,6 +302,10 @@ public readonly struct InteractableElement
         return true;
     }
 
+    /// <summary>Whether a press this frame can start holding: the button was pressed, the pointer is over this element, and it can be captured.</summary>
+    bool CanBegin(MouseButton button) =>
+        _gui.Input.IsMouseButtonPressed(button) && OnHover() && _gui.TryCapturePointer(_id, button);
+
     bool IsHeld(MouseButton button = MouseButton.Left)
     {
         var mouseDown = _gui.Input.IsMouseButtonDown(button);
@@ -324,17 +328,7 @@ public readonly struct InteractableElement
         // Stage 3: begin only on the press itself, and only if nothing else already owns the pointer.
         // Testing the button's level here instead of its edge is what used to let any element the
         // cursor happened to cross mid-drag start a drag of its own.
-        if (!_gui.Input.IsMouseButtonPressed(button))
-        {
-            return false;
-        }
-
-        if (!OnHover())
-        {
-            return false;
-        }
-
-        if (!_gui.TryCapturePointer(_id, button))
+        if (!CanBegin(button))
         {
             return false;
         }

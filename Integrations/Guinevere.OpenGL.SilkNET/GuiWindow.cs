@@ -28,6 +28,8 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     Action _draw = null!;
     GL? _gl;
     bool _isInitialized;
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(_gl))]
+    bool IsReady => _isInitialized && _gl != null;
     readonly WindowCloseGate _close = new();
     Vector2 _mousePosition;
     Vector2 _prevMousePosition;
@@ -199,7 +201,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     void OnRender(double deltaTime)
     {
         // Make sure we're initialized before rendering
-        if (!_isInitialized || _gl == null)
+        if (!IsReady)
         {
             return;
         }
@@ -221,7 +223,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <param name="newSize">The new window size.</param>
     void OnResize(Vector2D<int> newSize)
     {
-        if (!_isInitialized || _gl == null)
+        if (!IsReady)
         {
             return;
         }
@@ -373,17 +375,18 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <param name="show">True to show the title bar; false to hide it.</param>
     public void DrawWindowTitlebar(bool show)
     {
-        if (_window.IsInitialized)
+        if (!_window.IsInitialized)
         {
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
-            // Native maximization requires a resizable window even when decorations are hidden.
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
+            _window.WindowBorder = BorderFor(show);
+            return;
         }
-        else
-        {
-            _window.WindowBorder = show ? WindowBorder.Resizable : WindowBorder.Hidden;
-        }
+
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
+        // Native maximization requires a resizable window even when decorations are hidden.
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
     }
+
+    static WindowBorder BorderFor(bool show) => show ? WindowBorder.Resizable : WindowBorder.Hidden;
 
     #region Cursor and pointer
 

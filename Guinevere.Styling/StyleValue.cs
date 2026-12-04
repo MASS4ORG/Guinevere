@@ -83,13 +83,17 @@ public static partial class StyleValue
     public static bool TryBool(string? text, out bool value)
     {
         var t = (text ?? string.Empty).Trim();
-        if (Eq(t, "true") || t == "1" || Eq(t, "yes") || Eq(t, "on")) { value = true; return true; }
-        if (Eq(t, "false") || t == "0" || Eq(t, "no") || Eq(t, "off")) { value = false; return true; }
-        value = false;
-        return false;
-
-        static bool Eq(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+        value = IsTrueWord(t);
+        return value || IsFalseWord(t);
     }
+
+    static bool IsTrueWord(string t) =>
+        WordEquals(t, "true") || t == "1" || WordEquals(t, "yes") || WordEquals(t, "on");
+
+    static bool IsFalseWord(string t) =>
+        WordEquals(t, "false") || t == "0" || WordEquals(t, "no") || WordEquals(t, "off");
+
+    static bool WordEquals(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Parses <c>url("…")</c>, <c>url(…)</c> or a quoted string, resolving relative locations against

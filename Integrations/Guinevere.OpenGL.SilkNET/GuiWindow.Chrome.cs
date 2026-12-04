@@ -47,7 +47,7 @@ public unsafe partial class GuiWindow
 
     void ConfigureWindowPlatform()
     {
-        if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("SILKNET_USE_WAYLAND") != "0")
+        if (!ForcesX11())
         {
             return;
         }
@@ -56,6 +56,8 @@ public unsafe partial class GuiWindow
         const int x11Platform = 0x00060004;
         _glfw.InitHint(platformHint, x11Platform);
     }
+
+    static bool ForcesX11() => OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("SILKNET_USE_WAYLAND") == "0";
 
     /// <inheritdoc />
     public bool IsMaximized => CurrentWindowState == WindowState.Maximized;

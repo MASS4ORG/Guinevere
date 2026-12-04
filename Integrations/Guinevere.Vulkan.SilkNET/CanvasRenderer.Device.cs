@@ -3,6 +3,7 @@ using Silk.NET.Core;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
 using Silk.NET.Vulkan.Extensions.KHR;
+using Silk.NET.Windowing;
 
 namespace Guinevere;
 
@@ -92,18 +93,20 @@ public unsafe partial class CanvasRenderer
 
     void CreateNativeSurface()
     {
-        switch (_window.Native)
+        if (IsX11(_window))
         {
-            case { X11: { } x11 }:
-                CreateX11Surface(x11);
-                break;
-            case { Wayland: { } wayland }:
-                CreateWaylandSurface(wayland);
-                break;
-            default:
-                throw new InvalidOperationException("No supported native window handle available (X11 or Wayland)");
+            CreateX11Surface(X11Of(_window));
+            return;
         }
+
+        CreateWaylandSurface(WaylandOf(_window));
     }
+
+    static bool IsX11(IWindow window) => window.Native?.X11 is not null;
+
+    static (nint Display, nuint Window) X11Of(IWindow window) => window.Native?.X11 ?? default;
+
+    static (nint Display, nint Surface) WaylandOf(IWindow window) => window.Native?.Wayland ?? default;
 
     void CreateX11Surface((nint Display, nuint Window) x11)
     {
@@ -123,11 +126,13 @@ public unsafe partial class CanvasRenderer
 
     void CreateWaylandSurface((nint Display, nint Surface) wayland)
     {
-        if (!_vk.TryGetInstanceExtension(_instance, out KhrWaylandSurface waylandSurface))
+        // A zero handle means the window exposed neither X11 nor Wayland.
+        if (wayland.Display == 0)
         {
-            throw new InvalidOperationException("Failed to get Wayland surface extension");
+            throw new InvalidOperationException("No supported native window handle available (X11 or Wayland)");
         }
 
+        var waylandSurface = WaylandExtension();
         var createInfo = new WaylandSurfaceCreateInfoKHR
         {
             SType = StructureType.WaylandSurfaceCreateInfoKhr,
@@ -136,6 +141,16 @@ public unsafe partial class CanvasRenderer
         };
         Check(waylandSurface.CreateWaylandSurface(_instance, in createInfo, null, out _surface),
             "create Wayland surface");
+    }
+
+    KhrWaylandSurface WaylandExtension()
+    {
+        if (!_vk.TryGetInstanceExtension(_instance, out KhrWaylandSurface waylandSurface))
+        {
+            throw new InvalidOperationException("Failed to get Wayland surface extension");
+        }
+
+        return waylandSurface;
     }
 
     void PickPhysicalDevice()

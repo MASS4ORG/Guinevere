@@ -217,13 +217,19 @@ public sealed class FileDialogState
 
         return Request.Mode switch
         {
-            FileDialogMode.OpenFile => Selected is { IsDirectory: false } file ? file.FullPath : null,
-            FileDialogMode.SelectFolder => Selected is { IsDirectory: true } folder
-                ? folder.FullPath
-                : Browser.CurrentPath.Length > 0 ? Browser.CurrentPath : null,
-            _ => Name.Trim().Length > 0 ? Path.Combine(Browser.CurrentPath, Name.Trim()) : null,
+            FileDialogMode.OpenFile => FileChoice(),
+            FileDialogMode.SelectFolder => FolderChoice(),
+            _ => NameChoice(),
         };
     }
+
+    string? FileChoice() => Selected is { IsDirectory: false } file ? file.FullPath : null;
+
+    string? FolderChoice() => Selected is { IsDirectory: true } folder ? folder.FullPath : CurrentFolderChoice();
+
+    string? CurrentFolderChoice() => Browser.CurrentPath.Length > 0 ? Browser.CurrentPath : null;
+
+    string? NameChoice() => Name.Trim().Length > 0 ? Path.Combine(Browser.CurrentPath, Name.Trim()) : null;
 
     /// <summary>The confirming button's label: the request's own, or one that suits the mode.</summary>
     /// <returns>The label.</returns>

@@ -462,6 +462,14 @@ public partial class Gui
     /// </summary>
     void ApplyCursorAndPointerMode()
     {
+        ApplyCursor();
+        ApplyPointerMode();
+        _requestedCursor = null;
+        _requestedPointerMode = null;
+    }
+
+    void ApplyCursor()
+    {
         if (Platform.TryGet<ICursorCapability>(out var cursorCapability) && cursorCapability is not null)
         {
             var cursor = _requestedCursor ?? ResolveNodeCursor();
@@ -471,7 +479,10 @@ public partial class Gui
                 _appliedCursor = cursor;
             }
         }
+    }
 
+    void ApplyPointerMode()
+    {
         var mode = _requestedPointerMode ?? PointerMode.Normal;
         if (Platform.TryGet<IPointerCapability>(out var pointer) && pointer is not null)
         {
@@ -487,9 +498,6 @@ public partial class Gui
                 WrapPointer(pointer);
             }
         }
-
-        _requestedCursor = null;
-        _requestedPointerMode = null;
     }
 
     PointerCursor ResolveNodeCursor()

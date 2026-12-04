@@ -12,10 +12,7 @@ public static partial class ControlsExtensions
     static void RowInteraction<TRow>(in TableBuild<TRow> b, int row, string key, TRow item)
     {
         var gui = b.Gui;
-        var mode = b.Options.Selection;
-        var typed = b.Typed;
-        if (gui.Pass != Pass.Pass2Render || !b.Enabled
-            || (mode == TableSelectionMode.None && typed?.RowMenu is null && typed?.RowActivated is null))
+        if (gui.Pass != Pass.Pass2Render || !b.Enabled || !HasRowActions(b))
         {
             return;
         }
@@ -32,6 +29,10 @@ public static partial class ControlsExtensions
 
         OpenRowMenu(b, row, key, interactable);
     }
+
+    /// <summary>Whether rows can be selected or have a menu or an activation handler; otherwise they take no pointer input.</summary>
+    static bool HasRowActions<TRow>(in TableBuild<TRow> b) =>
+        b.Options.Selection != TableSelectionMode.None || b.Typed?.RowMenu is not null || b.Typed?.RowActivated is not null;
 
     static void PressRow<TRow>(in TableBuild<TRow> b, int row, string key, TRow item, int clicks)
     {
@@ -152,7 +153,16 @@ public static partial class ControlsExtensions
         {
             selection.ToggleCurrent(mode);
         }
-        else if (selection.CurrentKey is { } key && current >= 0)
+        else
+        {
+            CurrentKeyAction(b, current);
+        }
+    }
+
+    /// <summary>Runs the current row's actions for a key that is not navigation or selection.</summary>
+    static void CurrentKeyAction<TRow>(in TableBuild<TRow> b, int current)
+    {
+        if (b.State.Selection.CurrentKey is { } key && current >= 0)
         {
             CurrentRowActions(b, current, key);
         }
@@ -211,14 +221,22 @@ public static partial class ControlsExtensions
         var context = new TableRowContext<TRow>(row, b.Source[row], new RowIdentity(key), b.State);
         if (enter)
         {
-            b.Node.Raise(NodeSignals.Clicked);
-            b.Typed?.RowActivated?.Invoke(context);
+            ActivateKeyRow(b, context);
         }
-        else if ((right || left) && b.Typed?.RowDetails is { } details && details.HasDetails(context))
+        else if ((right || left) && RowHasDetails(b, context))
         {
             b.State.Expansion.SetExpanded(context.Identity, right, row);
         }
     }
+
+    static void ActivateKeyRow<TRow>(in TableBuild<TRow> b, TableRowContext<TRow> context)
+    {
+        b.Node.Raise(NodeSignals.Clicked);
+        b.Typed?.RowActivated?.Invoke(context);
+    }
+
+    static bool RowHasDetails<TRow>(in TableBuild<TRow> b, TableRowContext<TRow> context) =>
+        b.Typed?.RowDetails is { } details && details.HasDetails(context);
 
     /// <summary>
     /// Scrolls the body just far enough to bring a row into view. The new offset reaches the row window one

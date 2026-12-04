@@ -218,69 +218,67 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
             PollGameInput();
             WaitForEvents();
             ProcessWindowEvents(false);
-            if (GLFW.WindowShouldClose(WindowPtr))
-            {
-                break;
-            }
-
-            var frame = new FrameEventArgs(clock.Elapsed.TotalSeconds);
-            clock.Restart();
-            OnUpdateFrame(frame);
-            OnRenderFrame(frame);
-            _gameInput.NewFrame();
-            Pacing.FrameRendered();
+            RenderOneFrame(clock);
         }
     }
 
-    unsafe void WaitForEvents()
+    /// <summary>Runs one update and render, unless the window was closed while its events were processed.</summary>
+    unsafe void RenderOneFrame(Stopwatch clock)
     {
-        double wait;
-        while (!GLFW.WindowShouldClose(WindowPtr) && (wait = Pacing.WaitSeconds(_gui, InputHeld)) > 0)
+        if (GLFW.WindowShouldClose(WindowPtr))
+        {
+            return;
+        }
+
+        var frame = new FrameEventArgs(clock.Elapsed.TotalSeconds);
+        clock.Restart();
+        OnUpdateFrame(frame);
+        OnRenderFrame(frame);
+        _gameInput.NewFrame();
+        Pacing.FrameRendered();
+    }
+
+    void WaitForEvents()
+    {
+        for (var wait = NextWait(); wait > 0; wait = NextWait())
         {
             GLFW.WaitEventsTimeout(Math.Min(wait, 0.008));
             PollGameInput();
         }
     }
 
+    /// <summary>How long to wait for input before the next frame; none once the window is closing.</summary>
+    unsafe double NextWait() =>
+        GLFW.WindowShouldClose(WindowPtr) ? 0 : Pacing.WaitSeconds(_gui, InputHeld);
+
     bool InputHeld => PointerInputHeld || OtherInputHeld;
 
     bool PointerInputHeld => _nativeMove ? OtherMouseButtonHeld : MouseState.IsAnyButtonDown;
 
-    bool OtherInputHeld => KeyboardState.IsAnyKeyDown || _gameInput.AnyButtonDown
-                           || _gui.ControllerNavigation.HasPendingRepeat;
+    bool OtherInputHeld => KeyboardState.IsAnyKeyDown || GamepadHeld;
 
-    bool OtherMouseButtonHeld
-    {
-        get
-        {
-            for (var button = 1; button < 8; button++)
-            {
-                if (MouseState.IsButtonDown((OpenTK.Windowing.GraphicsLibraryFramework.MouseButton)button))
-                {
-                    return true;
-                }
-            }
+    bool GamepadHeld => _gameInput.AnyButtonDown || _gui.ControllerNavigation.HasPendingRepeat;
 
-            return false;
-        }
-    }
+    bool OtherMouseButtonHeld =>
+        Enumerable.Range(1, 7).Any(button =>
+            MouseState.IsButtonDown((OpenTK.Windowing.GraphicsLibraryFramework.MouseButton)button));
 
     /// <summary>Input and window events that change what is shown count as input for pacing.</summary>
-    unsafe void HookPacingEvents()
+    void HookPacingEvents()
     {
         KeyDown += args =>
         {
-            _gui.FrameController?.Input(new GuiInputEvent("key-down", Code: (int)args.Key));
+            ForwardInput(new GuiInputEvent("key-down", Code: (int)args.Key));
             Pacing.NotifyInput();
         };
         KeyUp += args =>
         {
-            _gui.FrameController?.Input(new GuiInputEvent("key-up", Code: (int)args.Key));
+            ForwardInput(new GuiInputEvent("key-up", Code: (int)args.Key));
             Pacing.NotifyInput();
         };
         MouseDown += args =>
         {
-            _gui.FrameController?.Input(new GuiInputEvent("press", Code: (int)args.Button));
+            ForwardInput(new GuiInputEvent("press", Code: (int)args.Button));
             if (args.Button == OpenTK.Windowing.GraphicsLibraryFramework.MouseButton.Left)
             {
                 _nativeMovePress = _nativeMove;
@@ -291,21 +289,20 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
         };
         MouseUp += args =>
         {
-            if (args.Button == OpenTK.Windowing.GraphicsLibraryFramework.MouseButton.Left && _nativeX11Move)
+            if (args.Button == OpenTK.Windowing.GraphicsLibraryFramework.MouseButton.Left)
             {
-                _nativeX11Move = false;
-                X11WindowPosition.CancelMove(GLFW.GetX11Display(), GLFW.GetX11Window(WindowPtr));
+                CancelX11MoveIfPending();
             }
             Pacing.NotifyInput();
         };
         MouseMove += _ =>
         {
-            _gui.FrameController?.Input(new GuiInputEvent("move", MousePosition));
+            ForwardInput(new GuiInputEvent("move", MousePosition));
             Pacing.NotifyInput();
         };
         MouseWheel += _ =>
         {
-            _gui.FrameController?.Input(new GuiInputEvent("scroll", Delta: MouseWheelDelta));
+            ForwardInput(new GuiInputEvent("scroll", Delta: MouseWheelDelta));
             Pacing.NotifyInput();
         };
         TextInput += _ => Pacing.NotifyInput();
@@ -424,11 +421,21 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
         _warp = (from, position);
     }
 
+    void ForwardInput(GuiInputEvent input) => _gui.FrameController?.Input(input);
+
+    unsafe void CancelX11MoveIfPending()
+    {
+        if (_nativeX11Move)
+        {
+            _nativeX11Move = false;
+            X11WindowPosition.CancelMove(GLFW.GetX11Display(), GLFW.GetX11Window(WindowPtr));
+        }
+    }
+
     /// <summary>GLFW's grabbed state hides the pointer and reports unbounded virtual positions.</summary>
-    void ApplyCursorState() =>
-        CursorState = _pointerLocked ? CursorState.Grabbed
-            : _pointerVisible ? CursorState.Normal
-            : CursorState.Hidden;
+    void ApplyCursorState() => CursorState = _pointerLocked ? CursorState.Grabbed : UnlockedCursorState();
+
+    CursorState UnlockedCursorState() => _pointerVisible ? CursorState.Normal : CursorState.Hidden;
 
     #endregion Cursor and pointer
 
@@ -448,20 +455,24 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
         get
         {
             var position = new Vector2(MouseState.Position.X, MouseState.Position.Y);
-            if (_warp is not { } warp)
-            {
-                return position;
-            }
-
-            if (position == warp.From)
-            {
-                return warp.To;
-            }
-
-            _warp = null;
-            return position;
+            return _warp is { } warp ? ResolveWarp(warp, position) : position;
         }
     }
+
+    /// <summary>The warped position while GLFW still reports the position the warp left from; otherwise the reported one.</summary>
+    Vector2 ResolveWarp((Vector2 From, Vector2 To) warp, Vector2 position)
+    {
+        if (position == warp.From)
+        {
+            return warp.To;
+        }
+
+        _warp = null;
+        return position;
+    }
+
+    /// <summary>Whether a button is the left button while the native move owns the pointer.</summary>
+    static bool IsNativeLeft(MouseButton button, bool nativeMove) => button == MouseButton.Left && nativeMove;
 
     /// <summary>
     /// Gets the mouse wheel scroll delta.
@@ -508,7 +519,7 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
     /// <param name="button">The mouse button to check.</param>
     /// <returns>True if the button was just pressed; otherwise, false.</returns>
     public bool IsMouseButtonPressed(MouseButton button) =>
-        (button == MouseButton.Left && _nativeMovePress)
+        IsNativeLeft(button, _nativeMovePress)
         || IsMouseButtonPressed((OpenTK.Windowing.GraphicsLibraryFramework.MouseButton)(int)button);
 
     /// <summary>
@@ -517,7 +528,7 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
     /// <param name="button">The mouse button to check.</param>
     /// <returns>True if the button is held down; otherwise, false.</returns>
     public bool IsMouseButtonDown(MouseButton button) =>
-        !(button == MouseButton.Left && _nativeMove)
+        !IsNativeLeft(button, _nativeMove)
         && IsMouseButtonDown((OpenTK.Windowing.GraphicsLibraryFramework.MouseButton)(int)button);
 
     /// <summary>
@@ -526,7 +537,7 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
     /// <param name="button">The mouse button to check.</param>
     /// <returns>True if the button is up; otherwise, false.</returns>
     public bool IsMouseButtonUp(MouseButton button) =>
-        (button == MouseButton.Left && _nativeMove)
+        IsNativeLeft(button, _nativeMove)
         || IsMouseButtonReleased((OpenTK.Windowing.GraphicsLibraryFramework.MouseButton)(int)button);
 
     /// <summary>

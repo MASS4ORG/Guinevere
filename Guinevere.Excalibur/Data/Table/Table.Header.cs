@@ -262,7 +262,7 @@ public static partial class ControlsExtensions
     /// </summary>
     static void HeaderKeys<TRow>(in TableBuild<TRow> b, int index, bool resizable, TableColumn column)
     {
-        var (gui, state, source, _, options, _, _, layout, _, _, _, _) = b;
+        var (gui, state, source, _, _, _, _, _, _, _, _, _) = b;
         var input = gui.Input;
         if (input.IsKeyPressed(KeyboardKey.Enter) || input.IsKeyPressed(KeyboardKey.Space))
         {
@@ -276,6 +276,13 @@ public static partial class ControlsExtensions
             return;
         }
 
+        MoveHeader(b, index, resizable, column, direction);
+    }
+
+    /// <summary>Shift with an arrow resizes the column by a step; Ctrl with an arrow moves it when it is reorderable.</summary>
+    static void MoveHeader<TRow>(in TableBuild<TRow> b, int index, bool resizable, TableColumn column, int direction)
+    {
+        var (gui, state, _, _, options, _, _, layout, _, _, _, _) = b;
         if (IsModifierDown(gui, KeyboardKey.LeftShift, KeyboardKey.RightShift))
         {
             if (resizable)

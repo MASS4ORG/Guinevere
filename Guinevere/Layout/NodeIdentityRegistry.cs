@@ -168,29 +168,31 @@ sealed class NodeIdentityRegistry
             return cached;
         }
 
-        var descriptor = _identities[key];
-        var location = descriptor.Location;
-        string name;
-        if (location.Scope != 0 || location.Control || location.Data != 0)
-        {
-            name = $"@node:{++_nameSerial}";
-        }
-        else if (descriptor.ExplicitId is { } explicitId)
-        {
-            name = explicitId;
-        }
-        else
-        {
-            var site = _siteNames[location.Site];
-            name = $"{Name(location.Parent)}{site.FilePath}:{site.LineNumber} {descriptor.Index}";
-        }
-
+        var name = BuildName(key);
         if (key >= _names.Length)
         {
             Array.Resize(ref _names, Math.Max(_names.Length * 2, _identityKeys.Capacity));
         }
 
         return _names[key] = name;
+    }
+
+    string BuildName(int key)
+    {
+        var descriptor = _identities[key];
+        var location = descriptor.Location;
+        if (location.Scope != 0 || location.Control || location.Data != 0)
+        {
+            return $"@node:{++_nameSerial}";
+        }
+
+        if (descriptor.ExplicitId is { } explicitId)
+        {
+            return explicitId;
+        }
+
+        var site = _siteNames[location.Site];
+        return $"{Name(location.Parent)}{site.FilePath}:{site.LineNumber} {descriptor.Index}";
     }
 
     internal (string File, int Line) Source(int identity)

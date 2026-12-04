@@ -52,7 +52,7 @@ public partial class Gui
         {
             // Mark that this node needs clipping, but don't apply it yet
             var buildScrollState = GetScrollState(CurrentNode.Id);
-            if (buildScrollState != null && (buildScrollState.IsScrollingX || buildScrollState.IsScrollingY))
+            if (IsScrolling(buildScrollState))
             {
                 SetClipped(true, CurrentNode.Scope);
             }
@@ -68,7 +68,7 @@ public partial class Gui
         // For scrollable containers, we need to clip to the viewport bounds
         // not the scrolled content bounds
         var scrollState = GetScrollState(CurrentNode.Id);
-        if (scrollState != null && (scrollState.IsScrollingX || scrollState.IsScrollingY))
+        if (IsScrolling(scrollState))
         {
             // Ensure the node's layout is finalized before clipping
             var clipRect = CurrentNode.Rect;
@@ -124,15 +124,7 @@ public partial class Gui
         // decision uses the previous frame's state, which is what both passes of this frame see.
         if (Pass == Pass.Pass1Build)
         {
-            if (scrollY && scrollState.ShowScrollbarY)
-            {
-                node.PaddingRight(node.Style.PaddingRight + scrollState.ScrollbarThickness);
-            }
-
-            if (scrollX && scrollState.ShowScrollbarX)
-            {
-                node.PaddingBottom(node.Style.PaddingBottom + scrollState.ScrollbarThickness);
-            }
+            ReserveScrollbars(node, scrollState, scrollX, scrollY);
         }
 
         // Update local scroll offset in node scope
@@ -154,6 +146,23 @@ public partial class Gui
         }
 
         return node;
+    }
+
+    /// <summary>Whether a container scrolls on either axis; a container with no state does not.</summary>
+    static bool IsScrolling(ScrollState? state) => state is not null && (state.IsScrollingX || state.IsScrollingY);
+
+    /// <summary>Pads the node by each enabled scrollbar's thickness, as the previous frame's state decided.</summary>
+    static void ReserveScrollbars(LayoutNode node, ScrollState scrollState, bool scrollX, bool scrollY)
+    {
+        if (scrollY && scrollState.ShowScrollbarY)
+        {
+            node.PaddingRight(node.Style.PaddingRight + scrollState.ScrollbarThickness);
+        }
+
+        if (scrollX && scrollState.ShowScrollbarX)
+        {
+            node.PaddingBottom(node.Style.PaddingBottom + scrollState.ScrollbarThickness);
+        }
     }
 
     internal ScrollState GetOrCreateScrollState(string nodeId)
@@ -382,7 +391,7 @@ public partial class Gui
     void DrawScrollbars(LayoutNode node, ScrollState scrollState, bool scrollX, bool scrollY,
         Color? foregroundColor, Color? backgroundColor)
     {
-        if (!(scrollX && scrollState.ShowScrollbarX) && !(scrollY && scrollState.ShowScrollbarY))
+        if (!ShowsScrollbar(scrollState, scrollX, scrollY))
         {
             return;
         }
@@ -402,6 +411,10 @@ public partial class Gui
             }
         }
     }
+
+    /// <summary>Whether at least one enabled axis has a bar to show.</summary>
+    static bool ShowsScrollbar(ScrollState scrollState, bool scrollX, bool scrollY) =>
+        (scrollX && scrollState.ShowScrollbarX) || (scrollY && scrollState.ShowScrollbarY);
 
     /// <summary>Where scrollbars draw: above their container's content, below popups and drag ghosts.</summary>
     const int ScrollbarZIndex = 2_000;

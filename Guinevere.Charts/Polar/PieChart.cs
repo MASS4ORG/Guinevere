@@ -93,12 +93,21 @@ public static class PieChart
             {
                 var start = (float)(segment.StartAngle * (180 / Math.PI));
                 var sweep = (float)(segment.SweepAngle * (180 / Math.PI));
-                var color = selection is { Color: { } selectedColor } selected && selected.SourceIndex == segment.SourceIndex
-                    ? selectedColor : palette[segment.SourceIndex % palette.Length];
+                var color = SliceColor(palette, segment, selection);
                 gui.DrawRingSector(CenterFor(center, segment, selection), radius * outerRadius, radius * holeRadius,
                     start, sweep, color);
             }
         }
+    }
+
+    static Color SliceColor(ReadOnlySpan<Color> palette, PieSegment segment, PieSelection? selection)
+    {
+        if (selection is { Color: { } selectedColor } selected && selected.SourceIndex == segment.SourceIndex)
+        {
+            return selectedColor;
+        }
+
+        return palette[segment.SourceIndex % palette.Length];
     }
 
     /// <summary>Draws source labels that fit inside their slices and returns the number drawn.</summary>

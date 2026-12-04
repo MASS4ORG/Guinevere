@@ -287,12 +287,8 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
     void OnMouseDown(IMouse mouse, Silk.NET.Input.MouseButton button)
     {
-        if (button == Silk.NET.Input.MouseButton.Left)
-        {
-            _nativeX11Move = false;
-        }
-
-        _gui.FrameController?.Input(new GuiInputEvent("press", Code: (int)button));
+        _nativeX11Move &= button != Silk.NET.Input.MouseButton.Left;
+        ForwardMouse("press", button);
         _pressedButtons.Add(button);
         _heldButtons.Add(button);
         Pacing.NotifyInput();
@@ -300,7 +296,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
     void OnMouseUp(IMouse mouse, Silk.NET.Input.MouseButton button)
     {
-        _gui.FrameController?.Input(new GuiInputEvent("release", Code: (int)button));
+        ForwardMouse("release", button);
         _heldButtons.Remove(button);
         if (button == Silk.NET.Input.MouseButton.Left)
         {
@@ -309,6 +305,9 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
 
         Pacing.NotifyInput();
     }
+
+    void ForwardMouse(string kind, Silk.NET.Input.MouseButton button) =>
+        _gui.FrameController?.Input(new GuiInputEvent(kind, Code: (int)button));
 
     void CancelNativeMove()
     {
@@ -382,17 +381,18 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <param name="show">True to show the title bar; false to hide it.</param>
     public void DrawWindowTitlebar(bool show)
     {
-        if (_window.IsInitialized)
+        if (!_window.IsInitialized)
         {
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
-            // Native maximization requires a resizable window even when decorations are hidden.
-            _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
+            _window.WindowBorder = BorderFor(show);
+            return;
         }
-        else
-        {
-            _window.WindowBorder = show ? WindowBorder.Resizable : WindowBorder.Hidden;
-        }
+
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Decorated, show);
+        // Native maximization requires a resizable window even when decorations are hidden.
+        _glfw.SetWindowAttrib((WindowHandle*)_window.Handle, WindowAttributeSetter.Resizable, true);
     }
+
+    static WindowBorder BorderFor(bool show) => show ? WindowBorder.Resizable : WindowBorder.Hidden;
 
     #region Cursor and pointer
 

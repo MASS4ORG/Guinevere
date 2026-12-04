@@ -19,18 +19,15 @@ public static class CartesianChart
     static void DrawLineCore(Gui gui, CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Color color,
         float thickness, ReadOnlySpan<int> indices, bool smooth)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid || !float.IsFinite(thickness) || thickness <= 0)
+        if (!CanDraw(gui, plot) || !float.IsFinite(thickness) || thickness <= 0)
         {
             return;
         }
         var previous = new ChartPoint(double.NaN, double.NaN);
-        var count = indices.IsEmpty ? points.Length : indices.Length;
+        var count = CountOf(points.Length, indices);
         for (var i = 0; i < count; i++)
         {
-            var index = indices.IsEmpty ? i : indices[i];
-            var current = (uint)index < (uint)points.Length
-                ? new ChartPoint(plot.X.Normalize(points[index].X), plot.Y.Normalize(points[index].Y))
-                : new ChartPoint(double.NaN, double.NaN);
+            var current = Normalized(plot, points, SourceIndex(indices, i));
             if (smooth)
             {
                 DrawSmoothSegment(gui, plot, previous, current, color, thickness);
@@ -72,17 +69,17 @@ public static class CartesianChart
     public static int HitLineSample(CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Vector2 pointer,
         float radius = 6, ReadOnlySpan<int> indices = default)
     {
-        if (!plot.IsValid || !ChartArea.Contains(plot.Area, pointer) || !float.IsFinite(radius) || radius < 0)
+        if (!CanHitLine(plot, pointer, radius))
         {
             return -1;
         }
         var best = (double)radius * radius;
         var result = -1;
-        var count = indices.IsEmpty ? points.Length : indices.Length;
+        var count = CountOf(points.Length, indices);
         for (var i = 0; i < count; i++)
         {
-            var index = indices.IsEmpty ? i : indices[i];
-            if ((uint)index >= (uint)points.Length || !plot.TryProjectVisible(points[index], out var screen))
+            var index = SourceIndex(indices, i);
+            if (!TryProjectSample(plot, points, index, out var screen))
             {
                 continue;
             }
@@ -100,14 +97,14 @@ public static class CartesianChart
     public static void DrawPoints(Gui gui, CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Color color,
         float radius = 3, ReadOnlySpan<float> radii = default)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid || !HasRadii(points, radii))
+        if (!CanDraw(gui, plot) || !HasRadii(points, radii))
         {
             return;
         }
         for (var i = 0; i < points.Length; i++)
         {
-            var size = radii.IsEmpty ? radius : radii[i];
-            if (float.IsFinite(size) && size > 0 && plot.TryProjectVisible(points[i], out var center))
+            var size = RadiusAt(radii, radius, i);
+            if (TryMarker(plot, points[i], size, out var center))
             {
                 gui.DrawCircle(center, size, color);
             }
@@ -118,14 +115,14 @@ public static class CartesianChart
     public static int HitPoints(CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Vector2 pointer,
         float radius = 3, ReadOnlySpan<float> radii = default)
     {
-        if (!plot.IsValid || !ChartArea.Contains(plot.Area, pointer) || !HasRadii(points, radii))
+        if (!CanHitPoints(plot, points, pointer, radii))
         {
             return -1;
         }
         for (var i = points.Length - 1; i >= 0; i--)
         {
-            var size = radii.IsEmpty ? radius : radii[i];
-            if (float.IsFinite(size) && size > 0 && plot.TryProjectVisible(points[i], out var center) &&
+            var size = RadiusAt(radii, radius, i);
+            if (TryMarker(plot, points[i], size, out var center) &&
                 Vector2.DistanceSquared(pointer, center) <= (double)size * size)
             {
                 return i;
@@ -138,7 +135,7 @@ public static class CartesianChart
     public static void DrawBars(Gui gui, CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Color color,
         float barWidth, double baseline = 0)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid)
+        if (!CanDraw(gui, plot))
         {
             return;
         }
@@ -173,14 +170,14 @@ public static class CartesianChart
     public static void DrawGrid(Gui gui, CartesianPlot plot, ReadOnlySpan<double> xTicks, ReadOnlySpan<double> yTicks,
         Color axisColor, Color gridColor)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid)
+        if (!CanDraw(gui, plot))
         {
             return;
         }
         foreach (var tick in xTicks)
         {
             var x = plot.X.Normalize(tick);
-            if (x is > 0 and < 1)
+            if (IsInterior(x))
             {
                 gui.DrawLine(plot.Project(x, 0), plot.Project(x, 1), gridColor);
             }
@@ -188,7 +185,7 @@ public static class CartesianChart
         foreach (var tick in yTicks)
         {
             var y = plot.Y.Normalize(tick);
-            if (y is > 0 and < 1)
+            if (IsInterior(y))
             {
                 gui.DrawLine(plot.Project(0, y), plot.Project(1, y), gridColor);
             }
@@ -200,17 +197,13 @@ public static class CartesianChart
     public static void DrawScale(Gui gui, CartesianPlot plot, ChartAxisSide side, ReadOnlySpan<double> ticks,
         Color color, float tickLength = 4)
     {
-        if (gui.Pass != Pass.Pass2Render || !plot.IsValid || !float.IsFinite(tickLength) || tickLength < 0)
+        if (!CanDrawScale(gui, plot, tickLength))
         {
             return;
         }
-        var (start, end, direction, range) = side switch
-        {
-            ChartAxisSide.Top => (plot.Project(0, 1), plot.Project(1, 1), -Vector2.UnitY, plot.X),
-            ChartAxisSide.Bottom => (plot.Project(0, 0), plot.Project(1, 0), Vector2.UnitY, plot.X),
-            ChartAxisSide.Right => (plot.Project(1, 0), plot.Project(1, 1), Vector2.UnitX, plot.Y),
-            _ => (plot.Project(0, 0), plot.Project(0, 1), -Vector2.UnitX, plot.Y),
-        };
+        var (start, end) = ScaleEnds(plot, side);
+        var direction = ScaleDirection(side);
+        var range = IsHorizontalSide(side) ? plot.X : plot.Y;
         gui.DrawLine(start, end, color);
         if (tickLength <= 0)
         {
@@ -226,6 +219,61 @@ public static class CartesianChart
             }
         }
     }
+
+    static bool CanDraw(Gui gui, CartesianPlot plot) => gui.Pass == Pass.Pass2Render && plot.IsValid;
+
+    static bool CanDrawScale(Gui gui, CartesianPlot plot, float tickLength) =>
+        CanDraw(gui, plot) && float.IsFinite(tickLength) && tickLength >= 0;
+
+    static bool CanHitLine(CartesianPlot plot, Vector2 pointer, float radius) =>
+        plot.IsValid && ChartArea.Contains(plot.Area, pointer) && float.IsFinite(radius) && radius >= 0;
+
+    static bool CanHitPoints(CartesianPlot plot, ReadOnlySpan<ChartPoint> points, Vector2 pointer,
+        ReadOnlySpan<float> radii) =>
+        plot.IsValid && ChartArea.Contains(plot.Area, pointer) && HasRadii(points, radii);
+
+    static int CountOf(int pointCount, ReadOnlySpan<int> indices) => indices.IsEmpty ? pointCount : indices.Length;
+
+    static int SourceIndex(ReadOnlySpan<int> indices, int i) => indices.IsEmpty ? i : indices[i];
+
+    static ChartPoint Normalized(CartesianPlot plot, ReadOnlySpan<ChartPoint> points, int index) =>
+        (uint)index < (uint)points.Length
+            ? new ChartPoint(plot.X.Normalize(points[index].X), plot.Y.Normalize(points[index].Y))
+            : new ChartPoint(double.NaN, double.NaN);
+
+    static float RadiusAt(ReadOnlySpan<float> radii, float radius, int i) => radii.IsEmpty ? radius : radii[i];
+
+    static bool TryMarker(CartesianPlot plot, ChartPoint point, float size, out Vector2 center)
+    {
+        center = default;
+        return float.IsFinite(size) && size > 0 && plot.TryProjectVisible(point, out center);
+    }
+
+    static bool TryProjectSample(CartesianPlot plot, ReadOnlySpan<ChartPoint> points, int index, out Vector2 screen)
+    {
+        screen = default;
+        return (uint)index < (uint)points.Length && plot.TryProjectVisible(points[index], out screen);
+    }
+
+    static bool IsInterior(double value) => value is > 0 and < 1;
+
+    static (Vector2 Start, Vector2 End) ScaleEnds(CartesianPlot plot, ChartAxisSide side) => side switch
+    {
+        ChartAxisSide.Top => (plot.Project(0, 1), plot.Project(1, 1)),
+        ChartAxisSide.Bottom => (plot.Project(0, 0), plot.Project(1, 0)),
+        ChartAxisSide.Right => (plot.Project(1, 0), plot.Project(1, 1)),
+        _ => (plot.Project(0, 0), plot.Project(0, 1)),
+    };
+
+    static Vector2 ScaleDirection(ChartAxisSide side) => side switch
+    {
+        ChartAxisSide.Top => -Vector2.UnitY,
+        ChartAxisSide.Bottom => Vector2.UnitY,
+        ChartAxisSide.Right => Vector2.UnitX,
+        _ => -Vector2.UnitX,
+    };
+
+    static bool IsHorizontalSide(ChartAxisSide side) => side is ChartAxisSide.Top or ChartAxisSide.Bottom;
 
     static bool HasRadii(ReadOnlySpan<ChartPoint> points, ReadOnlySpan<float> radii) =>
         radii.IsEmpty || radii.Length == points.Length;
@@ -251,28 +299,32 @@ public static class CartesianChart
 
     static void DrawSegment(Gui gui, CartesianPlot plot, ChartPoint from, ChartPoint to, Color color, float thickness)
     {
-        if (CartesianPlot.IsUnit(from.X) && CartesianPlot.IsUnit(from.Y) &&
-            CartesianPlot.IsUnit(to.X) && CartesianPlot.IsUnit(to.Y))
+        if (IsInsideUnit(from) && IsInsideUnit(to))
         {
             gui.DrawLine(plot.Project(from.X, from.Y), plot.Project(to.X, to.Y), color, thickness);
             return;
         }
         var dx = to.X - from.X;
         var dy = to.Y - from.Y;
-        if (!double.IsFinite(dx) || !double.IsFinite(dy))
-        {
-            return;
-        }
-        var start = 0d;
-        var end = 1d;
-        if (!Clip(-dx, from.X, ref start, ref end) || !Clip(dx, 1 - from.X, ref start, ref end) ||
-            !Clip(-dy, from.Y, ref start, ref end) || !Clip(dy, 1 - from.Y, ref start, ref end))
+        if (!BothFinite(dx, dy) || !TryClip(from, dx, dy, out var start, out var end))
         {
             return;
         }
         var a = plot.Project(Math.Clamp(from.X + dx * start, 0, 1), Math.Clamp(from.Y + dy * start, 0, 1));
         var b = plot.Project(Math.Clamp(from.X + dx * end, 0, 1), Math.Clamp(from.Y + dy * end, 0, 1));
         gui.DrawLine(a, b, color, thickness);
+    }
+
+    static bool IsInsideUnit(ChartPoint point) => CartesianPlot.IsUnit(point.X) && CartesianPlot.IsUnit(point.Y);
+
+    static bool BothFinite(double a, double b) => double.IsFinite(a) && double.IsFinite(b);
+
+    static bool TryClip(ChartPoint from, double dx, double dy, out double start, out double end)
+    {
+        start = 0;
+        end = 1;
+        return Clip(-dx, from.X, ref start, ref end) && Clip(dx, 1 - from.X, ref start, ref end) &&
+               Clip(-dy, from.Y, ref start, ref end) && Clip(dy, 1 - from.Y, ref start, ref end);
     }
 
     static bool Clip(double direction, double distance, ref double start, ref double end)

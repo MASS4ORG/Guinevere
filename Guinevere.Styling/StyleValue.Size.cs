@@ -55,15 +55,26 @@ public static partial class StyleValue
         var lookahead = tokens;
         while (NextToken(ref lookahead, out var op) && op is "+" or "-")
         {
-            if (!NextToken(ref lookahead, out var operand) || !TryTerm(operand, out var term))
+            if (!TryApplyTerm(ref lookahead, op[0], ref value))
             {
                 return false;
             }
 
-            value = op[0] == '+' ? value + term : value - term;
             tokens = lookahead;
         }
 
+        return true;
+    }
+
+    /// <summary>Reads the term after a <c>+</c> or <c>-</c> and folds it into the size.</summary>
+    static bool TryApplyTerm(ref MemoryExtensions.SpanSplitEnumerator<char> tokens, char op, ref Size value)
+    {
+        if (!NextToken(ref tokens, out var operand) || !TryTerm(operand, out var term))
+        {
+            return false;
+        }
+
+        value = op == '+' ? value + term : value - term;
         return true;
     }
 
@@ -104,8 +115,7 @@ public static partial class StyleValue
     {
         value = default;
         var open = term.IndexOf('(');
-        if (open <= 0 || term[^1] != ')'
-            || !float.TryParse(term[(open + 1)..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var weight))
+        if (!TryWeightArgument(term, open, out var weight))
         {
             return false;
         }
@@ -118,6 +128,14 @@ public static partial class StyleValue
 
         value = Keyword(name, weight);
         return true;
+    }
+
+    /// <summary>Reads the number between the parentheses that follow a keyword at <paramref name="open"/>.</summary>
+    static bool TryWeightArgument(ReadOnlySpan<char> term, int open, out float weight)
+    {
+        weight = 0f;
+        return open > 0 && term[^1] == ')'
+            && float.TryParse(term[(open + 1)..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out weight);
     }
 
     static Size Keyword(ReadOnlySpan<char> name, float weight) => name switch

@@ -51,15 +51,22 @@ public partial class Gui
     public void DrawRingSector(Vector2 center, float outerRadius, float innerRadius, float startDegrees,
         float sweepDegrees, Color color)
     {
-        if (!float.IsFinite(outerRadius) || !float.IsFinite(innerRadius) || innerRadius < 0 ||
-            outerRadius <= innerRadius || !float.IsFinite(startDegrees) || !float.IsFinite(sweepDegrees) ||
-            sweepDegrees <= 0 || !float.IsFinite(center.X) || !float.IsFinite(center.Y))
+        if (!HasValidRadii(outerRadius, innerRadius) || !HasValidAngles(startDegrees, sweepDegrees) ||
+            !IsFinitePoint(center))
         {
             return;
         }
         AddPrimitive(new PrimitiveCommand(PrimitiveKind.RingSector, default, color, outerRadius,
             Thickness: innerRadius, A: center, B: new Vector2(startDegrees % 360, Math.Min(360, sweepDegrees))));
     }
+
+    static bool HasValidRadii(float outerRadius, float innerRadius) =>
+        float.IsFinite(outerRadius) && float.IsFinite(innerRadius) && innerRadius >= 0 && outerRadius > innerRadius;
+
+    static bool HasValidAngles(float startDegrees, float sweepDegrees) =>
+        float.IsFinite(startDegrees) && float.IsFinite(sweepDegrees) && sweepDegrees > 0;
+
+    static bool IsFinitePoint(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
 
     /// <summary>Queues a triangle with interpolated vertex colors; omitted colors use the first color.</summary>
     public void DrawTriangleFilled(Vector2 a, Vector2 b, Vector2 c, Color colorA,

@@ -79,34 +79,34 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
 
         foreach (var drive in drives)
         {
-            string label;
-            string path;
-            try
+            if (TryDescribe(drive, out var label, out var path))
             {
-                if (!drive.IsReady)
-                {
-                    continue;
-                }
-
-                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Network))
-                {
-                    continue;
-                }
-
-                if (PseudoFileSystemNames.Contains(drive.DriveFormat, StringComparer.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                path = drive.RootDirectory.FullName;
-                label = drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : path;
+                yield return new FilePlace(label, path, WidgetIcons.HardDrive);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        }
+    }
+
+    /// <summary>Whether a drive is a ready, real disk, and its label and root path when it is.</summary>
+    static bool TryDescribe(DriveInfo drive, out string label, out string path)
+    {
+        label = string.Empty;
+        path = string.Empty;
+        try
+        {
+            if (!drive.IsReady
+                || drive.DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Network)
+                || PseudoFileSystemNames.Contains(drive.DriveFormat, StringComparer.OrdinalIgnoreCase))
             {
-                continue;
+                return false;
             }
 
-            yield return new FilePlace(label, path, WidgetIcons.HardDrive);
+            path = drive.RootDirectory.FullName;
+            label = drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : path;
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 }

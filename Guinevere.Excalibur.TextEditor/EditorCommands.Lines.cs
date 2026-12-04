@@ -66,6 +66,21 @@ public static partial class EditorCommands
     static int BlockLength(ITextBuffer buffer, (int First, int Last) block) =>
         buffer.LineStart(block.Last) + buffer.LineLength(block.Last) - buffer.LineStart(block.First);
 
+    /// <summary>Adds the swap of one block with its neighbouring line, and where the block's text lands afterwards.</summary>
+    static void PlanBlockMove(ITextBuffer buffer, bool up, (int First, int Last) block, List<TextEdit> edits,
+        List<(int Start, int End, int Shift)> moves)
+    {
+        var (first, last) = block;
+        var other = up ? first - 1 : last + 1;
+        var blockStart = buffer.LineStart(first);
+        var blockText = buffer.GetText(blockStart, BlockLength(buffer, (first, last)));
+        var otherText = buffer.Line(other);
+        var start = buffer.LineStart(Math.Min(first, other));
+        var end = buffer.LineStart(Math.Max(last, other)) + buffer.LineLength(Math.Max(last, other));
+        edits.Add(new TextEdit(start, end - start, up ? blockText + "\n" + otherText : otherText + "\n" + blockText));
+        moves.Add((blockStart, blockStart + blockText.Length, up ? -(otherText.Length + 1) : otherText.Length + 1));
+    }
+
     /// <summary>Swaps each block of selected lines with the line above or below it, carrying the selections.</summary>
     static void MoveLines(TextEditorState state, bool up)
     {
@@ -79,16 +94,9 @@ public static partial class EditorCommands
 
         var edits = new List<TextEdit>();
         var moves = new List<(int Start, int End, int Shift)>();
-        foreach (var (first, last) in blocks)
+        foreach (var block in blocks)
         {
-            var other = up ? first - 1 : last + 1;
-            var blockStart = buffer.LineStart(first);
-            var blockText = buffer.GetText(blockStart, BlockLength(buffer, (first, last)));
-            var otherText = buffer.Line(other);
-            var start = buffer.LineStart(Math.Min(first, other));
-            var end = buffer.LineStart(Math.Max(last, other)) + buffer.LineLength(Math.Max(last, other));
-            edits.Add(new TextEdit(start, end - start, up ? blockText + "\n" + otherText : otherText + "\n" + blockText));
-            moves.Add((blockStart, blockStart + blockText.Length, up ? -(otherText.Length + 1) : otherText.Length + 1));
+            PlanBlockMove(buffer, up, block, edits, moves);
         }
 
         int MoveOffset(int offset)
@@ -128,25 +136,30 @@ public static partial class EditorCommands
                 .Select(line => (Line: line, Text: buffer.Line(line)))
                 .Where(line => !string.IsNullOrWhiteSpace(line.Text) || first == last).ToList();
             var commented = lines.All(line => line.Text.TrimStart().StartsWith(marker, StringComparison.Ordinal));
-            var column = lines.Count == 0 ? 0 : lines.Min(line => TextNavigation.Indentation(line.Text).Length);
+            var column = BlockColumn(lines);
             foreach (var (line, text) in lines)
             {
-                var start = buffer.LineStart(line);
-                if (commented)
-                {
-                    var at = text.IndexOf(marker, StringComparison.Ordinal);
-                    var length = marker.Length + (at + marker.Length < text.Length && text[at + marker.Length] == ' '
-                        ? 1
-                        : 0);
-                    edits.Add(new TextEdit(start + at, length, ""));
-                }
-                else
-                {
-                    edits.Add(new TextEdit(start + Math.Min(column, text.Length), 0, marker + " "));
-                }
+                edits.Add(commented ? UncommentLine(buffer, line, text, marker) : CommentLine(buffer, line, text, marker, column));
             }
         }
 
         ApplyMapped(state, edits);
     }
+
+    /// <summary>The smallest indentation among the block's lines, or zero for an empty block.</summary>
+    static int BlockColumn(List<(int Line, string Text)> lines) =>
+        lines.Count == 0 ? 0 : lines.Min(line => TextNavigation.Indentation(line.Text).Length);
+
+    static TextEdit UncommentLine(ITextBuffer buffer, int line, string text, string marker)
+    {
+        var at = text.IndexOf(marker, StringComparison.Ordinal);
+        return new TextEdit(buffer.LineStart(line) + at, MarkerLength(text, at, marker), "");
+    }
+
+    // The marker takes one following space with it when there is one.
+    static int MarkerLength(string text, int at, string marker) =>
+        marker.Length + (at + marker.Length < text.Length && text[at + marker.Length] == ' ' ? 1 : 0);
+
+    static TextEdit CommentLine(ITextBuffer buffer, int line, string text, string marker, int column) =>
+        new(buffer.LineStart(line) + Math.Min(column, text.Length), 0, marker + " ");
 }

@@ -156,22 +156,33 @@ sealed class TableCache
 
     internal TableRowSlot Slot(int row, long key, bool sorted = false)
     {
+        ResetForMode(sorted);
+        var index = IndexFor(key, sorted);
+        var slot = _slots[index] ??= new TableRowSlot(index);
+        slot.Row = row;
+        if (slot.CacheKey == key && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
+        {
+            return slot;
+        }
+
+        ClearSlot(slot, key);
+        return slot;
+    }
+
+    void ResetForMode(bool sorted)
+    {
         if (_sortedMode != sorted)
         {
             _sortedMode = sorted;
             _sortedSlots?.Clear();
             _nextSortedSlot = 0;
         }
+    }
 
-        var index = sorted ? SortedSlot(key) : (int)(key & (_slots.Length - 1));
-        var slot = _slots[index] ??= new TableRowSlot(index);
-        if (slot.CacheKey == key && slot.Generation == Generation && slot.SourceVersion == SourceVersion)
-        {
-            slot.Row = row;
-            return slot;
-        }
+    int IndexFor(long key, bool sorted) => sorted ? SortedSlot(key) : (int)(key & (_slots.Length - 1));
 
-        slot.Row = row;
+    void ClearSlot(TableRowSlot slot, long key)
+    {
         slot.CacheKey = key;
         slot.Generation = Generation;
         slot.SourceVersion = SourceVersion;
@@ -186,8 +197,6 @@ sealed class TableCache
         {
             slot.CellIds = new string?[shown];
         }
-
-        return slot;
     }
 
     int SortedSlot(long key)

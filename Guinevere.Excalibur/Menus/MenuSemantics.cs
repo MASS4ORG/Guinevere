@@ -14,6 +14,13 @@ public static partial class ControlsExtensions
         {
             sink = bridge;
         }
+        var state = MenuState(gui, enabled, isChecked);
+        sink?.Publish(new ControlSemantics(gui.CurrentNode.Id, role ?? ControlRole.MenuItem, label, null,
+            gui.CurrentNode.Rect, state));
+    }
+
+    static ControlVisualState MenuState(Gui gui, bool enabled, bool isChecked)
+    {
         var state = enabled ? ControlVisualState.None : ControlVisualState.Disabled;
         if (gui.HasFocus())
         {
@@ -23,7 +30,6 @@ public static partial class ControlsExtensions
         {
             state |= ControlVisualState.Checked;
         }
-        sink?.Publish(new ControlSemantics(gui.CurrentNode.Id, role ?? ControlRole.MenuItem, label, null,
-            gui.CurrentNode.Rect, state));
+        return state;
     }
 }

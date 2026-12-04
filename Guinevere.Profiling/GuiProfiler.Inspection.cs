@@ -47,17 +47,27 @@ public sealed partial class GuiProfiler
         var id = Number(node.Identity);
         var parent = node.Parent is { } parentNode ? Number(parentNode.Identity) : "";
         Inspect(id, parent, "layout", node.StyleTarget?.Type ?? "node", node.Id, node.Rect);
+        CollectConstraints(node, id, parent);
+        Inspect(id, parent, "interactables", "pointer", node.IsPointerInteractive ? "interactive" : "passive", node.Rect);
+        CollectSource(node, id, parent);
+        node.DrawList.Inspect(this, id);
+    }
+
+    void CollectConstraints(LayoutNode node, string id, string parent)
+    {
         Inspect(id, parent, "constraints", "width", node.Style.Width?.ToString() ?? "auto");
         Inspect(id, parent, "constraints", "height", node.Style.Height?.ToString() ?? "auto");
-        Inspect(id, parent, "interactables", "pointer", node.IsPointerInteractive ? "interactive" : "passive", node.Rect);
         Inspect(id, parent, "constraints", "padding", FormattableString.Invariant(
             $"{node.Style.PaddingLeft},{node.Style.PaddingTop},{node.Style.PaddingRight},{node.Style.PaddingBottom}"));
+    }
+
+    void CollectSource(LayoutNode node, string id, string parent)
+    {
         var (file, line) = TargetGui.NodeSource(node);
         if (line > 0)
         {
             Inspect(id, parent, "source", "location", $"{file}:{line}");
         }
-        node.DrawList.Inspect(this, id);
     }
 
     /// <inheritdoc />

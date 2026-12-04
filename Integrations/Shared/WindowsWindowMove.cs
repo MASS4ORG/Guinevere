@@ -7,7 +7,7 @@ static partial class WindowsWindowMove
 {
     internal static bool TryBegin(nint window)
     {
-        if (!OperatingSystem.IsWindows() || window == 0)
+        if (!CanMove(window))
         {
             return false;
         }
@@ -18,6 +18,8 @@ static partial class WindowsWindowMove
         // Posting lets the current render finish before Windows enters its modal move loop.
         return PostMessageW(window, 0x0112, 0xF012, 0);
     }
+
+    static bool CanMove(nint window) => OperatingSystem.IsWindows() && window != 0;
 
     [LibraryImport("user32.dll")]
     private static partial void ReleaseCapture();

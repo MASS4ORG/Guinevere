@@ -335,11 +335,16 @@ public static partial class ControlsExtensions
             return;
         }
 
-        var range = VisibleRange(state.FirstVisible, widths, available, overflowing: true);
-        if (activeIndex < range.Start || activeIndex >= range.End)
+        if (IsScrolledAway(state.FirstVisible, activeIndex, widths, available))
         {
             state.FirstVisible = activeIndex;
         }
+    }
+
+    static bool IsScrolledAway(int first, int activeIndex, IReadOnlyList<float> widths, float available)
+    {
+        var range = VisibleRange(first, widths, available, overflowing: true);
+        return activeIndex < range.Start || activeIndex >= range.End;
     }
 
     static int PreviousRange(int first, IReadOnlyList<float> widths, float available)

@@ -50,26 +50,18 @@ public static partial class EditorCommands
 
         var buffer = state.Document.Buffer;
         var language = state.Language;
-        var pair = text.Length == 1 && state.Settings.AutoClose ? ClosingOf(language, text[0]) : null;
-        EditEach(state, selection =>
-        {
-            if (text.Length == 1 && selection.IsEmpty && selection.Caret < buffer.Length
-                && buffer[selection.Caret] == text[0] && IsClosing(language, text[0]))
-            {
-                return (new TextEdit(selection.Caret, 0, ""), TextSelection.At(selection.Caret + 1));
-            }
-
-            if (pair is { } close && (!selection.IsEmpty || ShouldClose(buffer, selection.Caret, text[0], close)))
-            {
-                var inner = buffer.GetText(selection.Start, selection.Length);
-                return (new TextEdit(selection.Start, selection.Length, text + inner + close),
-                    new TextSelection(selection.Start + 1, selection.Start + 1 + inner.Length));
-            }
-
-            return (new TextEdit(selection.Start, selection.Length, text),
-                TextSelection.At(selection.Start + text.Length));
-        }, text.Contains('\n') ? EditKind.Other : EditKind.Typing);
+        var pair = PairFor(state.Settings.AutoClose, language, text);
+        EditEach(state, selection => TypeAt(buffer, language, text, pair, selection),
+            text.Contains('\n') ? EditKind.Other : EditKind.Typing);
         state.RevealCaret = true;
+        TriggerCompletionWhileTyping(state, text);
+    }
+
+    static char? PairFor(bool autoClose, LanguageServices language, string text) =>
+        text.Length == 1 && autoClose ? ClosingOf(language, text[0]) : null;
+
+    static void TriggerCompletionWhileTyping(TextEditorState state, string text)
+    {
         if (state.Settings.SuggestWhileTyping && text.Length == 1 && TextNavigation.IsWordChar(text[0])
             && state.Completion is null)
         {
@@ -97,7 +89,7 @@ public static partial class EditorCommands
     static bool ShouldClose(ITextBuffer buffer, int caret, char open, char close)
     {
         var next = caret < buffer.Length ? buffer[caret] : '\n';
-        if (!char.IsWhiteSpace(next) && next is not (')' or ']' or '}' or ',' or ';'))
+        if (!IsBlankOrCloser(next))
         {
             return false;
         }
@@ -110,6 +102,8 @@ public static partial class EditorCommands
         var previous = caret > 0 ? buffer[caret - 1] : ' ';
         return !TextNavigation.IsWordChar(previous) && previous != open;
     }
+
+    static bool IsBlankOrCloser(char next) => char.IsWhiteSpace(next) || next is ')' or ']' or '}' or ',' or ';';
 
     /// <summary>Breaks the line, keeping its indentation and opening an indented line between brackets.</summary>
     static void NewLine(TextEditorState state)
@@ -166,6 +160,33 @@ public static partial class EditorCommands
 
         return (TextNavigation.PreviousBoundary(buffer, caret), caret);
     }
+
+    /// <summary>The edit one typed text makes at one selection: a step over a closing character, a wrap, or a plain insert.</summary>
+    static (TextEdit Edit, TextSelection Selection) TypeAt(ITextBuffer buffer, LanguageServices language, string text,
+        char? pair, TextSelection selection)
+    {
+        if (IsStepOver(buffer, language, text, selection))
+        {
+            return (new TextEdit(selection.Caret, 0, ""), TextSelection.At(selection.Caret + 1));
+        }
+
+        if (pair is { } close && WrapsAt(buffer, text[0], close, selection))
+        {
+            var inner = buffer.GetText(selection.Start, selection.Length);
+            return (new TextEdit(selection.Start, selection.Length, text + inner + close),
+                new TextSelection(selection.Start + 1, selection.Start + 1 + inner.Length));
+        }
+
+        return (new TextEdit(selection.Start, selection.Length, text),
+            TextSelection.At(selection.Start + text.Length));
+    }
+
+    static bool IsStepOver(ITextBuffer buffer, LanguageServices language, string text, TextSelection selection) =>
+        text.Length == 1 && selection.IsEmpty && selection.Caret < buffer.Length
+        && buffer[selection.Caret] == text[0] && IsClosing(language, text[0]);
+
+    static bool WrapsAt(ITextBuffer buffer, char open, char close, TextSelection selection) =>
+        !selection.IsEmpty || ShouldClose(buffer, selection.Caret, open, close);
 
     /// <summary>Deletes each selection, or the range <paramref name="range"/> gives around an empty one.</summary>
     static void Delete(TextEditorState state, Func<ITextBuffer, int, (int Start, int End)> range)
