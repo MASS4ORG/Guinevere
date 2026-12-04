@@ -33,14 +33,13 @@ sealed class TableRowGeometry
             return;
         }
 
-        var expansion = state.Expansion;
-        var count = state.FrameRowCount;
-        if (_ready && _expansion == expansion.Version && _source == state.FrameSourceVersion && _count == count
-            && _stride.Equals(stride) && ReferenceEquals(_details, details))
+        if (_ready && IsCurrent(state, details, stride))
         {
             return;
         }
 
+        var expansion = state.Expansion;
+        var count = state.FrameRowCount;
         var moved = _source != state.FrameSourceVersion;
         _expansion = expansion.Version;
         _source = state.FrameSourceVersion;
@@ -56,6 +55,10 @@ sealed class TableRowGeometry
 
         Offsets = Build(state, source, details, stride, count, moved);
     }
+
+    bool IsCurrent(TableState state, object? details, float stride) =>
+        _expansion == state.Expansion.Version && _source == state.FrameSourceVersion && _count == state.FrameRowCount
+        && _stride.Equals(stride) && ReferenceEquals(_details, details);
 
     /// <summary>One entry per expanded row that can be placed and has details; the others take no extra height.</summary>
     RowOffsetIndex Build<TRow>(TableState state, ITableViewSource<TRow> source, ITableRowDetails<TRow> details,

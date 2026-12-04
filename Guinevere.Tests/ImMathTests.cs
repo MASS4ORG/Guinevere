@@ -14,4 +14,15 @@ public class ImMathTests
         Assert.False(ImMath.ApproximatelyEquals(value, value + Vector4.UnitZ));
         Assert.False(ImMath.ApproximatelyEquals(value, value + Vector4.UnitW));
     }
+
+    /// <summary>Every component contributes to three-dimensional equality.</summary>
+    [Fact]
+    public void ApproximatelyEqualsChecksEveryVector3Component()
+    {
+        var value = new Vector3(1, 2, 3);
+        Assert.True(ImMath.ApproximatelyEquals(value, value));
+        Assert.False(ImMath.ApproximatelyEquals(value, value + Vector3.UnitX));
+        Assert.False(ImMath.ApproximatelyEquals(value, value + Vector3.UnitY));
+        Assert.False(ImMath.ApproximatelyEquals(value, value + Vector3.UnitZ));
+    }
 }

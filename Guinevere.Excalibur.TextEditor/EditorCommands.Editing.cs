@@ -139,32 +139,32 @@ public static partial class EditorCommands
     /// </summary>
     static void DeleteLeft(TextEditorState state)
     {
-        var buffer = state.Document.Buffer;
-        Delete(state, (_, caret) =>
+        Delete(state, (buffer, caret) => caret == 0 ? (0, 0) : DeleteLeftRange(state, buffer, caret));
+    }
+
+    static (int Start, int End) DeleteLeftRange(TextEditorState state, ITextBuffer buffer, int caret)
+    {
+        var start = buffer.LineStart(buffer.LineOf(caret));
+        var before = buffer.GetText(start, caret - start);
+        if (state.Settings.InsertSpaces && before.Length > 0 && before.All(c => c == ' '))
         {
-            if (caret == 0)
-            {
-                return (0, 0);
-            }
+            var tab = state.Settings.TabSize;
+            return (start + (before.Length - 1) / tab * tab, caret);
+        }
 
-            var line = buffer.LineOf(caret);
-            var start = buffer.LineStart(line);
-            var before = buffer.GetText(start, caret - start);
-            if (state.Settings.InsertSpaces && before.Length > 0 && before.All(c => c == ' '))
-            {
-                var tab = state.Settings.TabSize;
-                return (start + (before.Length - 1) / tab * tab, caret);
-            }
+        return DeleteEmptyPairOrCharacter(state, buffer, caret);
+    }
 
-            var previous = buffer[caret - 1];
-            var next = caret < buffer.Length ? buffer[caret] : '\0';
-            if (state.Settings.AutoClose && ClosingOf(state.Language, previous) == next && next != '\0')
-            {
-                return (caret - 1, caret + 1);
-            }
+    static (int Start, int End) DeleteEmptyPairOrCharacter(TextEditorState state, ITextBuffer buffer, int caret)
+    {
+        var previous = buffer[caret - 1];
+        var next = caret < buffer.Length ? buffer[caret] : '\0';
+        if (state.Settings.AutoClose && ClosingOf(state.Language, previous) == next && next != '\0')
+        {
+            return (caret - 1, caret + 1);
+        }
 
-            return (TextNavigation.PreviousBoundary(buffer, caret), caret);
-        });
+        return (TextNavigation.PreviousBoundary(buffer, caret), caret);
     }
 
     /// <summary>Deletes each selection, or the range <paramref name="range"/> gives around an empty one.</summary>

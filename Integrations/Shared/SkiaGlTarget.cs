@@ -32,13 +32,13 @@ sealed unsafe class SkiaGlTarget : IDisposable
     /// <c>GUINEVERE_RENDERER=raster</c> asks for CPU rasterization.
     /// </summary>
     /// <param name="getProcAddress">Looks up a GL entry point of the current context by name.</param>
-    public static SkiaGlTarget? TryCreate(Func<string, IntPtr> getProcAddress)
-    {
-        if (Environment.GetEnvironmentVariable("GUINEVERE_RENDERER") == "raster")
-        {
-            return null;
-        }
+    public static SkiaGlTarget? TryCreate(Func<string, IntPtr> getProcAddress) =>
+        RasterRequested() ? null : CreateOrNull(getProcAddress);
 
+    static bool RasterRequested() => Environment.GetEnvironmentVariable("GUINEVERE_RENDERER") == "raster";
+
+    static SkiaGlTarget? CreateOrNull(Func<string, IntPtr> getProcAddress)
+    {
         try
         {
             return TryCreateOnContext(getProcAddress);
@@ -103,16 +103,20 @@ sealed unsafe class SkiaGlTarget : IDisposable
             return;
         }
 
-        if (resetState || _resetState)
-        {
-            _context.ResetContext();
-        }
-
+        ResetIfNeeded(resetState);
         _resetState = false;
         var canvas = _surface.Canvas;
         canvas.Clear(clear);
         draw(canvas);
         _context.Flush();
+    }
+
+    void ResetIfNeeded(bool requested)
+    {
+        if (requested || _resetState)
+        {
+            _context.ResetContext();
+        }
     }
 
     /// <inheritdoc />

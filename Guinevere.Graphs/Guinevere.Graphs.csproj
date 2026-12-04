@@ -25,4 +25,7 @@
         <ProjectReference Include="../Guinevere.Styling/Guinevere.Styling.csproj"/>
         <EmbeddedResource Include="Styles/*.pss"/>
     </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Guinevere.Tests"/>
+    </ItemGroup>
 </Project>

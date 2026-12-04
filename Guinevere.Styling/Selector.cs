@@ -227,41 +227,17 @@ public sealed class Selector
         _ => StyleState.None,
     };
 
-    static bool MatchesPart(Part part, in StyleTarget target)
-    {
-        if ((target.State & part.State) != part.State)
-        {
-            return false;
-        }
+    static bool MatchesPart(Part part, in StyleTarget target) =>
+        (target.State & part.State) == part.State
+        && (part.Type is null or "*" || string.Equals(part.Type, target.Type, StringComparison.Ordinal))
+        && (part.Id is null || string.Equals(part.Id, target.Id, StringComparison.Ordinal))
+        && ContainsAll(part.Classes, target.Classes)
+        && ContainsAll(part.Modifiers, target.Modifiers);
 
-        if (part.Type is not (null or "*") && !string.Equals(part.Type, target.Type, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (part.Id is not null && !string.Equals(part.Id, target.Id, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        foreach (var cls in part.Classes)
-        {
-            if (!target.Classes.Contains(cls, StringComparer.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        foreach (var modifier in part.Modifiers)
-        {
-            if (target.Modifiers is null || !target.Modifiers.Contains(modifier, StringComparer.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    // A part that requires nothing matches any target, including one without a list.
+    static bool ContainsAll(string[] required, IReadOnlyList<string>? available) =>
+        required.Length == 0
+        || available is not null && required.All(item => available.Contains(item, StringComparer.Ordinal));
 
     static List<string> Tokenize(string text)
     {

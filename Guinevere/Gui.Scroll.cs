@@ -557,14 +557,8 @@ public partial class Gui
     public bool CanScroll(string nodeId, Axis axis)
     {
         var scrollState = GetScrollState(nodeId);
-        if (scrollState == null)
-        {
-            return false;
-        }
-
-        return axis == Axis.Horizontal
-            ? scrollState.NeedsHorizontalScroll
-            : scrollState.NeedsVerticalScroll;
+        return scrollState is not null
+            && (axis == Axis.Horizontal ? scrollState.NeedsHorizontalScroll : scrollState.NeedsVerticalScroll);
     }
 
     /// <summary>

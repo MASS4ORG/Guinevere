@@ -378,44 +378,45 @@ public partial class Gui
     /// </remarks>
     void ApplyAncestorClips(LayoutNode node, SKCanvas canvas)
     {
-        if (node.Scope.HasLocal<LayoutNodeScopeEscapesAncestorClips>()
-            && node.Scope.Get<LayoutNodeScopeEscapesAncestorClips>().Value)
+        if (EscapesClips(node))
         {
             return;
         }
 
+        CollectClipAncestors(node);
+        for (var i = _clipAncestors.Count - 1; i >= 0; i--)
+        {
+            ClipToAncestor(_clipAncestors[i], canvas);
+        }
+    }
+
+    /// <summary>Lists the parents of a node from the nearest up to the first one that escapes ancestor clips.</summary>
+    void CollectClipAncestors(LayoutNode node)
+    {
         _clipAncestors.Clear();
         for (var a = node.Parent; a is not null; a = a.Parent)
         {
             _clipAncestors.Add(a);
-
-            if (a.Scope.HasLocal<LayoutNodeScopeEscapesAncestorClips>()
-                && a.Scope.Get<LayoutNodeScopeEscapesAncestorClips>().Value)
+            if (EscapesClips(a))
             {
                 break;
             }
         }
+    }
 
-        for (var i = _clipAncestors.Count - 1; i >= 0; i--)
+    static void ClipToAncestor(LayoutNode ancestor, SKCanvas canvas)
+    {
+        if (!IsClipped(ancestor))
         {
-            var ancestor = _clipAncestors[i];
-            if (!ancestor.Scope.HasLocal<LayoutNodeScopeIsClipped>())
-            {
-                continue;
-            }
+            return;
+        }
 
-            if (!ancestor.Scope.Get<LayoutNodeScopeIsClipped>().Value)
-            {
-                continue;
-            }
-
-            // The node's own rect, not its content box: clipping means "nothing outside this node",
-            // and a scroll container draws its bar in the padding it reserved.
-            var r = ancestor.Rect;
-            if (r is { W: > 0, H: > 0 })
-            {
-                canvas.ClipRect(r);
-            }
+        // The node's own rect, not its content box: clipping means "nothing outside this node",
+        // and a scroll container draws its bar in the padding it reserved.
+        var r = ancestor.Rect;
+        if (r is { W: > 0, H: > 0 })
+        {
+            canvas.ClipRect(r);
         }
     }
 

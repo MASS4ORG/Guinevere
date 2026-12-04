@@ -57,21 +57,25 @@ public static class RadarChart
 
     static bool CanPlaceLabel(Rect available, Rect label, ReadOnlySpan<Rect> placed)
     {
-        if (!ChartArea.IsValid(label) || label.X < available.X || label.Y < available.Y ||
-            label.X + label.W > available.X + available.W || label.Y + label.H > available.Y + available.H)
+        if (!ChartArea.IsValid(label) || LeavesArea(available, label))
         {
             return false;
         }
         foreach (var existing in placed)
         {
-            if (label.X < existing.X + existing.W && existing.X < label.X + label.W &&
-                label.Y < existing.Y + existing.H && existing.Y < label.Y + label.H)
+            if (Overlaps(label, existing))
             {
                 return false;
             }
         }
         return true;
     }
+
+    static bool LeavesArea(Rect area, Rect label) =>
+        label.X < area.X || label.Y < area.Y || label.X + label.W > area.X + area.W || label.Y + label.H > area.Y + area.H;
+
+    static bool Overlaps(Rect a, Rect b) =>
+        a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
 
     /// <summary>Draws spokes and evenly spaced polygonal rings using unit axis vertices in dimension order.</summary>
     public static void DrawGrid(Gui gui, Rect area, ReadOnlySpan<Vector2> axes, int rings, Color color)

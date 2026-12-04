@@ -204,6 +204,17 @@ public static partial class ControlsExtensions
             HeaderReorder(gui, state, column, id, view.Ghosts[index]);
         }
 
+        ClickHeader(gui, state, source, column, resizable);
+        ClaimArrowKeys(gui, id);
+        if (gui.HasFocus(id))
+        {
+            HeaderKeys(b, index, resizable, column);
+        }
+    }
+
+    static void ClickHeader<TRow>(Gui gui, TableState state, ITableViewSource<TRow> source, TableColumn column,
+        bool resizable)
+    {
         var rect = gui.CurrentNode.Rect;
         var overEdge = resizable && gui.Input.MousePosition.X >= rect.X + rect.W - ResizeHandleWidth;
         if (gui.GetInteractable().OnClickCompleted(out _) && !overEdge)
@@ -211,16 +222,12 @@ public static partial class ControlsExtensions
             gui.RequestFocus(FocusReason.Mouse);
             SortByHeader(state, source, column);
         }
+    }
 
-        // Shift or Ctrl with an arrow is this header's, so it does not also move focus to the next header.
+    // Shift or Ctrl with an arrow is this header's, so it does not also move focus to the next header.
+    static void ClaimArrowKeys(Gui gui, string id) =>
         gui.Focus.SetClaimsArrowKeys(id, IsModifierDown(gui, KeyboardKey.LeftShift, KeyboardKey.RightShift)
                                          || IsModifierDown(gui, KeyboardKey.LeftControl, KeyboardKey.RightControl));
-
-        if (gui.HasFocus(id))
-        {
-            HeaderKeys(b, index, resizable, column);
-        }
-    }
 
     /// <summary>Sorts the way a click does when the source can sort and the column can be sorted; else nothing.</summary>
     static void SortByHeader<TRow>(TableState state, ITableViewSource<TRow> source, TableColumn column)

@@ -100,15 +100,15 @@ public sealed class LinuxAccessibility : IAccessibilityCapability, IAccessibilit
     public void PublishElement(AccessibilityElement element) => _frame[element.Id] = element;
 
     /// <inheritdoc />
-    public void Announce(string scopeId, string message, string? elementId = null)
-    {
-        if (elementId is not null && _frame.TryGetValue(elementId, out var element)
-            && element.Description.Length > 0)
-        {
-            message += ". " + element.Description;
-        }
-        _announcements.Add((scopeId, message));
-    }
+    public void Announce(string scopeId, string message, string? elementId = null) =>
+        _announcements.Add((scopeId, WithDescription(message, _frame, elementId)));
+
+    // Appends the announced element's description, so a spoken focus change also says what the element is.
+    internal static string WithDescription(string message, IReadOnlyDictionary<string, AccessibilityElement> frame,
+        string? elementId) =>
+        elementId is not null && frame.TryGetValue(elementId, out var element) && element.Description.Length > 0
+            ? message + ". " + element.Description
+            : message;
 
     /// <inheritdoc />
     public void EndFrame() => _connection?.Publish([.. _frame.Values], [.. _announcements], _origin(), _gui.ScreenRect);

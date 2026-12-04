@@ -12,13 +12,14 @@ public static class CartesianTransforms
             return 0;
         }
         var step = TickStep(range, targetCount - 1);
-        if (!(step > 0) || !double.IsFinite(step))
-        {
-            return 0;
-        }
+        return step > 0 && double.IsFinite(step) ? WriteTicks(range, step, destination) : 0;
+    }
+
+    static int WriteTicks(ChartRange range, double step, Span<double> destination)
+    {
         var tick = Math.Ceiling(range.Min / step) * step;
         var count = 0;
-        while (double.IsFinite(tick) && tick <= range.Max && count < destination.Length)
+        while (count < destination.Length && IsWithin(tick, range))
         {
             if (tick >= range.Min)
             {
@@ -33,6 +34,8 @@ public static class CartesianTransforms
         }
         return count;
     }
+
+    static bool IsWithin(double tick, ChartRange range) => double.IsFinite(tick) && tick <= range.Max;
 
     static double TickStep(ChartRange range, int intervals)
     {
