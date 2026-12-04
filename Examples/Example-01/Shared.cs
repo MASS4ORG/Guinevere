@@ -37,7 +37,7 @@ public partial class Example01(Gui gui)
         new("Style", "Stylesheets", "PSS selectors, inheritance, variables and transitions.", Styling),
     ];
 
-    internal static int _demoIndex;
+    internal static int DemoIndex;
     static ColorPalette? _appliedPalette;
 
     /// <summary>Draws one frame of the tour; call it from both passes.</summary>
@@ -53,7 +53,7 @@ public partial class Example01(Gui gui)
                 return;
             }
 
-            _demoIndex = (_demoIndex + step + Demos.Length) % Demos.Length;
+            DemoIndex = (DemoIndex + step + Demos.Length) % Demos.Length;
             e.PreventDefault();
         });
 
@@ -120,9 +120,9 @@ public partial class Example01(Gui gui)
                     }
 
                     var index = i;
-                    if (NavItem(gui, Common.Palette, Demos[i].Title, i == _demoIndex, compact: false))
+                    if (NavItem(gui, Common.Palette, Demos[i].Title, i == DemoIndex, compact: false))
                     {
-                        Common.Later(() => _demoIndex = index);
+                        Common.Later(() => DemoIndex = index);
                     }
                 }
             }
@@ -139,9 +139,9 @@ public partial class Example01(Gui gui)
             for (var i = 0; i < Demos.Length; i++)
             {
                 var index = i;
-                if (NavItem(gui, Common.Palette, Demos[i].Title, i == _demoIndex, compact: true))
+                if (NavItem(gui, Common.Palette, Demos[i].Title, i == DemoIndex, compact: true))
                 {
-                    Common.Later(() => _demoIndex = index);
+                    Common.Later(() => DemoIndex = index);
                 }
             }
 
@@ -151,7 +151,7 @@ public partial class Example01(Gui gui)
 
     void Stage()
     {
-        var demo = Demos[_demoIndex];
+        var demo = Demos[DemoIndex];
         using (gui.Node().Expand().Direction(Axis.Vertical).Padding(20).Gap(10).Enter())
         {
             gui.DrawBackgroundRect(Common.Palette.Surface, 12);

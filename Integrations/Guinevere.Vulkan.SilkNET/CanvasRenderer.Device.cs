@@ -19,8 +19,8 @@ public unsafe partial class CanvasRenderer
 #pragma warning disable CS8625 // assigned in CreateInstance / CreateDevice before first use
     KhrSurface? _surfaceExtension;
     KhrSwapchain? _swapchainExtension;
-    KhrSurface _khrSurface => _surfaceExtension ?? throw new InvalidOperationException("Surface extension is unavailable");
-    KhrSwapchain _khrSwapchain => _swapchainExtension ?? throw new InvalidOperationException("Swapchain extension is unavailable");
+    KhrSurface KhrSurface => _surfaceExtension ?? throw new InvalidOperationException("Surface extension is unavailable");
+    KhrSwapchain KhrSwapchain => _swapchainExtension ?? throw new InvalidOperationException("Swapchain extension is unavailable");
 #pragma warning restore CS8625
     uint _graphicsFamily;
     uint _presentFamily;
@@ -231,7 +231,7 @@ public unsafe partial class CanvasRenderer
     {
         for (uint i = 0; i < familyCount; i++)
         {
-            _khrSurface.GetPhysicalDeviceSurfaceSupport(device, i, _surface, out var presentSupport);
+            KhrSurface.GetPhysicalDeviceSurfaceSupport(device, i, _surface, out var presentSupport);
             if (presentSupport)
             {
                 present = i;

@@ -20,6 +20,7 @@ public class AllocationProbeTests
     public void APerCallAllocationIsReported()
     {
         Assert.True(AllocationProbe.Steady(static () => _sink = new byte[1_000]) >= 1_000);
+        Assert.NotNull(_sink);
     }
 
     /// <summary>List growth is paid once and settles before two passes agree, so it does not show.</summary>

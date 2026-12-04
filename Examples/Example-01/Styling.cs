@@ -115,9 +115,9 @@ public partial class Example01
     {
         using (gui.StyledNode("toolbar").Enter())
         {
-            StyledButton(gui, p, _styleSelected ? "Selected" : "Select me", () => _styleSelected = !_styleSelected,
+            StyledButton(gui, p, _styleSelected ? "Selected" : "Select me", static () => _styleSelected = !_styleSelected,
                 _styleSelected);
-            StyledButton(gui, p, "Reset", () =>
+            StyledButton(gui, p, "Reset", static () =>
             {
                 _styleSelected = true;
                 _styleProgress = 0.65f;
@@ -136,8 +136,8 @@ public partial class Example01
 
             using (gui.StyledNode("toolbar").Enter())
             {
-                StyledButton(gui, p, "Less", () => _styleProgress = Math.Max(0.1f, _styleProgress - 0.1f));
-                StyledButton(gui, p, "More", () => _styleProgress = Math.Min(1f, _styleProgress + 0.1f));
+                StyledButton(gui, p, "Less", static () => _styleProgress = Math.Max(0.1f, _styleProgress - 0.1f));
+                StyledButton(gui, p, "More", static () => _styleProgress = Math.Min(1f, _styleProgress + 0.1f));
             }
         }
     }

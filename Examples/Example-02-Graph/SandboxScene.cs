@@ -66,7 +66,7 @@ public sealed partial class SandboxScene
             button("Redo", "redo", () => View.Redo());
             button("Frame all", "frame-all", Canvas.FitAll);
         }
-        DrawEditingOptions(gui, button);
+        DrawEditingOptions(gui);
         if (_paletteOpen)
         {
             DrawPalette(gui, button);
@@ -114,15 +114,15 @@ public sealed partial class SandboxScene
     {
         using var row = gui.Node().ExpandWidth().Height((float)StepperHeight).Direction(Axis.Horizontal).Gap(8)
             .AlignContentY(0.5f).Enter();
-        StepButton(gui, visual, "-", "decrement", -1);
+        StepButton(gui, visual, "decrement", -1);
         using (gui.Node().Expand().AlignContent(0.5f, 0.5f).Enter())
         {
             gui.DrawText(Graph.FormatPayload(visual.Node));
         }
-        StepButton(gui, visual, "+", "increment", 1);
+        StepButton(gui, visual, "increment", 1);
     }
 
-    void StepButton(Gui gui, GraphNodeVisual visual, string label, string id, float delta)
+    void StepButton(Gui gui, GraphNodeVisual visual, string id, float delta)
     {
         var name = $"{(delta < 0 ? "Decrease" : "Increase")} {visual.View.Name}";
         var button = gui.Button(DemoIcons.Actions[delta < 0 ? "Decrease" : "Add node"].Labeled(name), id: id)

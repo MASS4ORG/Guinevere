@@ -39,7 +39,8 @@ sealed class FillDrawable(Rect bounds, float fraction, Color color, FillOptions 
         try
         {
             DrawSpriteOrColor(canvas);
-            using var maskPaint = new SKPaint { BlendMode = SKBlendMode.DstIn };
+            using var maskPaint = new SKPaint();
+            maskPaint.BlendMode = SKBlendMode.DstIn;
             canvas.DrawImage(options.Mask, bounds, new SKSamplingOptions(SKFilterMode.Linear), maskPaint);
         }
         finally
@@ -50,7 +51,9 @@ sealed class FillDrawable(Rect bounds, float fraction, Color color, FillOptions 
 
     void DrawSpriteOrColor(SKCanvas canvas)
     {
-        using var paint = new SKPaint { Color = color, IsAntialias = true };
+        using var paint = new SKPaint();
+        paint.Color = color;
+        paint.IsAntialias = true;
         if (options.Sprite is not { } sprite)
         {
             canvas.DrawRect(bounds, paint);

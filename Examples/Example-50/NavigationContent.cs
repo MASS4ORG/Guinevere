@@ -28,9 +28,9 @@ public abstract partial class Program
         new TreeViewColumn("actions", PinCell) { Width = 24f, Classes = ["center"], Interactive = true }
     ];
 
-    internal static string _treeStatus = "Click a row — double-click a folder or use the arrow keys to open it";
+    internal static string TreeStatus = "Click a row — double-click a folder or use the arrow keys to open it";
 
-    internal static string _treeCrumbStatus = "Select a row; the trail then shows its path. Click a crumb to jump there.";
+    internal static string TreeCrumbStatus = "Select a row; the trail then shows its path. Click a crumb to jump there.";
 
     static readonly string[] NestedTabTitles = ["Overview", "Details", "History"];
 
@@ -159,9 +159,9 @@ public abstract partial class Program
                 using (gui.Node().Expand().Padding(8).Direction(Axis.Vertical).Gap(10).Enter())
                 {
                     gui.DrawText("Project Explorer", size: 14, color: Token(gui, "text"));
-                    gui.DrawText(_treeStatus, size: 12, color: Token(gui, "text-dim"),
+                    gui.DrawText(TreeStatus, size: 12, color: Token(gui, "text-dim"),
                         wrapWidth: 420);
-                    gui.DrawText(_treeCrumbStatus, size: 12, color: Token(gui, "text-dim"),
+                    gui.DrawText(TreeCrumbStatus, size: 12, color: Token(gui, "text-dim"),
                         wrapWidth: 420);
 
                     using (gui.Node().Margin(0, 10, 0, 0).Direction(Axis.Vertical).Gap(4).Enter())
@@ -288,12 +288,12 @@ public abstract partial class Program
         }
 
         FileTreeState.SelectedId = path;
-        _treeCrumbStatus = $"Jumped to {segments[^1]} — the tree follows the trail.";
+        TreeCrumbStatus = $"Jumped to {segments[^1]} — the tree follows the trail.";
     }
 
     internal static void OnTreeClick(TreeViewEvent evt)
     {
-        _treeStatus = evt.Button switch
+        TreeStatus = evt.Button switch
         {
             MouseButton.Right => $"Right-clicked {evt.Item.Label}",
             MouseButton.Middle => $"Middle-clicked {evt.Item.Label}",
@@ -302,7 +302,7 @@ public abstract partial class Program
 
         if (evt.Button == MouseButton.Left && !string.IsNullOrEmpty(evt.Item.Id))
         {
-            _treeCrumbStatus = $"The trail now shows the path to {evt.Item.Label}.";
+            TreeCrumbStatus = $"The trail now shows the path to {evt.Item.Label}.";
         }
     }
 

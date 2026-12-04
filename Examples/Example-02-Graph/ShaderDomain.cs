@@ -23,7 +23,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
     /// <summary>The second input.</summary>
     public static StableId BKey { get; } = Id(0x102);
     /// <summary>The interpolation factor of Lerp.</summary>
-    public static StableId TKey { get; } = Id(0x103);
+    public static StableId FactorKey { get; } = Id(0x103);
     /// <summary>The coordinates input of Checker.</summary>
     public static StableId UvKey { get; } = Id(0x104);
     /// <summary>A scalar constant.</summary>
@@ -55,7 +55,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
         [In(AKey, "color", ColorType), In(BKey, "factor", Scalar), Out(ColorType)]);
     /// <summary>Interpolates between two colors.</summary>
     public static NodeType Lerp { get; } = new(Id(0x207), "Lerp",
-        [In(AKey, "a", ColorType), In(BKey, "b", ColorType), In(TKey, "t", Scalar), Out(ColorType)]);
+        [In(AKey, "a", ColorType), In(BKey, "b", ColorType), In(FactorKey, "t", Scalar), Out(ColorType)]);
     /// <summary>The conversion the editor inserts between scalar outputs and color inputs.</summary>
     public static NodeType ScalarToColor { get; } = new(Id(0x208), "Scalar to color",
         [In(AKey, "scalar", Scalar), Out(ColorType)]);
@@ -170,7 +170,7 @@ public sealed partial class ShaderDomain : IPreviewDomain
         Connect(view, tintRead, DataflowNodes.ValueKey, tinted, BKey);
         Connect(view, tinted, OutKey, mix, AKey);
         Connect(view, grey, OutKey, mix, BKey);
-        Connect(view, amount, OutKey, mix, TKey);
+        Connect(view, amount, OutKey, mix, FactorKey);
         Connect(view, mix, OutKey, output, DataflowNodes.ResultKey);
         var conversion = view.Editor.Document.Nodes.Single(static node => node.TypeId == ScalarToColor.Id);
         view.SetPosition(conversion.Id, new GraphPoint(540, 330));

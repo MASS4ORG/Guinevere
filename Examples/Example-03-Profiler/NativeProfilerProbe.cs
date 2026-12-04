@@ -44,7 +44,7 @@ sealed class NativeProfilerProbe : IGuiFrameController, IDisposable
         }
         if (_frames == 4)
         {
-            if (_target.Profiler.Latest!.Generation != _generation || _gui.Time.Elapsed != _elapsed)
+            if (_target.Profiler.Latest!.Generation != _generation || Math.Abs(_gui.Time.Elapsed - _elapsed) > .00001f)
             {
                 throw new InvalidOperationException("Native host advanced its paused target.");
             }

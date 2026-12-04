@@ -28,7 +28,7 @@ public static class PlatformConformance
         {
             try
             {
-                if (clipboard.GetClipboardText() is null)
+                if ((string?)clipboard.GetClipboardText() is null)
                 {
                     failures.Add("IClipboard.GetClipboardText must not return null.");
                 }

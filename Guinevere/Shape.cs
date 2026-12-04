@@ -8,6 +8,9 @@ namespace Guinevere;
 /// </summary>
 public partial class Shape : IDrawable, IInkBounds
 {
+    /// <summary>Sweeps within this many degrees of a full turn are drawn as the full ring.</summary>
+    const float FullTurnTolerance = 1e-3f;
+
     /// <summary>
     /// Gets the <see cref="SKPath"/> defining the geometric representation of the shape.
     /// This property represents the core structure of the shape, storing its path data,
@@ -210,7 +213,7 @@ public partial class Shape : IDrawable, IInkBounds
             sweepAngle -= Angle.FullCircle;
         }
 
-        if (sweepAngle.Degree == 360)
+        if (Math.Abs(sweepAngle.Degree - 360) <= FullTurnTolerance)
         {
             return Circle(outerRadius) - Circle(innerRadius);
         }

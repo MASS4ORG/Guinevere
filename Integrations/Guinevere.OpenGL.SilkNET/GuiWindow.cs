@@ -22,8 +22,8 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     readonly LinuxAccessibility? _accessibility;
     readonly IWindow _window;
     readonly CanvasRenderer _renderer;
-    IInputContext _inputContext = null!;
-    IMouse _mouse = null!;
+    IInputContext? _inputContext;
+    IMouse? _mouse;
     IKeyboard _keyboard = null!;
     Action _draw = null!;
     GL? _gl;
@@ -115,7 +115,9 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <inheritdoc />
     public Vector2 FramebufferSize => new(_window.FramebufferSize.X, _window.FramebufferSize.Y);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asked when the user closes the window; returning false keeps it open. With no handler the close proceeds.
+    /// </summary>
     public Func<bool>? CloseRequested
     {
         get => _close.CloseRequested;

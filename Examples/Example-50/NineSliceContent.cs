@@ -62,7 +62,8 @@ public abstract partial class Program
         using var bitmap = new SKBitmap(32, 32);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Transparent);
-        using var paint = new SKPaint { Color = new SKColor(40, 54, 78) };
+        using var paint = new SKPaint();
+        paint.Color = new SKColor(40, 54, 78);
         canvas.DrawRoundRect(new SKRect(0, 0, 32, 32), 6, 6, paint);
         paint.Color = new SKColor(115, 170, 235);
         paint.Style = SKPaintStyle.Stroke;

@@ -20,13 +20,12 @@ static partial class WindowsWindowMove
     }
 
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool ReleaseCapture();
+    private static partial void ReleaseCapture();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessageW(nint window, uint message, nuint wParam, nint lParam);
 
     [LibraryImport("user32.dll")]
-    private static partial nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);
+    private static partial void SendMessageW(nint window, uint message, nuint wParam, nint lParam);
 }

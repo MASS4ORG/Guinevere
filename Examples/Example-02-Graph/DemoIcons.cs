@@ -25,15 +25,13 @@ static class DemoIcons
         using var recorder = new SKPictureRecorder();
         var canvas = recorder.BeginRecording(new SKRect(0, 0, 24, 24));
         using var path = SKPath.ParseSvgPathData(data);
-        using var paint = new SKPaint
-        {
-            Color = SKColors.White,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 2,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round,
-            IsAntialias = true
-        };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
+        paint.Style = SKPaintStyle.Stroke;
+        paint.StrokeWidth = 2;
+        paint.StrokeCap = SKStrokeCap.Round;
+        paint.StrokeJoin = SKStrokeJoin.Round;
+        paint.IsAntialias = true;
         canvas.DrawPath(path, paint);
         return Icon.FromPicture(recorder.EndRecording(), tintable: true);
     }

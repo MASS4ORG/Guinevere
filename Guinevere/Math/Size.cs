@@ -245,8 +245,7 @@ public readonly record struct NodeReference(LayoutNode Node, float Fraction)
             return right;
         }
 
-        var merged = new List<NodeReference>(left.Length + right.Length);
-        merged.AddRange(left);
+        List<NodeReference> merged = [.. left];
         foreach (var term in right)
         {
             var index = merged.FindIndex(existing => ReferenceEquals(existing.Node, term.Node));
@@ -264,10 +263,13 @@ public readonly record struct NodeReference(LayoutNode Node, float Fraction)
         return merged.Count == 0 ? null : [.. merged];
     }
 
+    /// <summary>Weights this close to one scale nothing visible, so the references are reused as they are.</summary>
+    const float UnitWeightTolerance = 1e-6f;
+
     /// <summary>Scales every fraction, dropping the list when the weight is zero.</summary>
     internal static NodeReference[]? Scale(NodeReference[]? references, float weight)
     {
-        if (references is null || weight == 1f)
+        if (references is null || MathF.Abs(weight - 1f) <= UnitWeightTolerance)
         {
             return references;
         }

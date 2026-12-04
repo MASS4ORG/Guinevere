@@ -1,4 +1,5 @@
 using Autoformers;
+using JetBrains.Annotations;
 using MASS4.Attributes;
 
 namespace Guinevere.Tests.Autoformers;
@@ -93,7 +94,7 @@ public class FormBuilderTests
         var metadata = FormBuilder.EditableMetadata(typeof(Overridden));
 
         var ordered = Assert.Single(metadata);
-        Assert.Equal(nameof(Overridden.Ordered), ordered.Member.Name);
+        Assert.Equal(nameof(Overridden.Rank), ordered.Member.Name);
         Assert.Equal(-4, ordered.Priority);
         Assert.NotNull(ordered.GetAttribute<RangeAttribute>());
     }
@@ -264,6 +265,7 @@ public class FormBuilderTests
 
     sealed class InjectedAttribute : HideAttribute;
 
+    [UsedImplicitly]
     sealed class Visibility
     {
         public int PublicField = 0;
@@ -285,6 +287,7 @@ public class FormBuilderTests
         public void Method() => _secret = _privateField + SecretProperty + _privateFrozen;
     }
 
+    [UsedImplicitly]
     sealed class Ordered
     {
         public int A { get; set; }
@@ -293,22 +296,23 @@ public class FormBuilderTests
         [SetOrder(-1)] public int First { get; set; }
     }
 
+    [UsedImplicitly]
     sealed class Unsupported
     {
         public int Valid { get; set; }
         [Show] public int WriteOnly { set => Valid = value; }
-        public Span<int> Span { get => []; set { } }
+        public Span<int> Span { get => []; set => _ = value; }
     }
 
     class Inherited
     {
-        [Range(2, 3), SetOrder(-4)] public virtual int Ordered { get; set; }
+        [Range(2, 3), SetOrder(-4)] public virtual int Rank { get; set; }
         [Hide] public virtual int Hidden { get; set; }
     }
 
     sealed class Overridden : Inherited
     {
-        public override int Ordered { get; set; }
+        public override int Rank { get; set; }
         public override int Hidden { get; set; }
     }
 
@@ -323,10 +327,11 @@ public class FormBuilderTests
         public int Value
         {
             get => Fail ? throw new InvalidOperationException() : 1;
-            set { }
+            set => _ = value;
         }
     }
 
+    [UsedImplicitly]
     sealed class Actions
     {
         public bool Fail;

@@ -128,7 +128,7 @@ sealed partial class ChartsGallery
         using var root = _gui.StyledNode("charts-gallery", id: "gallery").Expand().Direction(Axis.Vertical).Enter();
         _gui.Label("Guinevere Charts");
         var toolbarView = _view;
-        using (var toolbar = _gui.Node().ExpandWidth().Direction(Axis.Horizontal).Wrap(1).Gap(8).Enter())
+        using (_gui.Node().ExpandWidth().Direction(Axis.Horizontal).Wrap(1).Gap(8).Enter())
         {
             var view = _view;
             if (_gui.ButtonGroup(ref view, Views, id: "views").Changed)

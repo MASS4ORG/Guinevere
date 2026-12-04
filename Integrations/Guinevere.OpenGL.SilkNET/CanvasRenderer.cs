@@ -127,8 +127,8 @@ public class CanvasRenderer : ICanvasRenderer
     void SetupQuadBuffers(float[] vertices, uint[] indices, uint ebo)
     {
         _gl.BindVertexArray(_vao);
-        UploadBuffer<float>(BufferTargetARB.ArrayBuffer, _vbo, vertices);
-        UploadBuffer<uint>(BufferTargetARB.ElementArrayBuffer, ebo, indices);
+        UploadBuffer(BufferTargetARB.ArrayBuffer, _vbo, vertices);
+        UploadBuffer(BufferTargetARB.ElementArrayBuffer, ebo, indices);
     }
 
     unsafe void UploadBuffer<T>(BufferTargetARB target, uint bufferId, ReadOnlySpan<T> values) where T : unmanaged

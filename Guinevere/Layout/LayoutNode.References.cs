@@ -21,14 +21,10 @@ public partial class LayoutNode
     /// <summary>The frame generation this node was last attached in.</summary>
     int _buildGeneration;
 
-    /// <summary>The layout run that last placed this node.</summary>
-    int _layoutRun;
-
     /// <summary>Assigns the node's rect for the current layout run.</summary>
     void Place(Rect rect)
     {
         _rect = rect;
-        _layoutRun = _gui.LayoutRun;
     }
 
     /// <summary>Records that this node belongs to the frame being built.</summary>
@@ -112,8 +108,9 @@ public partial class LayoutNode
             var current = read.Horizontal ? read.Target._rect.W : read.Target._rect.H;
             if (!SameSize(read.Value, current))
             {
-                builder.Append($" '{read.Reader.Id}' reads the {(read.Horizontal ? "width" : "height")} of " +
-                               $"'{read.Target.Id}' ({read.Value:0.##} then {current:0.##});");
+                builder.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                    " '{0}' reads the {1} of '{2}' ({3:0.##} then {4:0.##});",
+                    read.Reader.Id, read.Horizontal ? "width" : "height", read.Target.Id, read.Value, current);
             }
         }
 

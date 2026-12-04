@@ -102,7 +102,7 @@ public class AttributeTourTests
 
     /// <summary>How a page's panels measured at one window width, in points.</summary>
     sealed record PagePanels(float ResultX, float ResultY, float ResultW, float ResultH,
-                             float CodeX, float CodeY, float CodeW, float BodyW, float TextW,
+                             float CodeX, float CodeY, float CodeW, float TextW,
                              bool CodeBodyInsidePanel, bool CodePans);
 
     static PagePanels Probe(int windowWidth, int index)
@@ -119,7 +119,7 @@ public class AttributeTourTests
         var text = body.Children[0];
 
         return new PagePanels(result.Rect.X, result.Rect.Y, result.Rect.W, result.Rect.H,
-            code.Rect.X, code.Rect.Y, code.Rect.W, body.Rect.W, text.Rect.W,
+            code.Rect.X, code.Rect.Y, code.Rect.W, text.Rect.W,
             body.Parent == code && text.Parent == body,
             harness.Gui.GetScrollState(body.Id) is not null);
     }

@@ -236,7 +236,7 @@ public partial class Gui
 
     void DispatchGestureClick(PointerGesture gesture, LayoutNode? hit, MouseButton button, Vector2 position)
     {
-        if (hit is not null && SharedAncestor(gesture.PathIds, hit) is { } clicked)
+        if (hit is not null && SharedAncestor(gesture.Route, hit) is { } clicked)
         {
             Dispatch(new ClickEvent
             {
@@ -558,7 +558,7 @@ public partial class Gui
     sealed class PointerGesture(string ownerId, List<string> pathIds, Vector2 origin)
     {
         public string OwnerId { get; } = ownerId;
-        public List<string> PathIds { get; } = pathIds;
+        public List<string> Route { get; } = pathIds;
         public Vector2 Origin { get; set; } = origin;
         public bool Dragging { get; set; }
     }

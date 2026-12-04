@@ -91,7 +91,7 @@ public class GalleryPageTests
         harness.Click(Controls01.Program.TreeViewBreadcrumb, FrameHarness.Center(row));
         harness.Frame(Controls01.Program.TreeViewBreadcrumb);
 
-        Assert.Equal("The trail now shows the path to Guinevere.", Controls01.Program._treeCrumbStatus);
+        Assert.Equal("The trail now shows the path to Guinevere.", Controls01.Program.TreeCrumbStatus);
     }
 
     /// <summary>Opens each navigation menu and builds its dropdown rows.</summary>
@@ -130,10 +130,10 @@ public class GalleryPageTests
         var item = Controls01.Program.FileTree()[0];
         Controls01.Program.OnTreeClick(new TreeViewEvent(item, button, count));
 
-        Assert.Equal(expected, Controls01.Program._treeStatus);
+        Assert.Equal(expected, Controls01.Program.TreeStatus);
         if (button == MouseButton.Left)
         {
-            Assert.Equal("The trail now shows the path to Guinevere.", Controls01.Program._treeCrumbStatus);
+            Assert.Equal("The trail now shows the path to Guinevere.", Controls01.Program.TreeCrumbStatus);
         }
     }
 
@@ -167,26 +167,26 @@ public class GalleryPageTests
     {
         using var harness = new FrameHarness(1000, 600);
         Controls01.Program.ApplyDefaultSheet(harness.Gui);
-        var original = Controls01.Program._scrollDemo;
+        var original = Controls01.Program.ScrollDemo;
         try
         {
-            Controls01.Program._scrollDemo = 1;
+            Controls01.Program.ScrollDemo = 1;
             harness.Frame(Controls01.Program.ScrollingContent);
             Assert.True(harness.Gui.TextLayoutBuilds > 0);
 
-            Controls01.Program._scrollDemo = 2;
+            Controls01.Program.ScrollDemo = 2;
             harness.Frame(Controls01.Program.ScrollingContent);
             var menu = harness.Gui.RootNode!.Children[0].Children[0].Children[0];
             foreach (var (button, expected) in new[] { (9, 1f), (8, 0.5f), (7, 0f) })
             {
                 harness.Click(Controls01.Program.ScrollingContent, FrameHarness.Center(menu.Children[button]));
-                Assert.InRange(harness.Gui.GetScrollPercentage(Controls01.Program._scrollNodeId, Axis.Vertical),
+                Assert.InRange(harness.Gui.GetScrollPercentage(Controls01.Program.ScrollNodeId, Axis.Vertical),
                     expected - 0.01f, expected + 0.01f);
             }
         }
         finally
         {
-            Controls01.Program._scrollDemo = original;
+            Controls01.Program.ScrollDemo = original;
         }
     }
 
@@ -197,28 +197,28 @@ public class GalleryPageTests
         using var harness = new FrameHarness(1200, 800);
         var tour = new Example01.Example01(harness.Gui);
         void Draw(Gui _) => tour.Draw();
-        var original = Example01.Example01._demoIndex;
+        var original = Example01.Example01.DemoIndex;
         try
         {
-            Example01.Example01._demoIndex = 0;
+            Example01.Example01.DemoIndex = 0;
             harness.Frame(Draw);
             harness.Input.PressKey(KeyboardKey.PageUp);
             harness.Frame(Draw);
-            Assert.Equal(17, Example01.Example01._demoIndex);
+            Assert.Equal(17, Example01.Example01.DemoIndex);
             harness.Input.ReleaseKey(KeyboardKey.PageUp);
             harness.Frame(Draw);
             harness.Input.PressKey(KeyboardKey.PageDown);
             harness.Frame(Draw);
-            Assert.Equal(0, Example01.Example01._demoIndex);
+            Assert.Equal(0, Example01.Example01.DemoIndex);
             harness.Input.ReleaseKey(KeyboardKey.PageDown);
             harness.Frame(Draw);
             harness.Input.PressKey(KeyboardKey.A);
             harness.Frame(Draw);
-            Assert.Equal(0, Example01.Example01._demoIndex);
+            Assert.Equal(0, Example01.Example01.DemoIndex);
         }
         finally
         {
-            Example01.Example01._demoIndex = original;
+            Example01.Example01.DemoIndex = original;
         }
     }
 }

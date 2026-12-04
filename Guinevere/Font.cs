@@ -64,11 +64,6 @@ public class Font
     }
 
     /// <summary>
-    /// Gets the typeface of the font.
-    /// </summary>
-    Typeface Typeface => new(_skFont.Typeface);
-
-    /// <summary>
     /// Gets the underlying SkiaSharp font object.
     /// This property is used internally by the framework and should not be accessed directly by user code.
     /// </summary>

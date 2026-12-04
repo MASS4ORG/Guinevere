@@ -97,13 +97,11 @@ public partial class Shape
             return new Shape(expandedPath, Paint);
         }
 
-        using var strokePaint = new SKPaint
-        {
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = Math.Abs(amount) * 2,
-            StrokeJoin = SKStrokeJoin.Round,
-            StrokeCap = SKStrokeCap.Round
-        };
+        using var strokePaint = new SKPaint();
+        strokePaint.Style = SKPaintStyle.Stroke;
+        strokePaint.StrokeWidth = Math.Abs(amount) * 2;
+        strokePaint.StrokeJoin = SKStrokeJoin.Round;
+        strokePaint.StrokeCap = SKStrokeCap.Round;
         using var strokePath = strokePaint.GetFillPath(Path);
         Path.Op(strokePath, amount > 0 ? SKPathOp.Union : SKPathOp.Difference, expandedPath);
         return new Shape(expandedPath, Paint);
@@ -274,7 +272,7 @@ public partial class Shape
             return Copy();
         }
 
-        if (amount == 1)
+        if (amount >= 1)
         {
             return other.Copy();
         }

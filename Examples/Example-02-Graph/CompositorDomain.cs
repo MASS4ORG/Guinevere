@@ -234,6 +234,6 @@ public sealed partial class CompositorDomain : IPreviewDomain
 
         public void Write(Utf8JsonWriter writer, object? value) => writer.WriteNumberValue(((MediaPayload)value!).Value);
 
-        public object? Read(JsonElement element) => new MediaPayload(element.GetDouble());
+        public object Read(JsonElement element) => new MediaPayload(element.GetDouble());
     }
 }

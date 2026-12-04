@@ -191,7 +191,7 @@ public sealed class GraphPlayground
     {
         var view = ActiveView;
         menu.Item("Group selected nodes", () => Queue(gui, () => view.GroupSelection("New group")));
-        foreach (var group in view.Editor.Document.Groups.OrderBy(static group => group.Title))
+        foreach (var group in view.Editor.Document.Groups.OrderBy(static group => group.Title, StringComparer.CurrentCulture))
         {
             menu.Submenu(group.Title, child =>
             {

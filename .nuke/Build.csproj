@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="Build.Project.props" Condition="Exists('Build.Project.props')" />
+    <Import Project="Build.Project.props" Condition="Exists('Build.Project.props')"/>
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -16,14 +16,14 @@
 
     <!-- External libraries -->
     <ItemGroup>
-        <PackageReference Include="Nuke.Common" Version="10.1.0" />
+        <PackageReference Include="Nuke.Common" Version="10.1.0"/>
         <!-- overriding these packages to avoid multiple warnings -->
-        <PackageReference Include="NuGet.Packaging" Version="8.0.0" />
-        <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.0" />
+        <PackageReference Include="NuGet.Packaging" Version="8.0.0"/>
+        <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.0"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageDownload Include="ReportGenerator" Version="[5.5.11]" />
+        <PackageDownload Include="ReportGenerator" Version="[5.5.11]"/>
     </ItemGroup>
 
 </Project>

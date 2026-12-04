@@ -4,8 +4,8 @@ namespace Controls01;
 
 public abstract partial class Program
 {
-    internal static int _scrollDemo;
-    internal static string _scrollNodeId = "";
+    internal static int ScrollDemo;
+    internal static string ScrollNodeId = "";
     static readonly string[] ScrollDemoNames = ["List", "Nested", "Programmatic", "Table"];
 
     internal static void ScrollingContent(Gui gui)
@@ -36,7 +36,7 @@ public abstract partial class Program
 
     static void ScrollDemoContent(Gui gui)
     {
-        switch (_scrollDemo)
+        switch (ScrollDemo)
         {
             case 0:
                 BasicScroll(gui);
@@ -57,7 +57,7 @@ public abstract partial class Program
     {
         for (var i = 0; i < ScrollDemoNames.Length; i++)
         {
-            var isSelected = i == _scrollDemo;
+            var isSelected = i == ScrollDemo;
             var bgColor = isSelected ? Token(gui, "selected") : Color.Transparent;
             var textColor = isSelected ? Token(gui, "md-on-secondary-container") : Token(gui, "text-dim");
 
@@ -68,12 +68,12 @@ public abstract partial class Program
 
                 if (gui.GetInteractable().OnClick())
                 {
-                    _scrollDemo = i;
+                    ScrollDemo = i;
                 }
             }
         }
 
-        if (_scrollDemo == 2)
+        if (ScrollDemo == 2)
         {
             ScrollPositionButtons(gui);
         }
@@ -85,17 +85,17 @@ public abstract partial class Program
         gui.DrawText("Jump to position:", size: 12, color: Token(gui, "text-dim"));
         if (ProgrammaticButton(gui, "Top", Color.Green))
         {
-            gui.ScrollToTop(_scrollNodeId);
+            gui.ScrollToTop(ScrollNodeId);
         }
 
         if (ProgrammaticButton(gui, "Mid", Color.DeepPink))
         {
-            gui.SetScrollPercentage(_scrollNodeId, Axis.Vertical, 0.5f);
+            gui.SetScrollPercentage(ScrollNodeId, Axis.Vertical, 0.5f);
         }
 
         if (ProgrammaticButton(gui, "Bottom", Color.Blue))
         {
-            gui.ScrollToBottom(_scrollNodeId);
+            gui.ScrollToBottom(ScrollNodeId);
         }
     }
 
@@ -214,7 +214,7 @@ public abstract partial class Program
                 gui.DrawBackgroundRect(Token(gui, "md-surface-container-low"), 3);
 
                 gui.ScrollContainer(scrollY: true);
-                _scrollNodeId = gui.CurrentNode.Id;
+                ScrollNodeId = gui.CurrentNode.Id;
 
                 for (var i = 0; i < 80; i++)
                 {
@@ -227,7 +227,7 @@ public abstract partial class Program
                         if (gui.GetInteractable().OnClick())
                         {
                             var target = i / 79f;
-                            gui.SetScrollPercentage(_scrollNodeId, Axis.Vertical, target);
+                            gui.SetScrollPercentage(ScrollNodeId, Axis.Vertical, target);
                         }
                     }
                 }

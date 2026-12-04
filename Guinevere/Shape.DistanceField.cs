@@ -70,8 +70,10 @@ static class ShapeDistanceField
     {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Alpha8, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bitmap))
-        using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = true })
+        using (var paint = new SKPaint())
         {
+            paint.Color = SKColors.White;
+            paint.IsAntialias = true;
             canvas.Clear(SKColors.Transparent);
             canvas.Scale(1 / step);
             canvas.Translate(-bounds.Left + step / 2, -bounds.Top + step / 2);

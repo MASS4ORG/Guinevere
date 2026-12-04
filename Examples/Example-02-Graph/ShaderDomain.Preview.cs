@@ -120,7 +120,7 @@ public sealed partial class ShaderDomain
             _ when node.TypeId == TexCoord.Id => "uv",
             _ when node.TypeId == Multiply.Id || node.TypeId == ScaleColor.Id =>
                 $"{Input(node, AKey)} * {Input(node, BKey)}",
-            _ when node.TypeId == Lerp.Id => $"mix({Input(node, AKey)}, {Input(node, BKey)}, {Input(node, TKey)})",
+            _ when node.TypeId == Lerp.Id => $"mix({Input(node, AKey)}, {Input(node, BKey)}, {Input(node, FactorKey)})",
             _ when node.TypeId == ScalarToColor.Id => $"vec4({Input(node, AKey)})",
             _ => "vec4(0.0)"
         };

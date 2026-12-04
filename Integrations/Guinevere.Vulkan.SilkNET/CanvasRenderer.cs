@@ -129,7 +129,7 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
         _vk.WaitForFences(_device, 1, in fence, true, ulong.MaxValue);
 
         imageIndex = 0;
-        var acquired = _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue,
+        var acquired = KhrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue,
             _imageAvailable[_currentFrame], default, ref imageIndex);
         if (acquired == Result.ErrorOutOfDateKhr)
         {
@@ -176,7 +176,7 @@ public unsafe partial class CanvasRenderer : ICanvasRenderer
             PSwapchains = &swapchain,
             PImageIndices = &imageIndex,
         };
-        var presented = _khrSwapchain.QueuePresent(_presentQueue, in presentInfo);
+        var presented = KhrSwapchain.QueuePresent(_presentQueue, in presentInfo);
         if (presented is Result.ErrorOutOfDateKhr or Result.SuboptimalKhr)
         {
             _swapchainStale = true;

@@ -90,7 +90,8 @@ public sealed class TouchInputState : ITouchCapability
         {
             seen.Add(contact.Id);
             var exists = _active.TryGetValue(contact.Id, out var previous);
-            if (exists && previous.Position == contact.Position && previous.Pressure == contact.Pressure)
+            // Exact on purpose: an unchanged sample repeats the backend's last report.
+            if (exists && previous.Position.Equals(contact.Position) && previous.Pressure.Equals(contact.Pressure))
             {
                 continue;
             }

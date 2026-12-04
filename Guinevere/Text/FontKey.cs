@@ -28,7 +28,8 @@ readonly struct FontKey : IEquatable<FontKey>
     internal Font Resolve(float? size = null, FontCache? cache = null) => _snapshot.Resolve(size ?? _size, cache);
 
     /// <inheritdoc />
-    public bool Equals(FontKey other) => _size == other._size && (ReferenceEquals(_snapshot, other._snapshot)
+    // Exact, not tolerant: GetHashCode hashes this same value, so equal keys must match on it exactly.
+    public bool Equals(FontKey other) => _size.Equals(other._size) && (ReferenceEquals(_snapshot, other._snapshot)
         || _snapshot.SameValue(other._snapshot));
 
     /// <inheritdoc />

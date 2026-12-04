@@ -13,8 +13,8 @@ public static class Program
     /// <param name="args">Command-line arguments supplied to the application.</param>
     public static void Main(string[] args)
     {
-        const int Width = 1120;
-        const int Height = 760;
+        const int width = 1120;
+        const int height = 760;
         var gui = new Gui();
         ExcaliburStyles.Ensure(gui);
         using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("Example04.Styles.charts.pss")!;
@@ -25,7 +25,7 @@ public static class Program
         {
             gui.Input = new ScriptedInputHandler();
             gui.ConfigureFonts(Font.FromFamilyName("sans-serif", 14));
-            using var surface = SKSurface.Create(new SKImageInfo(Width, Height));
+            using var surface = SKSurface.Create(new SKImageInfo(width, height));
             for (var view = 0; view < ChartsGallery.ViewCount; view++)
             {
                 gallery.SelectView(view);
@@ -37,6 +37,7 @@ public static class Program
             void Render(string scenario)
             {
                 gui.UpdateFrameTime(1d / 60);
+                // ReSharper disable once AccessToDisposedClosure - Render runs synchronously inside this using scope
                 gui.RenderFrame(surface.Canvas, gallery.Draw);
                 if (gallery.PlotCommands == 0)
                 {
@@ -44,7 +45,7 @@ public static class Program
                 }
             }
         }
-        using var window = new GuiWindow(gui, width: Width, height: Height, title: "Guinevere Charts");
+        using var window = new GuiWindow(gui, width: width, height: height, title: "Guinevere Charts");
         window.RunGui(gallery.Draw);
     }
 }

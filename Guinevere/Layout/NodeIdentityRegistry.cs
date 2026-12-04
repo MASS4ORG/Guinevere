@@ -11,7 +11,7 @@ sealed class NodeIdentityRegistry
     readonly record struct Occurrence(int Parent, int Scope, int Site, bool Control, int Data = 0);
     readonly record struct Identity(Occurrence Location, int Index, string? ExplicitId);
     readonly record struct ItemScope(int Parent, int Outer, int Item, int Data);
-    readonly record struct DataScopeKey(int Outer, int ItemScope, int Key);
+    readonly record struct DataScopeKey(int Outer, int Scope, int Key);
 
     const int SweepInterval = 64;
 
@@ -132,7 +132,7 @@ sealed class NodeIdentityRegistry
 
         var descriptor = _dataScopes[data];
         PinData(descriptor.Outer);
-        PinScope(descriptor.ItemScope);
+        PinScope(descriptor.Scope);
         _itemKeys.Pin(descriptor.Key);
     }
 

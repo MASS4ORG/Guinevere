@@ -16,7 +16,8 @@ public static class SelectionModel
     public static IReadOnlyList<T> Apply<T>(IReadOnlyList<T> options, IEnumerable<T> selected,
         IReadOnlyList<SelectionChange<T>> changes, IEqualityComparer<T> comparer)
     {
-        var membership = new HashSet<T>(selected, comparer);
+        var initial = selected.ToArray();
+        var membership = new HashSet<T>(initial, comparer);
         foreach (var change in changes)
         {
             if (change.Selected)
@@ -38,7 +39,7 @@ public static class SelectionModel
             }
         }
 
-        foreach (var item in selected)
+        foreach (var item in initial)
         {
             if (membership.Remove(item))
             {

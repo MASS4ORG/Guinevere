@@ -85,17 +85,17 @@ public unsafe partial class CanvasRenderer
             createInfo.QueueFamilyIndexCount = 2;
             createInfo.PQueueFamilyIndices = families;
         }
-        Check(_khrSwapchain.CreateSwapchain(_device, in createInfo, null, out _swapchain), "create swapchain");
+        Check(KhrSwapchain.CreateSwapchain(_device, in createInfo, null, out _swapchain), "create swapchain");
     }
 
     uint GetSwapchainImages()
     {
         uint imageCount = 0;
-        _khrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, null);
+        KhrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, null);
         _swapchainImages = new Image[imageCount];
         fixed (Image* images = _swapchainImages)
         {
-            _khrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, images);
+            KhrSwapchain.GetSwapchainImages(_device, _swapchain, ref imageCount, images);
         }
 
         return imageCount;
@@ -145,7 +145,7 @@ public unsafe partial class CanvasRenderer
     {
         if (_swapchain.Handle != 0)
         {
-            _khrSwapchain.DestroySwapchain(_device, _swapchain, null);
+            KhrSwapchain.DestroySwapchain(_device, _swapchain, null);
         }
     }
 
@@ -192,7 +192,7 @@ public unsafe partial class CanvasRenderer
     SwapchainSupportDetails QuerySwapchainSupport(PhysicalDevice device)
     {
         var details = new SwapchainSupportDetails();
-        _khrSurface.GetPhysicalDeviceSurfaceCapabilities(device, _surface, out details.Capabilities);
+        KhrSurface.GetPhysicalDeviceSurfaceCapabilities(device, _surface, out details.Capabilities);
         details.Formats = QuerySurfaceFormats(device);
         details.PresentModes = QueryPresentModes(device);
         return details;
@@ -201,11 +201,11 @@ public unsafe partial class CanvasRenderer
     SurfaceFormatKHR[] QuerySurfaceFormats(PhysicalDevice device)
     {
         uint formatCount = 0;
-        _khrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, null);
+        KhrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, null);
         var formats = new SurfaceFormatKHR[formatCount];
         fixed (SurfaceFormatKHR* formatsPtr = formats)
         {
-            _khrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, formatsPtr);
+            KhrSurface.GetPhysicalDeviceSurfaceFormats(device, _surface, ref formatCount, formatsPtr);
         }
         return formats;
     }
@@ -213,11 +213,11 @@ public unsafe partial class CanvasRenderer
     PresentModeKHR[] QueryPresentModes(PhysicalDevice device)
     {
         uint modeCount = 0;
-        _khrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, null);
+        KhrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, null);
         var modes = new PresentModeKHR[modeCount];
         fixed (PresentModeKHR* modesPtr = modes)
         {
-            _khrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, modesPtr);
+            KhrSurface.GetPhysicalDeviceSurfacePresentModes(device, _surface, ref modeCount, modesPtr);
         }
         return modes;
     }

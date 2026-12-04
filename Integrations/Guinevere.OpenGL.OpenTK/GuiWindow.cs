@@ -84,7 +84,9 @@ public partial class GuiWindow : GameWindow, IInputHandler, IWindowIdentityCapab
 
     Vector2 IDisplayCapability.FramebufferSize => new(FramebufferSize.X, FramebufferSize.Y);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asked when the user closes the window; returning false keeps it open. With no handler the close proceeds.
+    /// </summary>
     public Func<bool>? CloseRequested
     {
         get => _close.CloseRequested;

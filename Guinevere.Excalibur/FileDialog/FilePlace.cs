@@ -63,8 +63,6 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
         "proc", "pstore", "ramfs", "securityfs", "squashfs", "sysfs", "tmpfs", "tracefs",
     ];
 
-    static readonly HashSet<string> PseudoFileSystems = new(PseudoFileSystemNames, StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Every mounted drive that answers, labelled by its volume name where it has one.</summary>
     /// <returns>The drives, or an empty list when they cannot be enumerated.</returns>
     static IEnumerable<FilePlace> ReadyDrives()
@@ -95,7 +93,7 @@ public sealed record FilePlace(string Label, string Path, string Icon = WidgetIc
                     continue;
                 }
 
-                if (PseudoFileSystems.Contains(drive.DriveFormat))
+                if (PseudoFileSystemNames.Contains(drive.DriveFormat, StringComparer.OrdinalIgnoreCase))
                 {
                     continue;
                 }

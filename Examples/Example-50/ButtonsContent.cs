@@ -25,9 +25,9 @@ public abstract partial class Program
     /// <summary>A localization key: any type can become button content by declaring a conversion.</summary>
     sealed record Localized(string English, string German) : IContent
     {
-        public string? Label => _german ? German : English;
+        public string Label => _german ? German : English;
 
-        public void Build(Gui gui) => gui.DrawText(Label!, centerInRect: false);
+        public void Build(Gui gui) => gui.DrawText(Label, centerInRect: false);
 
         public static implicit operator Content(Localized text) => Content.From(text);
     }
@@ -192,7 +192,7 @@ public abstract partial class Program
     {
         if (gui.Button(SaveText, classes: ["primary"]))
         {
-            Clicked(SaveText.Label!);
+            Clicked(SaveText.Label);
         }
 
         if (gui.Button(Content.Text(() => _german ? "Deutsch" : "English")).Clicked)

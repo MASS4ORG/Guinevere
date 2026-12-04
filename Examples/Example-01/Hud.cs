@@ -95,7 +95,9 @@ public partial class Example01
     {
         using var surface = SKSurface.Create(new SKImageInfo(24, 20));
         surface.Canvas.Clear(SKColors.Transparent);
-        using var paint = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
+        paint.IsAntialias = true;
         surface.Canvas.DrawRoundRect(new SKRect(0, 0, 24, 20), 6, 6, paint);
         paint.Color = new SKColor(160, 160, 160);
         surface.Canvas.DrawRect(new SKRect(6, 14, 18, 20), paint);
@@ -106,7 +108,9 @@ public partial class Example01
     {
         using var surface = SKSurface.Create(new SKImageInfo(220, 44));
         surface.Canvas.Clear(SKColors.Transparent);
-        using var paint = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var paint = new SKPaint();
+        paint.Color = SKColors.White;
+        paint.IsAntialias = true;
         using var builder = new SKPathBuilder();
         builder.MoveTo(0, 22);
         builder.LineTo(18, 2);

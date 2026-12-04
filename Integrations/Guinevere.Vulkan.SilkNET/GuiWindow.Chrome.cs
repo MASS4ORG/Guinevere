@@ -108,15 +108,13 @@ public unsafe partial class GuiWindow
 
     (nint Display, nuint Window)? NativeX11 => _window.Native?.X11;
 
-    bool TryMoveX11(Vector2 position)
+    void TryMoveX11(Vector2 position)
     {
         var native = NativeX11;
-        if (!native.HasValue)
+        if (native.HasValue)
         {
-            return false;
+            X11WindowPosition.TrySet(native.Value.Display, native.Value.Window, position);
         }
-
-        return X11WindowPosition.TrySet(native.Value.Display, native.Value.Window, position);
     }
 
     /// <inheritdoc />
@@ -154,7 +152,7 @@ public unsafe partial class GuiWindow
     }
 
     /// <inheritdoc />
-    public Vector2 PointerPosition => Position + _mouse.Position;
+    public Vector2 PointerPosition => Position + _mouse!.Position;
 
     /// <inheritdoc />
     public void Minimize()

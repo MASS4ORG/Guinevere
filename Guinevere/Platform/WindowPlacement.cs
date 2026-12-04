@@ -3,6 +3,9 @@ namespace Guinevere;
 /// <summary>Fits an initial client window inside a monitor's usable desktop area.</summary>
 public static class WindowPlacement
 {
+    /// <summary>Overlaps closer than this many square pixels count as a tie, decided by distance.</summary>
+    const float OverlapTolerance = 1e-3f;
+
     /// <summary>Selects the area with the largest window overlap, or the nearest area for an offscreen window.</summary>
     public static int SelectMonitor(Rect window, ReadOnlySpan<Rect> areas)
     {
@@ -23,7 +26,8 @@ public static class WindowPlacement
             var closest = new Vector2(Math.Clamp(center.X, area.X, area.X + area.W),
                 Math.Clamp(center.Y, area.Y, area.Y + area.H));
             var distance = Vector2.DistanceSquared(center, closest);
-            if (overlap < largestOverlap || (overlap == largestOverlap && distance >= nearest))
+            var tied = MathF.Abs(overlap - largestOverlap) <= OverlapTolerance;
+            if (overlap < largestOverlap - OverlapTolerance || (tied && distance >= nearest))
             {
                 continue;
             }

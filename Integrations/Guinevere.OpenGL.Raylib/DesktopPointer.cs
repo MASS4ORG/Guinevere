@@ -124,7 +124,7 @@ sealed partial class DesktopPointer : IDisposable
         out int rootX, out int rootY, out int windowX, out int windowY, out uint mask);
 
     [LibraryImport("libX11.so.6")]
-    private static partial int XCloseDisplay(nint display);
+    private static partial void XCloseDisplay(nint display);
 
     [LibraryImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
     private static partial nint CGEventCreate(nint source);

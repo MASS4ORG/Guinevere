@@ -19,6 +19,7 @@ Console.WriteLine("| Scenario | Mean ms | Alloc B/op | Sort ms | Replay ms | " +
                   "Primitive draws | Drawables | Callbacks |");
 Console.WriteLine("|---|---:|---:|---:|---:|---:|---:|---:|");
 
+// ReSharper disable AccessToDisposedClosure - Measure runs each action synchronously inside its using scope
 using (var scene = new DrawScene(1100, 850, backend))
 {
     void Primitives(Gui gui)
@@ -86,6 +87,7 @@ using (var scene = new DrawScene(1100, 850, backend))
         scene.Dump(args, name);
     }
 }
+// ReSharper restore AccessToDisposedClosure
 
 static void Measure(string name, int iterations, Action action, Gui? gui = null, bool rootReplay = false)
 {

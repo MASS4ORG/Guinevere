@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Example01;
 
 public partial class Example01
@@ -32,7 +34,7 @@ public partial class Example01
                 gui.On<TouchEvent>(e =>
                 {
                     e.CapturePointer();
-                    state.Contact = $"Contact {e.Contact.Id}: {e.Contact.Phase}, pressure {e.Contact.Pressure?.ToString("0.00") ?? "unavailable"}";
+                    state.Contact = $"Contact {e.Contact.Id}: {e.Contact.Phase}, pressure {e.Contact.Pressure?.ToString("0.00", CultureInfo.CurrentCulture) ?? "unavailable"}";
                 });
                 gui.On<TouchGestureEvent>(e =>
                     state.Gesture = $"{e.Gesture.Kind}: scale {e.Gesture.Scale:0.00}, rotation {e.Gesture.Rotation:0.00}");

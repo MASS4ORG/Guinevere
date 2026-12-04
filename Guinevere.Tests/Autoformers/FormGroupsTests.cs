@@ -1,5 +1,6 @@
 using Autoformers;
 using Guinevere.Tests.Mocks;
+using JetBrains.Annotations;
 using MASS4.Attributes;
 
 namespace Guinevere.Tests.Autoformers;
@@ -255,6 +256,7 @@ public class FormGroupsTests
         public int Deep { get; set; }
     }
 
+    [UsedImplicitly]
     sealed class Middle
     {
         public int Level { get; set; }

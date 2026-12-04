@@ -60,7 +60,7 @@ public sealed partial class SandboxScene
         View.ContextRequested = _ => _actionsOpen = true;
     }
 
-    void DrawEditingOptions(Gui gui, Action<string, string, Action> button)
+    void DrawEditingOptions(Gui gui)
     {
         if (_actionsOpen)
         {
