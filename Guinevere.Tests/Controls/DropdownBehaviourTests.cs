@@ -49,7 +49,7 @@ public class DropdownBehaviorTests
             LastFramePasses.Clear();
             void Draw()
             {
-                _gui.Dropdown([.. _options], ref index, filePath: Id, lineNumber: 0).Width(120).Height(24);
+                _gui.Dropdown([.. _options], ref index, id: Id).Width(120).Height(24);
                 LastFramePasses.Add((_gui.Pass, Exists(_gui.RootNode!, "/list")));
             }
 

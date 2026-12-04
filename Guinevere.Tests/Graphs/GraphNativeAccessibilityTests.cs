@@ -87,9 +87,9 @@ public sealed class GraphNativeAccessibilityTests
         accessibility.Announce(new GraphSemanticEvent(GraphSemanticEventKind.SelectionChanged, "n1", null, "Selected", "g"));
         accessibility.Announce(new GraphSemanticEvent(GraphSemanticEventKind.FocusChanged, null, null, "Focus cleared"));
 
-        Assert.Equal<(string Scope, string Message, string? Element)>(("g", "Focused n1", "g/graph/n1"), sink.Announcements[0]);
-        Assert.Equal<(string Scope, string Message, string? Element)>(("g", "Selected", null), sink.Announcements[1]);
-        Assert.Equal<(string Scope, string Message, string? Element)>(("", "Focus cleared", null), sink.Announcements[2]);
+        Assert.Equal(("g", "Focused n1", "g/graph/n1"), sink.Announcements[0]);
+        Assert.Equal(("g", "Selected", null), sink.Announcements[1]);
+        Assert.Equal(("", "Focus cleared", null), sink.Announcements[2]);
     }
 
     [Fact]

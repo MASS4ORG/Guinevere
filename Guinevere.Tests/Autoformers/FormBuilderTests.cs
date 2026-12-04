@@ -268,7 +268,7 @@ public class FormBuilderTests
     [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
     sealed class Visibility
     {
-        public int PublicField = 0;
+        public int PublicField = 1;
         public int PublicProperty { get; set; }
         [Hide] public int Hidden { get; set; }
         [Injected] public int Injected { get; set; }
@@ -279,7 +279,7 @@ public class FormBuilderTests
         readonly int _privateFrozen = 1;
         [Show] public const int Constant = 1;
         [Show] int _secret;
-        readonly int _privateField = 0;
+        readonly int _privateField = 1;
         [Show] int SecretProperty { get; set; }
 
         public int this[int index] => index;

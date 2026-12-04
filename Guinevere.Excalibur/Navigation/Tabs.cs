@@ -110,7 +110,7 @@ public static partial class ControlsExtensions
 
     static ControlNode TabSet(Gui gui, ref int activeTabIndex, Action<TabBuilder> buildTabs, TabLook look,
         bool showBorder, Action<int, string>? onTabClosed, bool enabled, IReadOnlyList<string>? classes, string? id,
-        string filePath, int lineNumber)
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ExcaliburStyles.Ensure(gui);
         var stateId = id ?? gui.AutomaticId(filePath, lineNumber);

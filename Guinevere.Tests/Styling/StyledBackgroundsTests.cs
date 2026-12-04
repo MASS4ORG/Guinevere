@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Styling;
@@ -103,12 +104,12 @@ public sealed class StyledBackgroundsTests
         using var harness = new FrameHarness(24, 24);
         var loads = 0;
         Uri? loaded = null;
-        var png = Image(SKColors.Red);
+        var png = new StrongBox<byte[]>(Image(SKColors.Red));
         var options = new StyleSheetOptions
         {
             ImportResolver = _ => new StyleSheetText("box { width = 20; height = 20; background = url(tile.png); }",
                 "child.pss", new Uri("resource:///child/theme.pss")),
-            ResourceResolver = uri => { loads++; loaded = uri; return new MemoryStream(png); },
+            ResourceResolver = uri => { loads++; loaded = uri; return new MemoryStream(png.Value!); },
         };
         harness.Gui.StyleSheets.Add(StyleSheet.Parse("@import \"child\";", options));
         harness.Frame(Draw);
@@ -116,7 +117,7 @@ public sealed class StyledBackgroundsTests
         Assert.Equal(1, loads);
         Assert.Equal(new Uri("resource:///child/tile.png"), loaded);
         Assert.Equal(SKColors.Red, Pixel(harness, 10, 10));
-        png = Image(SKColors.Blue);
+        png.Value = Image(SKColors.Blue);
         harness.Gui.StyleSheets.SetToken("reload", "1");
         harness.Frame(Draw);
         Assert.Equal(2, loads);

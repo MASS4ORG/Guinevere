@@ -247,7 +247,7 @@ public sealed class EnumDropdownTests
         foreach (var presentation in Enum.GetValues<EnumPresentation>())
         {
             void Draw(Gui gui) =>
-                gui.EnumDropdown(ref value, presentation, filePath: presentation.ToString(), lineNumber: 0);
+                gui.EnumDropdown(ref value, presentation, id: presentation.ToString());
             h.Frame(Draw);
             if (presentation == EnumPresentation.Paging)
             {

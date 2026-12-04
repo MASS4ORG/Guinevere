@@ -19,7 +19,7 @@ Console.WriteLine("| Scenario | Mean ms | Alloc B/op | Sort ms | Replay ms | " +
                   "Primitive draws | Drawables | Callbacks |");
 Console.WriteLine("|---|---:|---:|---:|---:|---:|---:|---:|");
 
-using (var scene = new DrawScene(1100, 850, backend))
+WithScene(backend, scene =>
 {
     void Primitives(Gui gui)
     {
@@ -40,9 +40,9 @@ using (var scene = new DrawScene(1100, 850, backend))
     Measure("primitive-replay", iterations, scene.Replay, scene.Gui, rootReplay: true);
     Measure("primitive-frame", iterations, () => scene.Frame(primitives), scene.Gui);
     scene.Dump(args, "primitives");
-}
+});
 
-using (var scene = new DrawScene(1100, 850, backend))
+WithScene(backend, scene =>
 {
     Measure("controls-frame", iterations, () => scene.Frame(DrawScenes.Controls), scene.Gui);
     scene.Dump(args, "controls");
@@ -57,9 +57,9 @@ using (var scene = new DrawScene(1100, 850, backend))
     var dashboard = DrawScenes.Dashboard(scene.Gui);
     Measure("dashboard-frame", iterations, () => scene.Frame(dashboard), scene.Gui);
     scene.Dump(args, "dashboard");
-}
+});
 
-using (var scene = new DrawScene(1100, 850, backend))
+WithScene(backend, scene =>
 {
     var source = Shape.Rect(0, 0, 20, 10).SolidColor(Color.Blue);
     using var path = source.Path;
@@ -75,9 +75,9 @@ using (var scene = new DrawScene(1100, 850, backend))
     scene.Frame(clones);
     Measure("shape-clone-record", iterations, () => scene.Record(clones));
     Measure("shape-clone-replay", iterations, scene.Replay, scene.Gui, rootReplay: true);
-}
+});
 
-using (var scene = new DrawScene(1100, 850, backend))
+WithScene(backend, scene =>
 {
     foreach (var (name, draw) in new (string, Action<Gui>)[]
              { ("chart-lines", DrawScenes.ChartLines), ("chart-bars", DrawScenes.ChartBars) })
@@ -85,6 +85,13 @@ using (var scene = new DrawScene(1100, 850, backend))
         Measure(name, iterations, () => scene.Frame(draw), scene.Gui);
         scene.Dump(args, name);
     }
+});
+
+// The scene lives only for the callback, so closures get it as a parameter rather than capturing a disposable local.
+static void WithScene(string backend, Action<DrawScene> run)
+{
+    using var scene = new DrawScene(1100, 850, backend);
+    run(scene);
 }
 
 static void Measure(string name, int iterations, Action action, Gui? gui = null, bool rootReplay = false)

@@ -31,8 +31,8 @@ public static partial class ControlsExtensions
 
     /// <summary>The flyout every popup menu shares, sized by <paramref name="appearance"/> and <paramref name="padding"/>.</summary>
     static void PopupFlyout(Gui gui, ref bool isOpen, Vector2 position, Action<FlyoutBuilder> buildMenu,
-        MenuAppearance appearance, float padding, IReadOnlyList<string>? classes, string? id, string filePath,
-        int lineNumber)
+        MenuAppearance appearance, float padding, IReadOnlyList<string>? classes, string? id,
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ArgumentNullException.ThrowIfNull(buildMenu);
         var fontSize = gui.ControlStyle.CompactFontSize;

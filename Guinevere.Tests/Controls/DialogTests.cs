@@ -54,10 +54,9 @@ public class DialogTests
                 }
             }
 
-            // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
             void Draw() => _gui.Dialog(ref state, "Title", Content,
                 closeOnClickOutside: closeOnClickOutside, draggable: draggable,
-                filePath: "dialog-test", lineNumber: 1).Width(150).Height(TitleBarHeight + 100);
+                id: "dialog-test").Width(150).Height(TitleBarHeight + 100);
 
             _gui.Time.Update(0.016);
             _gui.SetStage(Pass.Pass1Build);

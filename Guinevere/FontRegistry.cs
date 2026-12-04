@@ -25,10 +25,9 @@ public sealed class FontRegistry : IDisposable
     readonly List<WeakReference<Font>> _ownedFonts = [];
     readonly List<WeakReference<SKTypeface>> _ownedFaces = [];
     bool _disposed;
-    static readonly HashSet<string> GenericFamilies = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "sans-serif", "serif", "monospace", "cursive", "fantasy", "system-ui", "emoji",
-    };
+    static readonly HashSet<string> GenericFamilies = new(
+        ["sans-serif", "serif", "monospace", "cursive", "fantasy", "system-ui", "emoji"],
+        StringComparer.OrdinalIgnoreCase);
 
     sealed record Face(string Family, Font Font, int Weight, bool Italic, object? Owner);
 

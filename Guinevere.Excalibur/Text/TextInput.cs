@@ -19,7 +19,7 @@ public static partial class ControlsExtensions
     /// sheet sets them, and the control font size unless the sheet sets one.
     /// </summary>
     static ControlNode FieldNode(Gui gui, string[]? variant, IReadOnlyList<string>? classes, string? id, bool enabled,
-        Size width, Size height, string filePath, int lineNumber)
+        Size width, Size height, [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ExcaliburStyles.Ensure(gui);
         var all = classes is null ? variant : variant is null ? classes : [.. variant, .. classes];

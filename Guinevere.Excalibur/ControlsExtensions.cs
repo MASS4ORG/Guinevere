@@ -135,7 +135,7 @@ public static partial class ControlsExtensions
 
     /// <summary>The <c>button</c> node with its variant and caller classes, styled from the GUI's sheets.</summary>
     static ControlNode StyledButton(Gui gui, string[]? variant, IReadOnlyList<string>? classes, string? id,
-        bool enabled, string filePath, int lineNumber)
+        bool enabled, [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
     {
         ExcaliburStyles.Ensure(gui);
         var all = classes is null ? variant : variant is null ? classes : [.. variant, .. classes];

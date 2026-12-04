@@ -8,7 +8,17 @@ public partial class Gui
     readonly Stack<int> _openDataScopes = new();
     int _dataScopeToken;
     ulong _dataFrame;
-    readonly record struct AutomaticDataScopeKey(int Identity);
+    /// <summary>Key of an automatic data scope; a distinct type, so it never equals a key the caller chose.</summary>
+    readonly struct AutomaticDataScopeKey(int identity) : IEquatable<AutomaticDataScopeKey>
+    {
+        readonly int _identity = identity;
+
+        public bool Equals(AutomaticDataScopeKey other) => _identity == other._identity;
+
+        public override bool Equals(object? obj) => obj is AutomaticDataScopeKey other && Equals(other);
+
+        public override int GetHashCode() => _identity;
+    }
 
     /// <summary>
     /// The number of the frame being built. It goes up by one for every frame that starts, and is the same in both

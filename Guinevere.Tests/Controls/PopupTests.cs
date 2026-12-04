@@ -42,9 +42,8 @@ public class PopupTests
 
             var state = open;
 
-            // ReSharper disable once ExplicitCallerInfoArgument - one stable id across frames.
             void Draw() => _gui.Popup(ref state, () => { },
-                position: new Vector2(10, 10), filePath: "popup-test", lineNumber: 1).Width(150).Height(100);
+                position: new Vector2(10, 10), id: "popup-test").Width(150).Height(100);
 
             _gui.Time.Update(0.016);
             _gui.SetStage(Pass.Pass1Build);

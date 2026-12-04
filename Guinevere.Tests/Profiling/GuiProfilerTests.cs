@@ -42,7 +42,7 @@ public sealed class GuiProfilerTests
 
     static void AssertCapturedStyleAndState(ProfileCapture capture)
     {
-        Assert.Contains(capture.Items, static item => item.Category == "style.render" && item.Name == "color" && item.Value == "#123456");
+        Assert.Contains(capture.Items, static item => item is { Category: "style.render", Name: "color", Value: "#123456" });
         Assert.Contains(capture.Items, static item => item.Category == "style.source" && item.Value.Contains("application.pss", StringComparison.Ordinal));
         Assert.Contains(capture.Items, static item => item.Category == "text" && item.Value == "Hello");
         Assert.Contains(capture.Items, static item => item.Category == "state" && item.Value == "42");

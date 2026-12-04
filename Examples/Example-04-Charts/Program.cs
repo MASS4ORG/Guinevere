@@ -26,6 +26,7 @@ public static class Program
             gui.Input = new ScriptedInputHandler();
             gui.ConfigureFonts(Font.FromFamilyName("sans-serif", 14));
             using var surface = SKSurface.Create(new SKImageInfo(width, height));
+            var canvas = surface.Canvas;
             for (var view = 0; view < ChartsGallery.ViewCount; view++)
             {
                 gallery.SelectView(view);
@@ -37,7 +38,7 @@ public static class Program
             void Render(string scenario)
             {
                 gui.UpdateFrameTime(1d / 60);
-                gui.RenderFrame(surface.Canvas, gallery.Draw);
+                gui.RenderFrame(canvas, gallery.Draw);
                 if (gallery.PlotCommands == 0)
                 {
                     throw new InvalidOperationException($"Chart {scenario} produced no draw commands.");

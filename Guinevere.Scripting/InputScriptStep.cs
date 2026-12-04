@@ -27,6 +27,7 @@ public sealed record InputScriptStep
     /// <summary>Gesture scale ratio.</summary>
     public float Scale { get; init; } = 1;
     /// <summary>Gesture rotation delta in radians.</summary>
+    [PublicAPI]
     public float Rotation { get; init; }
     /// <summary>What this step does.</summary>
     public InputAction Action { get; init; }

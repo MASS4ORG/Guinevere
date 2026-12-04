@@ -89,7 +89,7 @@ public class PlatformCapabilitiesTests
         var platform = new PlatformCapabilities();
         var input = Substitute.For<IInputHandler>();
         input.MousePosition.Returns(new Vector2(float.NaN, 0));
-        platform.Register<IInputHandler>(input);
+        platform.Register(input);
 
         Assert.Contains("IInputHandler pointer values must be finite.", PlatformConformance.Validate(platform));
     }
@@ -100,13 +100,13 @@ public class PlatformCapabilitiesTests
         var nullPlatform = new PlatformCapabilities();
         var nullClipboard = Substitute.For<IClipboard>();
         nullClipboard.GetClipboardText().Returns((string)null!);
-        nullPlatform.Register<IClipboard>(nullClipboard);
+        nullPlatform.Register(nullClipboard);
         Assert.Contains("IClipboard.GetClipboardText must not return null.", PlatformConformance.Validate(nullPlatform));
 
         var throwingPlatform = new PlatformCapabilities();
         var throwingClipboard = Substitute.For<IClipboard>();
-        throwingClipboard.GetClipboardText().Returns<string>(_ => throw new InvalidOperationException());
-        throwingPlatform.Register<IClipboard>(throwingClipboard);
+        throwingClipboard.GetClipboardText().Returns(_ => throw new InvalidOperationException());
+        throwingPlatform.Register(throwingClipboard);
         Assert.Contains("IClipboard read failed: InvalidOperationException.", PlatformConformance.Validate(throwingPlatform));
     }
 
@@ -116,7 +116,7 @@ public class PlatformCapabilitiesTests
         var platform = new PlatformCapabilities();
         var time = Substitute.For<ITimeCapability>();
         time.DeltaTime.Returns(-1f);
-        platform.Register<ITimeCapability>(time);
+        platform.Register(time);
 
         Assert.Contains("ITimeCapability values must be finite and non-negative.", PlatformConformance.Validate(platform));
     }
@@ -127,14 +127,14 @@ public class PlatformCapabilitiesTests
         var cursorPlatform = new PlatformCapabilities();
         var cursor = Substitute.For<ICursorCapability>();
         cursor.Cursor.Returns((PointerCursor)999);
-        cursorPlatform.Register<ICursorCapability>(cursor);
+        cursorPlatform.Register(cursor);
         Assert.Contains("ICursorCapability returned an unknown cursor.", PlatformConformance.Validate(cursorPlatform));
 
         var pointerPlatform = new PlatformCapabilities();
         var pointer = Substitute.For<IPointerCapability>();
         pointer.Locked.Returns(true);
         pointer.Visible.Returns(true);
-        pointerPlatform.Register<IPointerCapability>(pointer);
+        pointerPlatform.Register(pointer);
         Assert.Contains("IPointerCapability must hide a locked pointer.", PlatformConformance.Validate(pointerPlatform));
     }
 }

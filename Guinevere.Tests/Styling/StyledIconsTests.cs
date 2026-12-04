@@ -149,14 +149,12 @@ public sealed class StyledIconsTests : IDisposable
         const int size = 32;
         using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         var gui = GuiWith(Sheet("""icon#a { src = url("folder.png"); }"""));
-        LayoutNode? missing = null;
-
-        void Draw(Gui g)
+        static LayoutNode? Draw(Gui g)
         {
             using (g.Node().Direction(Axis.Vertical).Enter())
             {
                 g.StyledIcon("a", size);
-                missing = g.StyledIcon("missing", 10);
+                return g.StyledIcon("missing", 10);
             }
         }
 
@@ -166,7 +164,7 @@ public sealed class StyledIconsTests : IDisposable
         Draw(gui);
         gui.CalculateLayout();
         gui.SetStage(Pass.Pass2Render);
-        Draw(gui);
+        var missing = Draw(gui);
         gui.Render();
         gui.EndFrame();
 

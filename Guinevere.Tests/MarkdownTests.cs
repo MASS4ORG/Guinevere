@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests;
@@ -205,16 +206,16 @@ public class MarkdownTests
         using var surface = SKSurface.Create(new SKImageInfo(40, 40));
         using var picture = surface.Snapshot();
         var logo = new RichTextImage(picture, 40, 40);
-        RichTextImage? available = null;
+        var available = new StrongBox<RichTextImage?>();
         using var harness = new FrameHarness();
         MarkdownResult result = default;
         void Draw(Gui gui) => result = gui.Markdown("![logo](logo.png) after", 300,
-            images: source => source == "logo.png" ? available : null);
+            images: source => source == "logo.png" ? available.Value : null);
 
         harness.Frame(Draw);
         var text = result.Node.Children[0];
         Assert.True(text.Rect.H < 40f);
-        available = logo;
+        available.Value = logo;
         harness.Frame(Draw);
         harness.Frame(Draw);
         text = result.Node.Children[0];
