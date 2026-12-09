@@ -202,9 +202,18 @@ public static class FormControls
         gui.DrawRect(new Rect(rect.X - 6f, rect.Y + 1f, 2f, rect.H - 2f), new FormStyle(gui).Accent);
     }
 
-    /// <summary>One axis: a dim X/Y/Z/W prefix that scrubs, and a number field sharing the width evenly.</summary>
+    /// <summary>
+    /// Draws one axis of a vector row: a colored X/Y/Z prefix (W stays dim) that scrubs, and a number field sharing the width.
+    /// The colors come from the form's stylesheet, so game-engine axis hues follow the active theme.
+    /// </summary>
+    /// <param name="gui">The GUI that draws and hit-tests the axis.</param>
+    /// <param name="index">The axis index: 0 is X, 1 is Y, 2 is Z, and any other value is drawn as W.</param>
+    /// <param name="value">The current axis value.</param>
+    /// <param name="id">The stable identity of this axis within the GUI tree.</param>
+    /// <param name="result">Receives the edited or scrubbed value.</param>
+    /// <param name="mixed">True when the axis holds differing values across the selection.</param>
     /// <returns>True when the prefix was dragged or the field edited; <paramref name="result"/> holds the value.</returns>
-    internal static bool AxisField(Gui gui, int index, double value, string id, out double result, bool mixed = false)
+    public static bool AxisField(Gui gui, int index, double value, string id, out double result, bool mixed = false)
     {
         var style = new FormStyle(gui);
         var original = value;
@@ -217,12 +226,29 @@ public static class FormControls
                 value += (drag.FrameDelta.X - drag.FrameDelta.Y) * 0.01;
             }
 
-            gui.DrawText(Axes[Math.Min(index, Axes.Length - 1)], style.FontSize - 1f, hot ? style.Ink : style.InkDim,
+            gui.DrawText(Axes[Math.Min(index, Axes.Length - 1)], style.FontSize - 1f, AxisColor(style, index, hot),
                 centerInRect: false);
         }
 
         var committed = NumberEditor(gui, value, id, integral: false, float.MinValue, float.MaxValue, out result, mixed);
         return committed || !result.Equals(original);
+    }
+
+    /// <summary>The axis letter's color: its stylesheet hue for X, Y and Z, the dim ink for W, and the ink on hover.</summary>
+    static Color AxisColor(FormStyle style, int index, bool hot)
+    {
+        if (hot)
+        {
+            return style.Ink;
+        }
+
+        return index switch
+        {
+            0 => style.AxisX,
+            1 => style.AxisY,
+            2 => style.AxisZ,
+            _ => style.InkDim
+        };
     }
 
     /// <summary>Edits each axis in turn; true when any changed, with <paramref name="values"/> updated.</summary>

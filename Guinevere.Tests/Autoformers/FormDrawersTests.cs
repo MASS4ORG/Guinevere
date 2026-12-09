@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Autoformers;
+using Guinevere.Tests.Mocks;
 using MASS4.Attributes;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -9,6 +10,28 @@ namespace Guinevere.Tests.Autoformers;
 
 public class FormDrawersTests
 {
+    [Fact]
+    public void FormAxisColorsComeFromTheSheet()
+    {
+        var harness = new FrameHarness(800, 600);
+        var sheet = StyleSheet.Parse(ExcaliburStyles.DefaultSheetText + "form { axis-x-color = #123456; }");
+        ExcaliburStyles.SetBaseSheet(harness.Gui, sheet);
+        var x = default(Color);
+        var y = default(Color);
+        harness.Frame(gui =>
+        {
+            using (gui.Node(-1, -1, "root").Enter())
+            {
+                var style = new FormStyle(gui);
+                x = style.AxisX;
+                y = style.AxisY;
+            }
+        });
+
+        Assert.Equal(Color.ParseHex("#123456"), x);
+        Assert.Equal(Color.ParseHex("#6fbf4a"), y);
+    }
+
     [Fact]
     public void DefaultHoldsBuiltinsAndIsReadOnly()
     {

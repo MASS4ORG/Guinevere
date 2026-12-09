@@ -82,6 +82,7 @@ public partial class LayoutNode
         _resolvedWidthForHeightPass = 0f;
         _hasMeasuredContent = false;
         _spacingBasis = Vector2.Zero;
+        _resolvedGap = 0f;
     }
 
     /// <summary>

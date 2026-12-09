@@ -16,6 +16,9 @@ public partial class LayoutNode
     float _marginTop, _marginRight, _marginBottom, _marginLeft;
     float _marginTopWeight, _marginRightWeight, _marginBottomWeight, _marginLeftWeight;
 
+    /// <summary>The distance between consecutive flow children that the last flow pass placed.</summary>
+    float _resolvedGap;
+
     /// <summary>Whether padding, margins and gap need no basis, so intrinsic sizes can be cached bottom-up.</summary>
     bool _spacingIsPixels = true;
 
@@ -42,6 +45,12 @@ public partial class LayoutNode
 
     /// <summary>Resolved left margin in pixels; an expand weight adds free space when placed.</summary>
     public float MarginLeftPixels => _marginLeft;
+
+    /// <summary>
+    /// The gap in pixels between consecutive flow children as the last layout placed them, margins excluded; for a
+    /// wrap it is the gap within a line. Zero without flow children.
+    /// </summary>
+    public float ResolvedGapPixels => _resolvedGap;
 
     float HorizontalPadding => _paddingLeft + _paddingRight;
 

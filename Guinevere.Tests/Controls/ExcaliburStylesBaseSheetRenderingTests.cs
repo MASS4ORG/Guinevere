@@ -59,6 +59,7 @@ public class ExcaliburStylesBaseSheetRenderingTests : IDisposable
                                                        form {
                                                            dim-color = $text-dim; accent-color = $accent; divider-color = $divider;
                                                            negative-color = $negative; base-background = $base-background; border-radius = $radius;
+                                                           axis-x-color = #e0524f; axis-y-color = #6fbf4a; axis-z-color = #4a8de0;
                                                        }
                                                        """);
 

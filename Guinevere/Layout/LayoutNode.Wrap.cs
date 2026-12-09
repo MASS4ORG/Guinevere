@@ -9,6 +9,7 @@ public partial class LayoutNode
     void LayoutChildrenHorizontallyWrapped(Rect contentRect)
     {
         var gap = GapPixels(contentRect.W, contentRect.H);
+        _resolvedGap = gap;
         var currentY = contentRect.Y;
         var start = 0;
         while (start < FlowChildren.Count)

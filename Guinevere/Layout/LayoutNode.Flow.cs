@@ -27,6 +27,7 @@ public partial class LayoutNode
 
     void LayoutChildren()
     {
+        _resolvedGap = 0f;
         if (ChildNodes.Count == 0)
         {
             return;
@@ -185,6 +186,7 @@ public partial class LayoutNode
         }
 
         var distribution = DistributeFlow(contentRect.H - used, horizontal: false, context.ExpandingCount > 0);
+        _resolvedGap = context.Gap + distribution.Between;
         var currentY = contentRect.Y + distribution.Leading;
         for (var i = 0; i < FlowChildren.Count; i++)
         {
@@ -279,6 +281,7 @@ public partial class LayoutNode
         }
 
         var distribution = DistributeFlow(contentRect.W - used, horizontal: true, context.ExpandingCount > 0);
+        _resolvedGap = context.Gap + distribution.Between;
         var currentX = contentRect.X + distribution.Leading;
         for (var i = 0; i < FlowChildren.Count; i++)
         {
