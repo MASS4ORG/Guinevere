@@ -115,22 +115,42 @@ button {
     color = $md-on-secondary-container;
     font-weight = $md-label-large-weight;
     cursor = pointer;
-    :hover(0.12 ease-out) { background-color = mix($md-secondary-container, $md-on-secondary-container, 8%); }
+    :hover(0.12 ease-out) {
+        background-color = mix($md-secondary-container, $md-on-secondary-container, 8%);
+    }
     :active(0.08 ease-out) {
         background-color = mix($md-secondary-container, $md-on-secondary-container, 10%);
         ripple = alpha($md-on-secondary-container, 12%) 0.4;
     }
-    :focus { background-color = mix($md-secondary-container, $md-on-secondary-container, 10%); outline = 3px $focus-ring; outline-offset = 2; }
-    :disabled { background-color = alpha($text, 12%); color = $text-disabled; cursor = default; }
+    :focus {
+        background-color = mix($md-secondary-container, $md-on-secondary-container, 10%);
+        outline = 3px $focus-ring;
+        outline-offset = 2;
+    }
+    :disabled {
+        background-color = alpha($text, 12%);
+        color = $text-disabled;
+        cursor = default;
+    }
 }
 
 button.primary {
     background-color = $accent;
     color = $text-on-accent;
-    :hover(0.12 ease-out) { background-color = mix($accent, $text-on-accent, 8%); }
-    :active(0.08 ease-out) { background-color = mix($accent, $text-on-accent, 10%); ripple = alpha($text-on-accent, 12%) 0.4; }
-    :focus { background-color = mix($accent, $text-on-accent, 10%); }
-    :disabled { background-color = alpha($text, 12%); color = $text-disabled; }
+    :hover(0.12 ease-out) {
+        background-color = mix($accent, $text-on-accent, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = mix($accent, $text-on-accent, 10%);
+        ripple = alpha($text-on-accent, 12%) 0.4;
+    }
+    :focus {
+        background-color = mix($accent, $text-on-accent, 10%);
+    }
+    :disabled {
+        background-color = alpha($text, 12%);
+        color = $text-disabled;
+    }
 }
 
 button.outlined {
@@ -138,49 +158,101 @@ button.outlined {
     border-color = $control-border;
     border-width = 1;
     color = $accent;
-    :hover(0.12 ease-out) { background-color = alpha($accent, 8%); }
-    :active(0.08 ease-out) { background-color = alpha($accent, 10%); ripple = alpha($accent, 12%) 0.4; }
-    :focus { background-color = alpha($accent, 10%); border-color = $accent; }
-    :disabled { background-color = transparent; border-color = alpha($text, 12%); color = $text-disabled; }
+    :hover(0.12 ease-out) {
+        background-color = alpha($accent, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = alpha($accent, 10%);
+        ripple = alpha($accent, 12%) 0.4;
+    }
+    :focus {
+        background-color = alpha($accent, 10%);
+        border-color = $accent;
+    }
+    :disabled {
+        background-color = transparent;
+        border-color = alpha($text, 12%);
+        color = $text-disabled;
+    }
 }
 
 button.text {
     padding = 4 8;
     background-color = transparent;
     color = $accent;
-    :hover(0.12 ease-out) { background-color = alpha($accent, 8%); }
-    :active(0.08 ease-out) { background-color = alpha($accent, 10%); ripple = alpha($accent, 12%) 0.4; }
-    :focus { background-color = alpha($accent, 10%); }
-    :disabled { background-color = transparent; color = $text-disabled; }
+    :hover(0.12 ease-out) {
+        background-color = alpha($accent, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = alpha($accent, 10%);
+        ripple = alpha($accent, 12%) 0.4;
+    }
+    :focus {
+        background-color = alpha($accent, 10%);
+    }
+    :disabled {
+        background-color = transparent;
+        color = $text-disabled;
+    }
 }
 
 button.elevated {
     background-color = $md-surface-container-low;
     color = $accent;
     box-shadow = 0 1 3 1 #00000026, 0 1 2 0 #0000004d;
-    :hover(0.12 ease-out) { background-color = mix($md-surface-container-low, $accent, 8%); }
-    :active(0.08 ease-out) { background-color = mix($md-surface-container-low, $accent, 10%); ripple = alpha($accent, 12%) 0.4; }
-    :focus { background-color = mix($md-surface-container-low, $accent, 10%); }
-    :disabled { background-color = alpha($text, 12%); color = $text-disabled; box-shadow = none; }
+    :hover(0.12 ease-out) {
+        background-color = mix($md-surface-container-low, $accent, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = mix($md-surface-container-low, $accent, 10%);
+        ripple = alpha($accent, 12%) 0.4;
+    }
+    :focus {
+        background-color = mix($md-surface-container-low, $accent, 10%);
+    }
+    :disabled {
+        background-color = alpha($text, 12%);
+        color = $text-disabled;
+        box-shadow = none;
+    }
 }
 
 button.icon {
     padding = 0;
     background-color = transparent;
     color = $text-dim;
-    :hover(0.12 ease-out) { background-color = alpha($text-dim, 8%); }
-    :active(0.08 ease-out) { background-color = alpha($text-dim, 10%); ripple = alpha($text-dim, 12%) 0.4; }
-    :focus { background-color = alpha($text-dim, 10%); }
-    :disabled { background-color = transparent; color = $text-disabled; }
-    :checked { color = $accent; }
+    :hover(0.12 ease-out) {
+        background-color = alpha($text-dim, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = alpha($text-dim, 10%);
+        ripple = alpha($text-dim, 12%) 0.4;
+    }
+    :focus {
+        background-color = alpha($text-dim, 10%);
+    }
+    :disabled {
+        background-color = transparent;
+        color = $text-disabled;
+    }
+    :checked {
+        color = $accent;
+    }
 }
 
 button.image {
     padding = 0;
     background-color = transparent;
     border-radius = $md-shape-medium;
-    :focus { background-color = transparent; outline = 3px $focus-ring; outline-offset = 2; }
-    :disabled { background-color = transparent; opacity = 0.6; }
+    :focus {
+        background-color = transparent;
+        outline = 3px $focus-ring;
+        outline-offset = 2;
+    }
+    :disabled {
+        background-color = transparent;
+        opacity = 0.6;
+    }
 }
 
 // Segmented buttons: gui.EnumDropdown as toggle buttons.
@@ -191,17 +263,32 @@ button.segment {
     border-color = $control-border;
     border-width = 1;
     color = $text;
-    :hover(0.12 ease-out) { background-color = alpha($text, 8%); }
-    :active(0.08 ease-out) { background-color = alpha($text, 10%); }
-    :focus { background-color = alpha($text, 10%); outline = 0px; }
-    :checked { background-color = $md-secondary-container; color = $md-on-secondary-container; }
-    :disabled { background-color = transparent; color = $text-disabled; }
+    :hover(0.12 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = alpha($text, 10%);
+    }
+    :focus {
+        background-color = alpha($text, 10%);
+        outline = 0px;
+    }
+    :checked {
+        background-color = $md-secondary-container;
+        color = $md-on-secondary-container;
+    }
+    :disabled {
+        background-color = transparent;
+        color = $text-disabled;
+    }
 }
 
 // Button groups: gui.ButtonGroup (action, single and multiple selection). The items sit edge to edge; PSS has no
 // positional selectors, so the control gives each item the classes "horizontal" or "vertical" and "only", "first",
 // "middle" or "last". The sheet rounds the outer corners of the group and drops the border a neighbor already draws.
-button-group { color = $text; }
+button-group {
+    color = $text;
+}
 button-group-item {
     padding = 0 16;
     background-color = transparent;
@@ -210,27 +297,63 @@ button-group-item {
     color = $text;
     font-weight = $md-label-large-weight;
     cursor = pointer;
-    :hover(0.12 ease-out) { background-color = alpha($text, 8%); }
-    :active(0.08 ease-out) { background-color = alpha($text, 10%); }
-    :focus { outline = 2px $focus-ring; outline-offset = -2; }
-    :checked { background-color = $md-secondary-container; color = $md-on-secondary-container; }
-    :disabled { background-color = transparent; border-color = alpha($text, 12%); color = $text-disabled; cursor = default; }
+    :hover(0.12 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :active(0.08 ease-out) {
+        background-color = alpha($text, 10%);
+    }
+    :focus {
+        outline = 2px $focus-ring;
+        outline-offset = -2;
+    }
+    :checked {
+        background-color = $md-secondary-container;
+        color = $md-on-secondary-container;
+    }
+    :disabled {
+        background-color = transparent;
+        border-color = alpha($text, 12%);
+        color = $text-disabled;
+        cursor = default;
+    }
 }
-button-group-item:disabled:checked { background-color = alpha($text, 12%); }
-button-group-item.only { border-radius = $md-shape-small; }
-button-group-item.horizontal.first { border-radius = $md-shape-small 0 0 $md-shape-small; }
-button-group-item.horizontal.middle { border-left-width = 0; }
-button-group-item.horizontal.last { border-radius = 0 $md-shape-small $md-shape-small 0; border-left-width = 0; }
-button-group-item.vertical.first { border-radius = $md-shape-small $md-shape-small 0 0; }
-button-group-item.vertical.middle { border-top-width = 0; }
-button-group-item.vertical.last { border-radius = 0 0 $md-shape-small $md-shape-small; border-top-width = 0; }
+button-group-item:disabled:checked {
+    background-color = alpha($text, 12%);
+}
+button-group-item.only {
+    border-radius = $md-shape-small;
+}
+button-group-item.horizontal.first {
+    border-radius = $md-shape-small 0 0 $md-shape-small;
+}
+button-group-item.horizontal.middle {
+    border-left-width = 0;
+}
+button-group-item.horizontal.last {
+    border-radius = 0 $md-shape-small $md-shape-small 0;
+    border-left-width = 0;
+}
+button-group-item.vertical.first {
+    border-radius = $md-shape-small $md-shape-small 0 0;
+}
+button-group-item.vertical.middle {
+    border-top-width = 0;
+}
+button-group-item.vertical.last {
+    border-radius = 0 0 $md-shape-small $md-shape-small;
+    border-top-width = 0;
+}
 
 // Choice family: gui.Checkbox, gui.RadioButton and gui.Toggle. The row holds the label; its indicator (checkbox,
 // radio) or track (toggle) is a child matching :checked, and :mixed for checkboxes.
 checkbox, radio, toggle {
     color = $text;
     cursor = pointer;
-    :disabled { color = $text-disabled; cursor = default; }
+    :disabled {
+        color = $text-disabled;
+        cursor = default;
+    }
 }
 
 checkbox > indicator, radio > indicator {
@@ -239,11 +362,36 @@ checkbox > indicator, radio > indicator {
     border-width = 1.5;
     color = $text-on-accent;
 }
-checkbox > indicator { border-radius = 2; :checked { background-color = $accent; border-color = $accent; } :mixed { background-color = $accent; border-color = $accent; } }
-radio > indicator { border-radius = 50%; :checked { border-color = $accent; } }
-radio dot { border-radius = 50%; :checked { background-color = $accent; } }
+checkbox > indicator {
+    border-radius = 2;
+    :checked {
+        background-color = $accent;
+        border-color = $accent;
+    }
+    :mixed {
+        background-color = $accent;
+        border-color = $accent;
+    }
+}
+radio > indicator {
+    border-radius = 50%;
+    :checked {
+        border-color = $accent;
+    }
+}
+radio dot {
+    border-radius = 50%;
+    :checked {
+        background-color = $accent;
+    }
+}
 
-checkbox:hover > indicator, radio:hover > indicator { border-color = $text; :checked { border-color = $accent; } }
+checkbox:hover > indicator, radio:hover > indicator {
+    border-color = $text;
+    :checked {
+        border-color = $accent;
+    }
+}
 checkbox:focus > indicator, radio:focus > indicator, toggle:focus > track {
     outline = 3px $focus-ring;
     outline-offset = 2;
@@ -252,22 +400,57 @@ checkbox:disabled > indicator, radio:disabled > indicator {
     background-color = transparent;
     border-color = $text-disabled;
     color = $base-background;
-    :checked { background-color = $text-disabled; border-color = $text-disabled; }
+    :checked {
+        background-color = $text-disabled;
+        border-color = $text-disabled;
+    }
 }
-radio:disabled > indicator:checked { background-color = transparent; }
-radio:disabled dot { :checked { background-color = $text-disabled; } }
+radio:disabled > indicator:checked {
+    background-color = transparent;
+}
+radio:disabled dot {
+    :checked {
+        background-color = $text-disabled;
+    }
+}
 
 toggle > track {
     border-radius = 50%;
     background-color = $surface-active;
     border-color = $control-border;
     border-width = 1;
-    :checked { background-color = $accent; border-color = $accent; }
+    :checked {
+        background-color = $accent;
+        border-color = $accent;
+    }
 }
-toggle:hover > track { background-color = mix($surface-active, $text, 8%); :checked { background-color = mix($accent, $text-on-accent, 8%); } }
-toggle:disabled > track { background-color = alpha($surface-active, 12%); border-color = alpha($text, 12%); :checked { background-color = alpha($text, 12%); border-color = transparent; } }
-toggle thumb { border-radius = 50%; background-color = $border-active; :checked { background-color = $text-on-accent; } }
-toggle:disabled thumb { background-color = alpha($text, 38%); :checked { background-color = $base-background; } }
+toggle:hover > track {
+    background-color = mix($surface-active, $text, 8%);
+    :checked {
+        background-color = mix($accent, $text-on-accent, 8%);
+    }
+}
+toggle:disabled > track {
+    background-color = alpha($surface-active, 12%);
+    border-color = alpha($text, 12%);
+    :checked {
+        background-color = alpha($text, 12%);
+        border-color = transparent;
+    }
+}
+toggle thumb {
+    border-radius = 50%;
+    background-color = $border-active;
+    :checked {
+        background-color = $text-on-accent;
+    }
+}
+toggle:disabled thumb {
+    background-color = alpha($text, 38%);
+    :checked {
+        background-color = $base-background;
+    }
+}
 
 // Text fields: gui.TextInput, gui.PasswordInput (class "password"), gui.TextArea (class "area") and gui.NumberField
 // (class "number"), outlined; class "filled" gives the filled variant. The caret uses the field's color; placeholders
@@ -279,9 +462,18 @@ input {
     border-radius = $md-shape-extra-small;
     color = $text;
     cursor = text;
-    :hover { border-color = $border-active; }
-    :focus { border-color = $accent; border-width = 2; }
-    :disabled { border-color = alpha($text, 12%); color = $text-disabled; cursor = default; }
+    :hover {
+        border-color = $border-active;
+    }
+    :focus {
+        border-color = $accent;
+        border-width = 2;
+    }
+    :disabled {
+        border-color = alpha($text, 12%);
+        color = $text-disabled;
+        cursor = default;
+    }
 }
 input.filled {
     background-color = $surface-active;
@@ -289,12 +481,27 @@ input.filled {
     border-bottom-color = $text-dim;
     border-bottom-width = 1;
     border-radius = 4 4 0 0;
-    :hover { border-bottom-color = $text; }
-    :focus { border-bottom-color = $accent; border-bottom-width = 2; }
-    :disabled { background-color = alpha($text, 4%); border-bottom-color = alpha($text, 38%); }
+    :hover {
+        border-bottom-color = $text;
+    }
+    :focus {
+        border-bottom-color = $accent;
+        border-bottom-width = 2;
+    }
+    :disabled {
+        background-color = alpha($text, 4%);
+        border-bottom-color = alpha($text, 38%);
+    }
 }
-placeholder { color = $text-dim; :disabled { color = $text-disabled; } }
-selection { background-color = $text-selection; }
+placeholder {
+    color = $text-dim;
+    :disabled {
+        color = $text-disabled;
+    }
+}
+selection {
+    background-color = $text-selection;
+}
 
 // Dropdown family: gui.Dropdown, gui.MultiDropdown and gui.EnumDropdown. The button matches :open while its list is
 // shown; the list is a "listbox" of "option" rows (:selected, :highlighted for the keyboard row), and multi-select rows
@@ -306,11 +513,25 @@ dropdown {
     border-radius = $md-shape-extra-small;
     color = $text;
     cursor = pointer;
-    :hover { border-color = $border-active; }
-    :open { border-color = $accent; border-width = 2; }
-    :disabled { border-color = alpha($text, 12%); color = $text-disabled; cursor = default; }
+    :hover {
+        border-color = $border-active;
+    }
+    :open {
+        border-color = $accent;
+        border-width = 2;
+    }
+    :disabled {
+        border-color = alpha($text, 12%);
+        color = $text-disabled;
+        cursor = default;
+    }
 }
-chip { background-color = $md-secondary-container; border-radius = $md-shape-small; color = $md-on-secondary-container; cursor = pointer; }
+chip {
+    background-color = $md-secondary-container;
+    border-radius = $md-shape-small;
+    color = $md-on-secondary-container;
+    cursor = pointer;
+}
 listbox {
     background-color = $popup;
     border-radius = $md-shape-extra-small;
@@ -319,121 +540,342 @@ listbox {
 }
 option {
     cursor = pointer;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
-    :highlighted { background-color = alpha($text, 10%); }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :highlighted {
+        background-color = alpha($text, 10%);
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
 }
-option > indicator { border-color = $text-dim; border-width = 1.5; border-radius = 2; color = $text; }
+option > indicator {
+    border-color = $text-dim;
+    border-width = 1.5;
+    border-radius = 2;
+    color = $text;
+}
 
 // Value controls: gui.Slider (drawn parts "track", "fill" and "thumb"; thumb :focus draws its outline-color ring),
 // gui.ProgressBar (part "fill") and gui.Splitter.
 slider {
-    color = $text; font-size = 12; cursor = pointer;
-    flex-direction = row; gap = 8; align-items = center;
-    :disabled { color = $text-disabled; cursor = default; }
+    color = $text;
+    font-size = 12;
+    cursor = pointer;
+    flex-direction = row;
+    gap = 8;
+    align-items = center;
+    :disabled {
+        color = $text-disabled;
+        cursor = default;
+    }
 }
-slider track { background-color = $md-secondary-container; height = 6; }
-slider fill { background-color = $accent; }
+slider track {
+    background-color = $md-secondary-container;
+    height = 6;
+}
+slider fill {
+    background-color = $accent;
+}
 slider thumb {
-    width = 16; height = 16; max-width = 76%; max-height = 76%;
-    background-color = $accent; border-radius = 50%;
-    :focus { outline = 3px $focus-ring; outline-offset = 1; }
+    width = 16;
+    height = 16;
+    max-width = 76%;
+    max-height = 76%;
+    background-color = $accent;
+    border-radius = 50%;
+    :focus {
+        outline = 3px $focus-ring;
+        outline-offset = 1;
+    }
 }
-slider:disabled track { background-color = alpha($text, 12%); }
-slider:disabled fill, slider:disabled thumb { background-color = $text-disabled; }
+slider:disabled track {
+    background-color = alpha($text, 12%);
+}
+slider:disabled fill, slider:disabled thumb {
+    background-color = $text-disabled;
+}
 
 // Color picker: gui.ColorPicker (a "color-picker" column of "color-picker-row" rows) and its parts gui.ColorArea (drawn
 // "cursor"), gui.ColorStrip (drawn "thumb"; :vertical), gui.ColorSwatches ("swatches" of "swatch", :selected),
 // gui.ColorPreview, gui.ColorHex ("color-hex" with "input.hex") and gui.ColorChannels ("color-channels" of
 // "color-channel"). gui.ColorField is a "color-field" row whose "swatch" is :open while its "popup.color-popup" shows.
 // Translucent colors are drawn over the "checker" part: background-color and color are its two tones.
-color-picker { flex-direction = column; gap = 8; color = $text; :disabled { opacity = 0.5; } }
-color-picker-row { flex-direction = row; gap = 8; align-items = center; }
-color-area, color-strip { padding = 1; border-color = $border; border-width = 1; cursor = crosshair; }
-color-area { border-radius = $md-shape-extra-small; }
+color-picker {
+    flex-direction = column;
+    gap = 8;
+    color = $text;
+    :disabled {
+        opacity = 0.5;
+    }
+}
+color-picker-row {
+    flex-direction = row;
+    gap = 8;
+    align-items = center;
+}
+color-area, color-strip {
+    padding = 1;
+    border-color = $border;
+    border-width = 1;
+    cursor = crosshair;
+}
+color-area {
+    border-radius = $md-shape-extra-small;
+}
 color-area cursor {
-    width = 12; height = 12; border-radius = 50%; border-color = #ffffff; border-width = 2; outline = 1px #00000080;
-    :focus { outline = 2px solid $accent; outline-offset = 1; }
+    width = 12;
+    height = 12;
+    border-radius = 50%;
+    border-color = #ffffff;
+    border-width = 2;
+    outline = 1px #00000080;
+    :focus {
+        outline = 2px solid $accent;
+        outline-offset = 1;
+    }
 }
-color-strip { cursor = pointer; }
+color-strip {
+    cursor = pointer;
+}
 color-strip thumb {
-    width = 6; height = 6; border-radius = 2; border-color = #ffffff; border-width = 2; outline = 1px #00000080;
-    :focus { outline = 2px solid $accent; }
+    width = 6;
+    height = 6;
+    border-radius = 2;
+    border-color = #ffffff;
+    border-width = 2;
+    outline = 1px #00000080;
+    :focus {
+        outline = 2px solid $accent;
+    }
 }
-checker { background-color = #f2f2f2; color = #c4c4c4; }
-swatches { flex-direction = row; flex-wrap = wrap; gap = 4; }
+checker {
+    background-color = #f2f2f2;
+    color = #c4c4c4;
+}
+swatches {
+    flex-direction = row;
+    flex-wrap = wrap;
+    gap = 4;
+}
 swatch {
-    padding = 2; border-color = $border; border-width = 1; border-radius = $md-shape-small; cursor = pointer;
-    :hover { border-color = $control-border; }
-    :selected { border-color = $accent; border-width = 2; }
-    :open { border-color = $accent; border-width = 2; }
-    :focus { outline = 3px $focus-ring; outline-offset = 1; }
-    :disabled { cursor = default; opacity = 0.5; }
+    padding = 2;
+    border-color = $border;
+    border-width = 1;
+    border-radius = $md-shape-small;
+    cursor = pointer;
+    :hover {
+        border-color = $control-border;
+    }
+    :selected {
+        border-color = $accent;
+        border-width = 2;
+    }
+    :open {
+        border-color = $accent;
+        border-width = 2;
+    }
+    :focus {
+        outline = 3px $focus-ring;
+        outline-offset = 1;
+    }
+    :disabled {
+        cursor = default;
+        opacity = 0.5;
+    }
 }
-color-preview { padding = 1; border-color = $border; border-width = 1; border-radius = $md-shape-small; cursor = pointer; }
-color-hex, color-channels, color-field { flex-direction = row; gap = 4; align-items = center; }
-color-channel { flex-direction = row; gap = 4; align-items = center; }
-color-channel > label { color = $text-dim; font-size = 12; }
-button.color-mode { padding = 2 10; font-size = 12; :checked { background-color = $accent; color = $text-on-accent; } }
-progress { width = expand; height = 4; background-color = $md-secondary-container; border-radius = 50%; }
-progress fill { background-color = $accent; border-radius = 50%; }
+color-preview {
+    padding = 1;
+    border-color = $border;
+    border-width = 1;
+    border-radius = $md-shape-small;
+    cursor = pointer;
+}
+color-hex, color-channels, color-field {
+    flex-direction = row;
+    gap = 4;
+    align-items = center;
+}
+color-channel {
+    flex-direction = row;
+    gap = 4;
+    align-items = center;
+}
+color-channel > label {
+    color = $text-dim;
+    font-size = 12;
+}
+button.color-mode {
+    padding = 2 10;
+    font-size = 12;
+    :checked {
+        background-color = $accent;
+        color = $text-on-accent;
+    }
+}
+progress {
+    width = expand;
+    height = 4;
+    background-color = $md-secondary-container;
+    border-radius = 50%;
+}
+progress fill {
+    background-color = $accent;
+    border-radius = 50%;
+}
 splitter {
     background-color = $border;
-    :horizontal { width = 6; height = 100%; cursor = ew-resize; }
-    :vertical { width = 100%; height = 6; cursor = ns-resize; }
-    :hover(0.12 ease-out) { background-color = $border-active; }
-    :active { background-color = $accent; }
+    :horizontal {
+        width = 6;
+        height = 100%;
+        cursor = ew-resize;
+    }
+    :vertical {
+        width = 100%;
+        height = 6;
+        cursor = ns-resize;
+    }
+    :hover(0.12 ease-out) {
+        background-color = $border-active;
+    }
+    :active {
+        background-color = $accent;
+    }
 }
 
 // Tabs and docking: gui.TabStrip (also the dock space's tab groups) and gui.DockSpace. The active tab is :selected
 // and draws its "marker" part (also the unsaved dot); drop-indicator and drop-preview are drawn while a tab is dragged.
-tabstrip { background-color = $md-surface-container-low; }
+tabstrip {
+    background-color = $md-surface-container-low;
+}
 tabstrip > tab {
     background-color = transparent;
     border-radius = $md-shape-small;
     color = $text-dim;
     cursor = pointer;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); color = $text; }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+        color = $text;
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
 }
-tab marker { background-color = transparent; }
-tab dirty { background-color = $accent; }
-tab-close { border-radius = 50%; :hover { background-color = alpha($text, 12%); } }
+tab marker {
+    background-color = transparent;
+}
+tab dirty {
+    background-color = $accent;
+}
+tab-close {
+    border-radius = 50%;
+    :hover {
+        background-color = alpha($text, 12%);
+    }
+}
 
 // gui.Tabs, gui.VerticalTabs (class "vertical") and gui.PillTabs (class "pill"); "plain" drops the boxes. The
 // content sits in a "tabpanel".
-tabbar { background-color = $md-surface-container-low; border-radius = $md-shape-medium; }
-tabbar.plain, tabbar.pill { background-color = transparent; }
+tabbar {
+    background-color = $md-surface-container-low;
+    border-radius = $md-shape-medium;
+}
+tabbar.plain, tabbar.pill {
+    background-color = transparent;
+}
 tabbar > tab {
     color = $text-dim;
     border-radius = $md-shape-full;
     cursor = pointer;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); color = $text; }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
-    :focus { outline = 2px $focus-ring; outline-offset = -2; }
-    :disabled { color = $text-disabled; cursor = default; }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+        color = $text;
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
+    :focus {
+        outline = 2px $focus-ring;
+        outline-offset = -2;
+    }
+    :disabled {
+        color = $text-disabled;
+        cursor = default;
+    }
 }
 tabbar.pill > tab {
-    :selected { background-color = $accent; color = $text-on-accent; }
+    :selected {
+        background-color = $accent;
+        color = $text-on-accent;
+    }
 }
-tabbar tab-close { border-radius = 50%; color = $text-dim; :hover { color = $text; } }
-tabpanel { background-color = $md-surface-container-low; border-radius = $md-shape-medium; }
-tabpanel.plain { background-color = transparent; }
-tab-nav { color = $text; :hover { background-color = alpha($text, 8%); } :disabled { color = $text-disabled; } }
-dock-panel { background-color = $base-background; }
+tabbar tab-close {
+    border-radius = 50%;
+    color = $text-dim;
+    :hover {
+        color = $text;
+    }
+}
+tabpanel {
+    background-color = $md-surface-container-low;
+    border-radius = $md-shape-medium;
+}
+tabpanel.plain {
+    background-color = transparent;
+}
+tab-nav {
+    color = $text;
+    :hover {
+        background-color = alpha($text, 8%);
+    }
+    :disabled {
+        color = $text-disabled;
+    }
+}
+dock-panel {
+    background-color = $base-background;
+}
 dock-window {
     background-color = $surface;
     border-radius = $md-shape-medium;
     box-shadow = 0 2 6 2 #00000026, 0 1 2 0 #0000004d;
 }
-dock-grip { background-color = $md-surface-container-low; cursor = move; }
-dock-empty { background-color = $base-background; color = $text-dim; align-items = center; justify-content = center; }
-dock-ghost { background-color = $accent; border-radius = $md-shape-small; color = $text-on-accent; align-items = center; justify-content = center; }
-drop-indicator { background-color = $accent; }
-drop-preview { background-color = alpha($accent, 27%); border-color = $accent; border-width = 2; border-radius = $md-shape-small; }
+dock-grip {
+    background-color = $md-surface-container-low;
+    cursor = move;
+}
+dock-empty {
+    background-color = $base-background;
+    color = $text-dim;
+    align-items = center;
+    justify-content = center;
+}
+dock-ghost {
+    background-color = $accent;
+    border-radius = $md-shape-small;
+    color = $text-on-accent;
+    align-items = center;
+    justify-content = center;
+}
+drop-indicator {
+    background-color = $accent;
+}
+drop-preview {
+    background-color = alpha($accent, 27%);
+    border-color = $accent;
+    border-width = 2;
+    border-radius = $md-shape-small;
+}
 
 // Menu roots and rows share selectors across menu bars, flyouts and cascading context menus.
-menubar { background-color = transparent; color = $text; }
+menubar {
+    background-color = transparent;
+    color = $text;
+}
 menu {
     background-color = $popup;
     border-radius = $md-shape-extra-small;
@@ -442,60 +884,159 @@ menu {
 }
 menu-title, menu-item {
     cursor = pointer;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
-    :focus { background-color = alpha($text, 10%); }
-    :open { background-color = alpha($text, 10%); }
-    :highlighted { background-color = alpha($text, 10%); }
-    :disabled { color = $text-disabled; cursor = default; background-color = transparent; }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :focus {
+        background-color = alpha($text, 10%);
+    }
+    :open {
+        background-color = alpha($text, 10%);
+    }
+    :highlighted {
+        background-color = alpha($text, 10%);
+    }
+    :disabled {
+        color = $text-disabled;
+        cursor = default;
+        background-color = transparent;
+    }
 }
-menu-title { border-radius = $md-shape-small; }
-menu-shortcut { color = $text-dim; }
-menu-separator { color = $border; }
+menu-title {
+    border-radius = $md-shape-small;
+}
+menu-shortcut {
+    color = $text-dim;
+}
+menu-separator {
+    color = $border;
+}
 
-treeview { color = $text; font-size = $md-body-medium-size; }
+treeview {
+    color = $text;
+    font-size = $md-body-medium-size;
+}
 tree-row {
     height = $control-field-height;
     indent = 16;
     inset = 8;
     border-radius = $md-shape-extra-small;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
 }
-tree-expander { width = 16; color = $text-dim; :hover { color = $text; } }
-tree-icon { width = 16; }
-tree-cell.end { align-items = end; }
-tree-cell.center { align-items = center; }
-tree-ghost { background-color = $md-secondary-container; border-radius = $md-shape-small; color = $md-on-secondary-container; }
+tree-expander {
+    width = 16;
+    color = $text-dim;
+    :hover {
+        color = $text;
+    }
+}
+tree-icon {
+    width = 16;
+}
+tree-cell.end {
+    align-items = end;
+}
+tree-cell.center {
+    align-items = center;
+}
+tree-ghost {
+    background-color = $md-secondary-container;
+    border-radius = $md-shape-small;
+    color = $md-on-secondary-container;
+}
 
-table { color = $text; font-size = 12; }
-table-header { height = 28; background-color = $surface-hover; border-bottom-color = $border; border-bottom-width = 1; }
-table-cell { inset = 8; }
-table-header-cell { color = $text-dim; :sorted { color = $text; } }
-table-cell.end, table-header-cell.end { align-items = end; }
-table-cell.center, table-header-cell.center { align-items = center; }
-table-header-resize { :hover(0.1 ease-out) { background-color = alpha($text, 14%); } :active { background-color = alpha($text, 24%); } }
+table {
+    color = $text;
+    font-size = 12;
+}
+table-header {
+    height = 28;
+    background-color = $surface-hover;
+    border-bottom-color = $border;
+    border-bottom-width = 1;
+}
+table-cell {
+    inset = 8;
+}
+table-header-cell {
+    color = $text-dim;
+    :sorted {
+        color = $text;
+    }
+}
+table-cell.end, table-header-cell.end {
+    align-items = end;
+}
+table-cell.center, table-header-cell.center {
+    align-items = center;
+}
+table-header-resize {
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 14%);
+    }
+    :active {
+        background-color = alpha($text, 24%);
+    }
+}
 table-row {
     height = 24;
     border-bottom-color = $divider;
     border-bottom-width = 1;
-    :odd { background-color = alpha($text, 3%); }
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
-    :current { border-color = $accent; border-width = 1; }
+    :odd {
+        background-color = alpha($text, 3%);
+    }
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
+    :current {
+        border-color = $accent;
+        border-width = 1;
+    }
 }
 /* A pinned strip is opaque, so the cells scrolled beneath it do not show through: the row's tints, mixed onto $surface. */
 table-pinned {
     background-color = $surface;
     border-bottom-color = $divider;
     border-bottom-width = 1;
-    :odd { background-color = mix($surface, $text, 3%); }
-    :hover(0.1 ease-out) { background-color = mix($surface, $text, 8%); }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
-    :current { border-color = $accent; border-width = 1; }
+    :odd {
+        background-color = mix($surface, $text, 3%);
+    }
+    :hover(0.1 ease-out) {
+        background-color = mix($surface, $text, 8%);
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
+    :current {
+        border-color = $accent;
+        border-width = 1;
+    }
 }
-table-details { border-bottom-color = $divider; border-bottom-width = 1; background-color = alpha($text, 2%); }
-table-expander { color = $text-dim; :hover { color = $text; } }
-table-empty, table-loading { color = $text-dim; }
+table-details {
+    border-bottom-color = $divider;
+    border-bottom-width = 1;
+    background-color = alpha($text, 2%);
+}
+table-expander {
+    color = $text-dim;
+    :hover {
+        color = $text;
+    }
+}
+table-empty, table-loading {
+    color = $text-dim;
+}
 
 // Text editor: gui.TextEditor draws its own chrome from these parts and reads them once per frame. Backgrounds use
 // background-color and ink uses color; editor-line-number:current is the number of a line holding a caret,
@@ -529,33 +1070,93 @@ $syntax-number = #b5cea8;
 $syntax-comment = #6a9955;
 $syntax-preprocessor = #c586c0;
 $syntax-constant = #569cd6;
-editor { background-color = $editor-background; color = $editor-text; }
-editor-gutter { background-color = $editor-gutter; }
-editor-line-number { color = $editor-line-number; :current { color = $editor-line-number-active; } }
-editor-current-line { background-color = $editor-current-line; }
-editor-selection { background-color = $editor-selection; }
-editor-caret { color = $editor-caret; }
-editor-find-match { background-color = $editor-find-match; }
-editor-bracket-match { background-color = $editor-bracket-match; }
-editor-error { color = $editor-error; }
-editor-warning { color = $editor-warning; }
-editor-information { color = $editor-information; }
-editor-hint { color = $editor-hint; }
-editor-popup { background-color = $editor-popup; border-color = $editor-popup-border; }
-editor-popup-selection { background-color = $editor-popup-selection; }
-editor-scrollbar { background-color = $editor-scrollbar; }
-editor-breakpoint { color = $editor-breakpoint; }
-syntax-keyword { color = $syntax-keyword; }
-syntax-type { color = $syntax-type; }
-syntax-function { color = $syntax-function; }
-syntax-string { color = $syntax-string; }
-syntax-number { color = $syntax-number; }
-syntax-comment { color = $syntax-comment; font-style = italic; }
-syntax-preprocessor { color = $syntax-preprocessor; }
-syntax-constant { color = $syntax-constant; }
+editor {
+    background-color = $editor-background;
+    color = $editor-text;
+}
+editor-gutter {
+    background-color = $editor-gutter;
+}
+editor-line-number {
+    color = $editor-line-number;
+    :current {
+        color = $editor-line-number-active;
+    }
+}
+editor-current-line {
+    background-color = $editor-current-line;
+}
+editor-selection {
+    background-color = $editor-selection;
+}
+editor-caret {
+    color = $editor-caret;
+}
+editor-find-match {
+    background-color = $editor-find-match;
+}
+editor-bracket-match {
+    background-color = $editor-bracket-match;
+}
+editor-error {
+    color = $editor-error;
+}
+editor-warning {
+    color = $editor-warning;
+}
+editor-information {
+    color = $editor-information;
+}
+editor-hint {
+    color = $editor-hint;
+}
+editor-popup {
+    background-color = $editor-popup;
+    border-color = $editor-popup-border;
+}
+editor-popup-selection {
+    background-color = $editor-popup-selection;
+}
+editor-scrollbar {
+    background-color = $editor-scrollbar;
+}
+editor-breakpoint {
+    color = $editor-breakpoint;
+}
+syntax-keyword {
+    color = $syntax-keyword;
+}
+syntax-type {
+    color = $syntax-type;
+}
+syntax-function {
+    color = $syntax-function;
+}
+syntax-string {
+    color = $syntax-string;
+}
+syntax-number {
+    color = $syntax-number;
+}
+syntax-comment {
+    color = $syntax-comment;
+    font-style = italic;
+}
+syntax-preprocessor {
+    color = $syntax-preprocessor;
+}
+syntax-constant {
+    color = $syntax-constant;
+}
 
-popup, dialog, toast { color = $text; }
-popup { background-color = $popup; border-radius = $md-shape-medium; box-shadow = 0 2 6 2 #00000026, 0 1 2 0 #0000004d; }
+popup, dialog, toast {
+    color = $text;
+}
+popup {
+    background-color = $popup;
+    border-radius = $md-shape-medium;
+    box-shadow = 0 2 6 2 #00000026, 0 1 2 0 #0000004d;
+}
 dialog {
     background-color = $surface-hover;
     border-radius = $md-shape-extra-large;
@@ -567,60 +1168,199 @@ toast {
     box-shadow = 0 4 8 3 #00000026, 0 1 3 0 #0000004d;
     color = $md-inverse-on-surface;
 }
-popup-title { background-color = $surface-hover; color = $text; }
-dialog-title { background-color = transparent; color = $text; border-radius = 28 28 0 0; }
-dialog-footer { border-top-color = $border; border-top-width = 1; }
-dialog-close { border-radius = 50%; color = $text-dim; :hover { background-color = alpha($text-dim, 8%); color = $text; } }
-tooltip { background-color = $md-inverse-surface; border-radius = $md-shape-extra-small; color = $md-inverse-on-surface; }
-overlay { background-color = $overlay; }
-popup:closed, dialog:closed, tooltip:closed, overlay:closed { opacity = 0; }
-toast > accent { width = 4; }
-toast.info > accent { background-color = $info; }
-toast.positive > accent { background-color = $positive; }
-toast.warning > accent { background-color = $warning; }
-toast.negative > accent { background-color = $negative; }
-appbar { background-color = $surface; color = $text; }
-window-button { :hover { background-color = alpha($text, 8%); } }
-window-button > glyph-fill { background-color = $surface; }
-breadcrumb, label, wrapped-label { color = $text; }
-label { font-size = $md-body-medium-size; }
-crumb { color = $text; :link { color = $accent; cursor = pointer; } }
-crumb:link:hover, crumb:link:active { color = mix($accent, $text-on-accent, 20%); }
-crumb > underline { background-color = $accent; }
-crumb:hover > underline { background-color = mix($accent, $text-on-accent, 20%); }
-crumb-separator { color = $text-dim; :hover { color = $accent; } :open { color = $accent; } }
-file-label { color = $text-dim; }
-file-status { color = $negative; }
-scrollbar { background-color = transparent; }
+popup-title {
+    background-color = $surface-hover;
+    color = $text;
+}
+dialog-title {
+    background-color = transparent;
+    color = $text;
+    border-radius = 28 28 0 0;
+}
+dialog-footer {
+    border-top-color = $border;
+    border-top-width = 1;
+}
+dialog-close {
+    border-radius = 50%;
+    color = $text-dim;
+    :hover {
+        background-color = alpha($text-dim, 8%);
+        color = $text;
+    }
+}
+tooltip {
+    background-color = $md-inverse-surface;
+    border-radius = $md-shape-extra-small;
+    color = $md-inverse-on-surface;
+}
+overlay {
+    background-color = $overlay;
+}
+popup:closed, dialog:closed, tooltip:closed, overlay:closed {
+    opacity = 0;
+}
+toast > accent {
+    width = 4;
+}
+toast.info > accent {
+    background-color = $info;
+}
+toast.positive > accent {
+    background-color = $positive;
+}
+toast.warning > accent {
+    background-color = $warning;
+}
+toast.negative > accent {
+    background-color = $negative;
+}
+appbar {
+    background-color = $surface;
+    color = $text;
+}
+window-button {
+    :hover {
+        background-color = alpha($text, 8%);
+    }
+}
+window-button > glyph-fill {
+    background-color = $surface;
+}
+breadcrumb, label, wrapped-label {
+    color = $text;
+}
+label {
+    font-size = $md-body-medium-size;
+}
+crumb {
+    color = $text;
+    :link {
+        color = $accent;
+        cursor = pointer;
+    }
+}
+crumb:link:hover, crumb:link:active {
+    color = mix($accent, $text-on-accent, 20%);
+}
+crumb > underline {
+    background-color = $accent;
+}
+crumb:hover > underline {
+    background-color = mix($accent, $text-on-accent, 20%);
+}
+crumb-separator {
+    color = $text-dim;
+    :hover {
+        color = $accent;
+    }
+    :open {
+        color = $accent;
+    }
+}
+file-label {
+    color = $text-dim;
+}
+file-status {
+    color = $negative;
+}
+scrollbar {
+    background-color = transparent;
+}
 scrollbar > thumb {
-    background-color = alpha($text-dim, 40%); border-radius = 50%;
-    :hover { background-color = alpha($text-dim, 60%); }
-    :active { background-color = $text-dim; }
+    background-color = alpha($text-dim, 40%);
+    border-radius = 50%;
+    :hover {
+        background-color = alpha($text-dim, 60%);
+    }
+    :active {
+        background-color = $text-dim;
+    }
 }
 form {
-    color = $text; dim-color = $text-dim; background-color = $surface; border-color = $border;
-    accent-color = $accent; divider-color = $divider; negative-color = $negative;
-    base-background = $base-background; border-radius = $radius;
-    axis-x-color = #e0524f; axis-y-color = #6fbf4a; axis-z-color = #4a8de0;
+    color = $text;
+    dim-color = $text-dim;
+    background-color = $surface;
+    border-color = $border;
+    accent-color = $accent;
+    divider-color = $divider;
+    negative-color = $negative;
+    base-background = $base-background;
+    border-radius = $radius;
+    axis-x-color = #e0524f;
+    axis-y-color = #6fbf4a;
+    axis-z-color = #4a8de0;
 }
 object-field {
-    background-color = $md-surface-container-low; border-color = $border; border-width = 1;
-    border-radius = $md-shape-small; color = $text;
-    :hover { background-color = $surface; }
-    :empty { color = $text-dim; }
-    :accepting { border-color = $positive; border-width = 2; }
-    :rejecting { border-color = $negative; border-width = 2; }
+    background-color = $md-surface-container-low;
+    border-color = $border;
+    border-width = 1;
+    border-radius = $md-shape-small;
+    color = $text;
+    :hover {
+        background-color = $surface;
+    }
+    :empty {
+        color = $text-dim;
+    }
+    :accepting {
+        border-color = $positive;
+        border-width = 2;
+    }
+    :rejecting {
+        border-color = $negative;
+        border-width = 2;
+    }
 }
-object-field > drop-outline:accepted { border-color = $positive; border-width = 2.5; border-radius = $md-shape-small; }
-object-pick, object-clear { color = $text-dim; :hover { color = $text; } }
-file-sidebar, file-list { background-color = $md-surface-container-low; border-radius = $md-shape-medium; }
-file-list { border-color = $border; border-width = 1; }
-file-header { border-bottom-color = $border; border-bottom-width = 1; }
+object-field > drop-outline:accepted {
+    border-color = $positive;
+    border-width = 2.5;
+    border-radius = $md-shape-small;
+}
+object-pick, object-clear {
+    color = $text-dim;
+    :hover {
+        color = $text;
+    }
+}
+file-sidebar, file-list {
+    background-color = $md-surface-container-low;
+    border-radius = $md-shape-medium;
+}
+file-list {
+    border-color = $border;
+    border-width = 1;
+}
+file-header {
+    border-bottom-color = $border;
+    border-bottom-width = 1;
+}
 file-row, file-place {
-    color = $text; border-radius = $md-shape-small;
-    :hover(0.1 ease-out) { background-color = alpha($text, 8%); }
-    :selected { background-color = $selected; color = $md-on-secondary-container; }
+    color = $text;
+    border-radius = $md-shape-small;
+    :hover(0.1 ease-out) {
+        background-color = alpha($text, 8%);
+    }
+    :selected {
+        background-color = $selected;
+        color = $md-on-secondary-container;
+    }
 }
-file-place { color = $text-dim; :selected { color = $md-on-secondary-container; } }
-file-column { color = $text-dim; :hover { color = $text; } :selected { color = $text; } }
-file-detail { color = $text-dim; }
+file-place {
+    color = $text-dim;
+    :selected {
+        color = $md-on-secondary-container;
+    }
+}
+file-column {
+    color = $text-dim;
+    :hover {
+        color = $text;
+    }
+    :selected {
+        color = $text;
+    }
+}
+file-detail {
+    color = $text-dim;
+}
