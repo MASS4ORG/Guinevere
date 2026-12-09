@@ -51,6 +51,9 @@ readonly struct FormStyle(Gui gui)
     public Color Divider => Sheet.GetColor("divider-color") ?? Color.LightGray;
     public Color Negative => Sheet.GetColor("negative-color") ?? Color.Red;
     public Color Background => Sheet.GetColor("base-background") ?? Color.FromArgb(242, 242, 242);
+    public Color AxisX => Sheet.GetColor("axis-x-color") ?? Color.FromArgb(224, 82, 79);
+    public Color AxisY => Sheet.GetColor("axis-y-color") ?? Color.FromArgb(111, 191, 74);
+    public Color AxisZ => Sheet.GetColor("axis-z-color") ?? Color.FromArgb(74, 141, 224);
     public float CornerRadius => Sheet.GetLength("border-radius") ?? 4f;
     public float CompartmentPadding => Get<FormCompartmentPadding, float>();
     public int Depth => Get<FormNestingDepth, int>();

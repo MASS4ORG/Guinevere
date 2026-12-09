@@ -435,6 +435,7 @@ form {
     color = $text; dim-color = $text-dim; background-color = $surface; border-color = $border;
     accent-color = $accent; divider-color = $divider; negative-color = $negative;
     base-background = $base-background; border-radius = $radius;
+    axis-x-color = #d04a47; axis-y-color = #5aa83f; axis-z-color = #3f7fd0;
 }
 object-field {
     background-color = $surface; border-color = $border; border-width = 1; border-radius = 3; color = $text;

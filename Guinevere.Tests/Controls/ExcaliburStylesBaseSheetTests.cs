@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Guinevere.Tests.Mocks;
 
 namespace Guinevere.Tests.Controls;
@@ -203,8 +204,8 @@ public class ExcaliburStylesBaseSheetTests
     [Fact]
     public void BackgroundShorthandMeetsTheContract()
     {
-        var text = ExcaliburStyles.DefaultSheetText.Replace("progress fill { background-color = $accent;",
-            "progress fill { background = linear-gradient(to right, $surface, $popup);", StringComparison.Ordinal);
+        var text = Regex.Replace(ExcaliburStyles.DefaultSheetText, @"progress fill \{\s*background-color = \$accent;",
+            "progress fill { background = linear-gradient(to right, $surface, $popup);");
 
         Assert.Empty(ExcaliburStyles.ValidateBaseSheet(StyleSheet.Parse(text)));
     }
@@ -213,8 +214,8 @@ public class ExcaliburStylesBaseSheetTests
     [Fact]
     public void CheckerRequiresItsBackgroundColor()
     {
-        var text = ExcaliburStyles.DefaultSheetText.Replace("checker { background-color = #f2f2f2;",
-            "checker { background = linear-gradient(to right, #fff, #aaa);", StringComparison.Ordinal);
+        var text = Regex.Replace(ExcaliburStyles.DefaultSheetText, @"checker \{\s*background-color = #f2f2f2;",
+            "checker { background = linear-gradient(to right, #fff, #aaa);");
 
         Assert.Contains("checker: missing or unresolved background-color",
             ExcaliburStyles.ValidateBaseSheet(StyleSheet.Parse(text)));
