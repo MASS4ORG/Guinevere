@@ -10,7 +10,15 @@ static partial class TextLayoutEngine
 
     sealed partial class Build
     {
-        bool IsParagraphStart(int offset) => offset == 0 || _text[offset - 1] == '\n';
+        bool IsParagraphStart(int offset)
+        {
+            while (offset > 0 && _text[offset - 1] == ' ')
+            {
+                offset--;
+            }
+
+            return offset == 0 || UnicodeTextBoundaries.ParagraphSeparators.Contains(_text[offset - 1]);
+        }
 
         float Indent(int offset) => (IsParagraphStart(offset) ? _options.FirstLineIndent : _options.HangingIndent)
             * request.Scale;
@@ -69,8 +77,17 @@ static partial class TextLayoutEngine
         }
 
         /// <summary>Whether a line ends its paragraph or the text, so justification leaves it alone.</summary>
-        bool EndsParagraph(LineRange range) =>
-            range.End >= _text.Length || _text[range.End] == '\n' || range.Marker.Length > 0;
+        bool EndsParagraph(LineRange range)
+        {
+            var end = range.End;
+            while (end < _text.Length && _text[end] == ' ')
+            {
+                end++;
+            }
+
+            return end == _text.Length || UnicodeTextBoundaries.LineSeparators.Contains(_text[end])
+                || range.Marker.Length > 0;
+        }
 
         TextAlignment AlignmentOf(LineRange range) => request.Alignment != TextAlignment.Justify
             ? request.Alignment
@@ -166,6 +183,7 @@ static partial class TextLayoutEngine
             var first = runs.Count;
             var metrics = new LineMetrics();
             AppendSourceRuns(placed, firstPiece, runs, ref metrics);
+            OrderVisualRuns(placed, runs, first);
             var x = AppendMarkerRuns(range, runs, placed.Width);
             if (!metrics.Any)
             {
@@ -179,7 +197,8 @@ static partial class TextLayoutEngine
             }
 
             return new TextLayoutLine(range.Start, range.End, 0f, y, x, metrics.Above + metrics.Below, metrics.Above,
-                first, runs.Count - first);
+                first, runs.Count - first)
+            { IsParagraphRtl = IsParagraphRtl(range.Start) };
         }
 
         void AppendSourceRuns(PlacedLine placed, int firstPiece, List<TextLayoutRun> runs, ref LineMetrics metrics)
@@ -206,6 +225,20 @@ static partial class TextLayoutEngine
         {
             var origin = placed.X[start - placed.Range.Start];
             var offsets = CaretOffsets(placed, start, end, origin);
+            var width = offsets[^1];
+            var rtl = IsRtl(start);
+            if (rtl)
+            {
+                if (ReferenceEquals(offsets, placed.X))
+                {
+                    offsets = (float[])offsets.Clone();
+                }
+
+                for (var i = 0; i < offsets.Length; i++)
+                {
+                    offsets[i] = width - offsets[i];
+                }
+            }
 
             var text = piece.Kind switch
             {
@@ -213,11 +246,11 @@ static partial class TextLayoutEngine
                 PieceKind.Missing => _options.MissingGlyph!,
                 _ => ""
             };
-            return new TextLayoutRun(start, end, text, origin, offsets[^1], shift, piece.Font, styled.Style,
+            return new TextLayoutRun(start, end, text, origin, width, shift, piece.Font, styled.Style,
                 styled.Link, styled.Image, false)
             {
                 Offsets = offsets,
-                Glyphs = piece.Shaped is { } shaped ? Glyphs(placed, piece, shaped, start, end, origin) : null,
+                Glyphs = piece.Shaped is { } shaped ? Glyphs(placed, piece, shaped, start, end, origin, width, rtl) : null,
             };
         }
 
@@ -242,7 +275,8 @@ static partial class TextLayoutEngine
         }
 
         /// <summary>The piece's glyphs inside <c>start..end</c>, placed at their characters' carets.</summary>
-        RunGlyphs Glyphs(PlacedLine placed, Piece piece, ShapedText shaped, int start, int end, float origin)
+        RunGlyphs Glyphs(PlacedLine placed, Piece piece, ShapedText shaped, int start, int end, float origin,
+            float width, bool rtl)
         {
             var count = 0;
             for (var g = 0; g < shaped.Glyphs.Length; g++)
@@ -267,7 +301,9 @@ static partial class TextLayoutEngine
                 within = shaped.Clusters[g] == cluster ? within : 0f;
                 cluster = shaped.Clusters[g];
                 ids[next] = shaped.Glyphs[g];
-                x[next] = placed.X[offset - placed.Range.Start] - origin + within + (shaped.XOffsets?[g] ?? 0f);
+                var logical = placed.X[offset - placed.Range.Start] - origin;
+                var clusterWidth = _advance[offset];
+                x[next] = (rtl ? width - logical - clusterWidth : logical) + within + (shaped.XOffsets?[g] ?? 0f);
                 if (y is not null)
                 {
                     y[next] = shaped.YOffsets![g];
@@ -282,7 +318,8 @@ static partial class TextLayoutEngine
 
         /// <summary>Whether a source offset belongs to the visible slice and is drawable text.</summary>
         bool IsVisibleGlyph(int offset, int start, int end) =>
-            offset >= start && offset < end && !char.IsControl(_display[offset]);
+            offset >= start && offset < end && !char.IsControl(_display[offset])
+            && char.GetUnicodeCategory(_display, offset) != System.Globalization.UnicodeCategory.Format;
 
         float AppendMarkerRuns(LineRange range, List<TextLayoutRun> runs, float x)
         {

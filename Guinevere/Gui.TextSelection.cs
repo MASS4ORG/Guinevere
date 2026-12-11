@@ -15,7 +15,8 @@ public partial class Gui
             if (interaction.OnClick(out var clicks))
             {
                 RequestFocus(node.Id, FocusReason.Mouse);
-                StartTextSelection(state, text, at, clicks);
+                var clicked = clicks == 2 ? layout.ElementOffsetAt(LocalPointer(node) - origin) : at;
+                StartTextSelection(state, text, clicked, clicks);
             }
             else if (state.IsSelecting)
             {
@@ -30,7 +31,7 @@ public partial class Gui
         state.IsFocused = HasFocus(node.Id);
         if (state.IsFocused)
         {
-            HandleTextSelectionKeys(state);
+            HandleTextSelectionKeys(state, layout);
         }
 
         return state;
@@ -53,7 +54,7 @@ public partial class Gui
         state.IsSelecting = clicks == 1;
     }
 
-    void HandleTextSelectionKeys(TextEditState state)
+    void HandleTextSelectionKeys(TextEditState state, TextLayout layout)
     {
         if (HandleTextSelectionClipboard(state))
         {
@@ -71,7 +72,7 @@ public partial class Gui
         }
         else
         {
-            HandleTextSelectionArrow(state, extend);
+            HandleTextSelectionArrow(state, extend, layout);
         }
     }
 
@@ -99,16 +100,23 @@ public partial class Gui
         return true;
     }
 
-    void HandleTextSelectionArrow(TextEditState state, bool extend)
+    void HandleTextSelectionArrow(TextEditState state, bool extend, TextLayout layout)
     {
-        if (Input.IsKeyPressed(KeyboardKey.Left))
+        var right = Input.IsKeyPressed(KeyboardKey.Right);
+        if (!right && !Input.IsKeyPressed(KeyboardKey.Left))
         {
-            state.MoveTo(!extend && state.HasSelection ? state.SelectionStart : state.CursorPosition - 1, extend);
+            return;
         }
-        else if (Input.IsKeyPressed(KeyboardKey.Right))
+
+        var word = Input.IsKeyDown(KeyboardKey.LeftControl) || Input.IsKeyDown(KeyboardKey.RightControl);
+        if (word)
         {
-            state.MoveTo(!extend && state.HasSelection ? state.SelectionEnd : state.CursorPosition + 1, extend);
+            state.MoveTo(TextEditor.VisualWordOffset(layout, state, right), extend);
+            return;
         }
+
+        state.MoveTo(!extend && state.HasSelection ? TextEditor.VisualSelectionEdge(layout, state, right)
+            : layout.MoveCaretVisual(state.CursorPosition, right), extend);
     }
 
     static void DrawTextSelection(LayoutNode node, TextEditState state, TextLayout layout, Vector2 origin)

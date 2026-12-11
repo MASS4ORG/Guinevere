@@ -3,6 +3,27 @@ namespace Guinevere.Tests;
 public class FontFallbackTests
 {
     [Fact]
+    public void CombiningSequenceUsesOneFontThatCoversTheWholeElement()
+    {
+        var fonts = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "../../../../Integrations/Resources/Fonts"));
+        var primary = Font.FromFile(Path.Combine(fonts, "icons.ttf"));
+        var fallback = Font.FromFile(Path.Combine(fonts, "font.ttf"));
+        primary.Fallbacks = [fallback];
+        var ranges = new List<FontRange>();
+
+        FontTextLayout.AppendRanges(ranges, "#\u0301", 0, 2, primary, primary, primary);
+
+        var range = Assert.Single(ranges);
+        Assert.Equal(0, range.Start);
+        Assert.Equal(2, range.End);
+        Assert.Equal(fallback.FamilyName, range.Font.FamilyName);
+        Assert.False(range.Missing);
+        primary.Dispose();
+        fallback.Dispose();
+    }
+
+    [Fact]
     public void ConfiguredFontsPersistAcrossFramesAndAllowPerFrameOverride()
     {
         using var surface = SKSurface.Create(new SKImageInfo(100, 100));

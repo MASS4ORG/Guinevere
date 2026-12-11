@@ -200,6 +200,14 @@ A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for
   gui.SetTextColor(Color.White);
   ```
 
+  Resolve a translation while building the widget. For example, pass `Content.Text(() => locale.Translate("menu.save", "Save"))` to an Excalibur label or button when using `MASS4.Localization`. Pass the translated string directly to `WrappedLabel`.
+
+  `TextLayoutOptions.Direction` sets the paragraph base direction when the locale requires it. The default uses the first strong character.
+
+  At mixed-direction run boundaries, the caret currently has one visual position per source offset.
+
+  Register font faces that cover the scripts in your game and enable [Guinevere.TextShaping](Guinevere.TextShaping/README.md) for Arabic shaping and Korean jamo composition.
+
   Stylesheets live in the optional [`MASS4.Guinevere.Styling`](Guinevere.Styling/README.md) package (`dotnet add package MASS4.Guinevere.Styling`) and use PanGui's `prop = value;` syntax:
 
   ```csharp

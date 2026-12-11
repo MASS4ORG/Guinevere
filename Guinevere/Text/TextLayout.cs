@@ -14,7 +14,10 @@ namespace Guinevere;
 /// <param name="RunCount">Number of runs on the line.</param>
 [PublicAPI]
 public readonly record struct TextLayoutLine(int Start, int End, float X, float Y, float Width, float Height,
-    float Baseline, int FirstRun, int RunCount);
+    float Baseline, int FirstRun, int RunCount)
+{
+    internal bool IsParagraphRtl { get; init; }
+}
 
 /// <summary>A piece of one line drawn with a single font and style.</summary>
 /// <param name="Start">First source offset.</param>
@@ -33,6 +36,9 @@ public readonly record struct TextLayoutRun(int Start, int End, string Text, flo
 {
     /// <summary>Caret x of every source offset from <see cref="Start"/> to <see cref="End"/>, relative to the run.</summary>
     internal float[] Offsets { get; init; } = [];
+
+    /// <summary>Whether source offsets advance from right to left.</summary>
+    public bool IsRightToLeft => Offsets.Length > 1 && Offsets[0] > Offsets[^1];
 
     /// <summary>The positioned glyphs the run draws, or null for images and hidden characters.</summary>
     internal RunGlyphs? Glyphs { get; init; }
@@ -194,7 +200,11 @@ public sealed class TextLayout
     }
 
     /// <summary>The source offset nearest a point relative to the layout's top-left.</summary>
-    public int OffsetAt(Vector2 point)
+    public int OffsetAt(Vector2 point) => OffsetAt(point, element: false);
+
+    internal int ElementOffsetAt(Vector2 point) => OffsetAt(point, element: true);
+
+    int OffsetAt(Vector2 point, bool element)
     {
         if (_lines.Length == 0)
         {
@@ -212,7 +222,16 @@ public sealed class TextLayout
 
             if (point.X < run.X + run.Width)
             {
-                return point.X <= run.X ? run.Start : OffsetInRun(run, point.X - run.X);
+                return OffsetInRun(run, point.X - run.X, element);
+            }
+        }
+
+        for (var i = line.FirstRun + line.RunCount - 1; i >= line.FirstRun; i--)
+        {
+            var run = _runs[i];
+            if (!run.IsMarker)
+            {
+                return run.IsRightToLeft ? run.Start : run.End;
             }
         }
 
@@ -232,7 +251,62 @@ public sealed class TextLayout
         return new Rect(XInLine(index, offset), line.Y, 1f, line.Height);
     }
 
-    /// <summary>One rectangle per line covering the source range, as used for selection highlights.</summary>
+    /// <summary>Moves a caret to the nearest text element in the given horizontal direction.</summary>
+    public int MoveCaretVisual(int offset, bool right)
+    {
+        if (_lines.Length == 0)
+        {
+            return 0;
+        }
+
+        var lineIndex = LineOf(offset);
+        var line = _lines[lineIndex];
+        var x = CaretBounds(offset).X;
+        var best = offset;
+        var distance = float.PositiveInfinity;
+        for (var at = line.Start; at <= line.End;)
+        {
+            var candidate = XInLine(lineIndex, at);
+            var delta = right ? candidate - x : x - candidate;
+            if (delta > 0.01f && delta < distance)
+            {
+                best = at;
+                distance = delta;
+            }
+
+            if (at == line.End)
+            {
+                break;
+            }
+
+            at = Math.Min(line.End, at + StringInfo.GetNextTextElementLength(Text, at));
+        }
+
+        return best != offset ? best : MoveToAdjacentLine(lineIndex, offset, right != line.IsParagraphRtl);
+    }
+
+    int MoveToAdjacentLine(int lineIndex, int offset, bool forward)
+    {
+        var adjacentIndex = forward ? lineIndex + 1 : lineIndex - 1;
+        if (adjacentIndex < 0 || adjacentIndex >= _lines.Length)
+        {
+            return offset;
+        }
+
+        var adjacent = _lines[adjacentIndex];
+        var enterFromRight = forward == adjacent.IsParagraphRtl;
+        var hit = OffsetAt(new Vector2(enterFromRight ? adjacent.X + adjacent.Width : adjacent.X, adjacent.Y));
+        return hit != offset ? hit : UnicodeTextBoundaries.AdjacentGrapheme(Text, offset, forward);
+    }
+
+    internal int? VerticalCaretOffset(int offset, bool down)
+    {
+        var adjacent = LineOf(offset) + (down ? 1 : -1);
+        return adjacent >= 0 && adjacent < _lines.Length
+            ? OffsetAt(new Vector2(CaretBounds(offset).X, _lines[adjacent].Y)) : null;
+    }
+
+    /// <summary>Visual rectangles covering the source range, as used for selection highlights.</summary>
     public IReadOnlyList<Rect> RangeBounds(int start, int end)
     {
         if (start > end)
@@ -251,11 +325,39 @@ public sealed class TextLayout
                 continue;
             }
 
-            var x = XInLine(index, from);
-            rects.Add(new Rect(x, line.Y, Math.Max(1f, XInLine(index, to) - x), line.Height));
+            for (var i = line.FirstRun; i < line.FirstRun + line.RunCount; i++)
+            {
+                var run = _runs[i];
+                var a = Math.Max(from, run.Start);
+                var b = Math.Min(to, run.End);
+                if (run.IsMarker || a >= b)
+                {
+                    continue;
+                }
+
+                AppendSelectionRect(rects, line, run, a, b);
+            }
         }
 
         return rects;
+    }
+
+    static void AppendSelectionRect(List<Rect> rects, TextLayoutLine line, TextLayoutRun run, int start, int end)
+    {
+        var x1 = run.X + PrefixWidth(run, start - run.Start);
+        var x2 = run.X + PrefixWidth(run, end - run.Start);
+        var left = Math.Min(x1, x2);
+        var right = Math.Max(x1, x2);
+        if (rects.Count > 0 && Math.Abs(rects[^1].Y - line.Y) < 0.01f
+            && left <= rects[^1].X + rects[^1].W + 0.01f)
+        {
+            var previous = rects[^1];
+            rects[^1] = new Rect(previous.X, line.Y, Math.Max(previous.W, right - previous.X), line.Height);
+        }
+        else
+        {
+            rects.Add(new Rect(left, line.Y, Math.Max(1f, right - left), line.Height));
+        }
     }
 
     /// <summary>Bounds of the text element starting at a source offset, or an empty rectangle when none is drawn.</summary>
@@ -329,22 +431,41 @@ public sealed class TextLayout
     }
 
     static float PrefixWidth(TextLayoutRun run, int length) =>
-        length <= 0 ? 0f : length < run.Offsets.Length ? run.Offsets[length] : run.Width;
+        run.Offsets.Length == 0 ? 0f : run.Offsets[Math.Clamp(length, 0, run.Offsets.Length - 1)];
 
-    int OffsetInRun(TextLayoutRun run, float x)
+    int OffsetInRun(TextLayoutRun run, float x, bool element)
     {
         if (run.Image is not null)
         {
-            return x < run.Width * 0.5f ? run.Start : run.End;
+            return element || x < run.Width * 0.5f ? run.Start : run.End;
         }
 
+        if (run.IsRightToLeft)
+        {
+            x = run.Width - x;
+        }
+
+        if (element && run.Width > 0f)
+        {
+            x = Math.Min(x, MathF.BitDecrement(run.Width));
+        }
+
+        return OffsetInTextRun(run, x, element);
+    }
+
+    int OffsetInTextRun(TextLayoutRun run, float x, bool element)
+    {
         var previous = run.Start;
         var previousX = 0f;
         while (previous < run.End)
         {
             var next = Math.Min(run.End, previous + StringInfo.GetNextTextElementLength(Text, previous));
             var nextX = PrefixWidth(run, next - run.Start);
-            if (x < (previousX + nextX) * 0.5f)
+            if (run.IsRightToLeft)
+            {
+                nextX = run.Width - nextX;
+            }
+            if (x < (element ? nextX : (previousX + nextX) * 0.5f))
             {
                 return previous;
             }

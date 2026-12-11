@@ -54,6 +54,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Content Include="Fonts/*.otf;Fonts/*.ttf;Fonts/OFL-1.1.txt" CopyToOutputDirectory="PreserveNewest"/>
         <Content Include="Scripts/*.json" CopyToOutputDirectory="PreserveNewest"/>
         <Content Include="Styling/Corpus/*.pss" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>

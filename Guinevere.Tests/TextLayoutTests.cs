@@ -7,12 +7,64 @@ public class TextLayoutTests
 {
     const string Sentence = "The quick brown fox jumps over the lazy dog";
 
+    [Fact]
+    public void RightToLeftLineReversesCaretPositionsAndHitTesting()
+    {
+        var layout = HebrewLayout("אבג");
+
+        Assert.True(layout.CaretBounds(0).X > layout.CaretBounds(3).X);
+        Assert.Equal(3, layout.OffsetAt(new Vector2(-10, 1)));
+        Assert.Equal(0, layout.OffsetAt(new Vector2(layout.Width + 10, 1)));
+        Assert.Equal(1, layout.MoveCaretVisual(0, false));
+    }
+
+    [Fact]
+    public void MixedDirectionSelectionCanHaveSeparateVisualRectangles()
+    {
+        var layout = HebrewLayout("abc אבג def");
+        var rects = layout.RangeBounds(0, 5);
+
+        Assert.Equal(2, rects.Count);
+        Assert.True(rects[0].X + rects[0].W < rects[1].X);
+        Assert.Equal(rects, layout.RangeBounds(5, 0));
+    }
+
+    [Fact]
+    public void RightToLeftCaretContinuesOnTheNextLine()
+    {
+        var layout = HebrewLayout("אב\nגד");
+
+        Assert.Equal(3, layout.MoveCaretVisual(2, right: false));
+        Assert.Equal(2, layout.MoveCaretVisual(3, right: true));
+    }
+
+    static TextLayout HebrewLayout(string text)
+    {
+        var latin = Font.FromFile(FontRegistryTests.FontPath());
+        var hebrew = Font.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "LocalText-Hebrew.ttf"));
+        latin.Fallbacks = [hebrew];
+        var layout = Layout(text, font: latin);
+        latin.Dispose();
+        hebrew.Dispose();
+        return layout;
+    }
+
+    [Fact]
+    public void ExplicitParagraphDirectionChangesNeutralTextAndOptionsIdentity()
+    {
+        var options = new TextLayoutOptions { Direction = TextDirection.RightToLeft };
+        var layout = Layout("...", options: options);
+
+        Assert.NotEqual(new TextLayoutOptions(), options);
+        Assert.True(layout.CaretBounds(0).X > layout.CaretBounds(3).X);
+    }
+
     static TextLayout Layout(RichText text, float maxWidth = 0, TextLayoutOptions? options = null,
-        TextAlignment alignment = TextAlignment.Start, float size = 14)
+        TextAlignment alignment = TextAlignment.Start, float size = 14, Font? font = null)
     {
         using var harness = new FrameHarness();
         TextLayout? layout = null;
-        harness.Frame(gui => layout = gui.LayoutText(text, maxWidth, size, options: options, alignment: alignment));
+        harness.Frame(gui => layout = gui.LayoutText(text, maxWidth, size, font, options, alignment));
         return layout!;
     }
 

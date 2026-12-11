@@ -10,4 +10,14 @@ gui.TextShaper = ComplexTextShaper.Instance;
 
 Layouts stay cached across frames. Kerning still follows `TextLayoutOptions.Kerning` and `TextSpanStyle.Kerning`.
 
+For reproducible Korean glyph coverage, ship a Korean font with the game, register its file, and add it to the UI role's ordered family list.
+
+```csharp
+gui.Fonts.RegisterFile("App UI", "fonts/ui.ttf");
+gui.Fonts.RegisterFile("App Korean", "fonts/korean.ttf");
+gui.Fonts.SetRole(FontRole.Ui, "App UI, App Korean");
+```
+
+System family names can also appear in the list, but availability and coverage then depend on the machine.
+
 The shaping engine is currently HarfBuzz, through `SkiaSharp.HarfBuzz`; it brings the HarfBuzzSharp native library for each platform.

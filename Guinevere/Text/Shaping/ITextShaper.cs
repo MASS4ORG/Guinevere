@@ -1,3 +1,5 @@
+using Meziantou.Framework;
+
 namespace Guinevere;
 
 /// <summary>Glyphs for one run of text in one font.</summary>
@@ -24,6 +26,22 @@ public interface ITextShaper
     ShapedText Shape(Font font, string text, int start, int length, bool kerning);
 }
 
+/// <summary>Shapes a directional run when its direction is known from paragraph analysis.</summary>
+public interface IDirectionalTextShaper : ITextShaper
+{
+    /// <summary>Shapes the source range in the specified visual direction.</summary>
+    ShapedText Shape(Font font, string text, int start, int length, bool kerning, TextRunDirection direction);
+}
+
+/// <summary>The direction of a shaped text run.</summary>
+public enum TextRunDirection
+{
+    /// <summary>Text advances from left to right.</summary>
+    LeftToRight,
+    /// <summary>Text advances from right to left.</summary>
+    RightToLeft,
+}
+
 /// <summary>
 /// The built-in shaper used when no full shaper is plugged in: it skips shaping, mapping one glyph per code point
 /// from the font's character map with its advance and pair kerning from the font's GPOS or kern table. Ligatures,
@@ -35,13 +53,15 @@ public sealed class BasicTextShaper : ITextShaper
     public static BasicTextShaper Instance { get; } = new();
 
     /// <inheritdoc />
-    public ShapedText Shape(Font font, string text, int start, int length, bool kerning)
+    public ShapedText Shape(Font font, string text, int start, int length, bool kerning) =>
+        Shape(font, text, start, length, kerning, mirror: false);
+
+    internal static ShapedText Shape(Font font, string text, int start, int length, bool kerning, bool mirror)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
         var span = text.AsSpan(start, length);
         var glyphs = font.SkFont.GetGlyphs(span);
-        var advances = font.SkFont.GetGlyphWidths(glyphs);
         var clusters = new int[glyphs.Length];
         var glyph = 0;
         var offset = 0;
@@ -49,12 +69,22 @@ public sealed class BasicTextShaper : ITextShaper
         {
             if (glyph < clusters.Length)
             {
+                if (mirror && UnicodeProperties.TryGetBidiMirroringGlyph(rune.Value, out var mirrored))
+                {
+                    var replacement = font.SkFont.GetGlyph(mirrored);
+                    if (replacement != 0)
+                    {
+                        glyphs[glyph] = replacement;
+                    }
+                }
+
                 clusters[glyph++] = offset;
             }
 
             offset += rune.Utf16SequenceLength;
         }
 
+        var advances = font.SkFont.GetGlyphWidths(glyphs);
         if (kerning && glyphs.Length > 1)
         {
             OpenTypeKerning.For(font.SkFont.Typeface).Apply(glyphs, advances, font.Size);

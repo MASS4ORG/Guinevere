@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Guinevere;
@@ -56,12 +57,26 @@ static class FontTextLayout
         Font[]? fallbackFonts = null;
         FontRange? current = null;
         var offset = start;
-        foreach (var rune in text.AsSpan(start, end - start).EnumerateRunes())
+        while (offset < end)
         {
-            var next = Classify(rune, offset, current?.Font ?? mainFont, mainFont, ref fallbackFonts, widgetFont,
-                iconFont, cache);
-            current = Extend(ranges, current, next);
-            offset += rune.Utf16SequenceLength;
+            if (text[offset] is >= ' ' and <= '~' && (offset + 1 == end || text[offset + 1] < 0x80))
+            {
+                var rune = new Rune(text[offset]);
+                var font = SelectFont(rune, mainFont, ref fallbackFonts, widgetFont, iconFont, cache);
+                var asciiMissing = font.SkFont.GetGlyph(rune.Value) == 0;
+                current = Extend(ranges, current, new FontRange(offset, offset, font, false, asciiMissing));
+                offset++;
+                continue;
+            }
+
+            var length = StringInfo.GetNextTextElementLength(text.AsSpan(offset, end - offset));
+            var element = text.AsSpan(offset, length);
+            var selected = SelectElementFont(element, mainFont, ref fallbackFonts, widgetFont, iconFont, cache);
+            foreach (var rune in element.EnumerateRunes())
+            {
+                current = Extend(ranges, current, ClassifyRune(rune, selected, offset));
+                offset += rune.Utf16SequenceLength;
+            }
         }
 
         if (current is { } last)
@@ -70,18 +85,56 @@ static class FontTextLayout
         }
     }
 
-    /// <summary>The empty range a rune would start: its font, and whether it is hidden or missing.</summary>
-    static FontRange Classify(Rune rune, int offset, Font previous, Font mainFont, ref Font[]? fallbacks,
-        Font widgetFont, Font iconFont, FontCache? cache)
+    static FontRange ClassifyRune(Rune rune, Font selected, int offset)
     {
-        if (IsVariationSelector(rune))
+        var format = Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format;
+        var hidden = IsVariationSelector(rune) || Rune.IsControl(rune)
+            || format && rune.Value is not (0x200c or 0x200d);
+        var missing = !hidden && !format && selected.SkFont.GetGlyph(rune.Value) == 0;
+        return new FontRange(offset, offset, selected, hidden, missing);
+    }
+
+    /// <summary>Chooses one face for a text element when a face covers all of its visible scalars.</summary>
+    static Font SelectElementFont(ReadOnlySpan<char> element, Font primary, ref Font[]? fallbacks, Font widget,
+        Font emoji, FontCache? cache)
+    {
+        if (CoversElement(primary, element))
         {
-            return new FontRange(offset, offset, previous, true);
+            return primary;
         }
 
-        var selected = SelectFont(rune, mainFont, ref fallbacks, widgetFont, iconFont, cache);
-        var missing = !Rune.IsControl(rune) && selected.SkFont.GetGlyph(rune.Value) == 0;
-        return new FontRange(offset, offset, selected, false, missing);
+        fallbacks ??= FallbackFonts(primary, widget, emoji, cache);
+        foreach (var font in fallbacks)
+        {
+            if (CoversElement(font, element))
+            {
+                return font;
+            }
+        }
+
+        foreach (var rune in element.EnumerateRunes())
+        {
+            if (!Rune.IsControl(rune) && !IsVariationSelector(rune))
+            {
+                return SelectFont(rune, primary, ref fallbacks, widget, emoji, cache);
+            }
+        }
+
+        return primary;
+    }
+
+    static bool CoversElement(Font font, ReadOnlySpan<char> element)
+    {
+        foreach (var rune in element.EnumerateRunes())
+        {
+            if (!Rune.IsControl(rune) && !IsVariationSelector(rune)
+                && Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format && font.SkFont.GetGlyph(rune.Value) == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Keeps the current range when the next rune matches it, else closes it and starts the next.</summary>

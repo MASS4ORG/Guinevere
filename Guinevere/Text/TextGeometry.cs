@@ -18,10 +18,37 @@ public static class TextGeometry
     /// <summary>The caret of a single-line field: a thin bar the height of <paramref name="inner"/>.</summary>
     public static Rect CaretRect(Gui gui, TextEditState state, string text, float fontSize, Rect inner)
     {
+        if (UsesLayout(gui, text))
+        {
+            var layout = gui.LayoutPlainText(text, size: fontSize);
+            var origin = TextEditor.LayoutOrigin(gui, layout, inner);
+            return new Rect(origin.X + layout.CaretBounds(state.CursorPosition).X, inner.Y, CaretWidth, inner.H);
+        }
+
         var font = TextEditor.MeasuringFont(gui, fontSize);
         var before = text[..Math.Min(state.CursorPosition, text.Length)];
         var x = TextEditor.TextOriginX(gui, font, text, inner) + TextEditor.MeasureWidth(font, before);
         return new Rect(x, inner.Y, CaretWidth, inner.H);
+    }
+
+    /// <summary>The visible selection rectangles in a single-line field.</summary>
+    public static IReadOnlyList<Rect> SelectionRects(Gui gui, TextEditState state, string text, float fontSize,
+        Rect inner)
+    {
+        if (!state.HasSelection)
+        {
+            return [];
+        }
+
+        if (!UsesLayout(gui, text))
+        {
+            return SelectionRect(gui, state, text, fontSize, inner) is { } rect ? [rect] : [];
+        }
+
+        var layout = gui.LayoutPlainText(text, size: fontSize);
+        var origin = TextEditor.LayoutOrigin(gui, layout, inner);
+        return layout.RangeBounds(state.SelectionStart, state.SelectionEnd)
+            .Select(rect => new Rect(origin.X + rect.X, inner.Y, rect.W, inner.H)).ToArray();
     }
 
     /// <summary>The selected run of a single-line field, or null when nothing is selected.</summary>
@@ -30,6 +57,19 @@ public static class TextGeometry
         if (!state.HasSelection)
         {
             return null;
+        }
+
+        if (UsesLayout(gui, text))
+        {
+            var rects = SelectionRects(gui, state, text, fontSize, inner);
+            if (rects.Count == 0)
+            {
+                return null;
+            }
+
+            var left = rects.Min(static rect => rect.X);
+            var right = rects.Max(static rect => rect.X + rect.W);
+            return new Rect(left, inner.Y, right - left, inner.H);
         }
 
         var font = TextEditor.MeasuringFont(gui, fontSize);
@@ -44,6 +84,15 @@ public static class TextGeometry
     /// <summary>The caret of a multi-line field, or null when its line is outside <paramref name="inner"/>.</summary>
     public static Rect? CaretRectMultiline(Gui gui, TextEditState state, string text, float fontSize, Rect inner)
     {
+        if (UsesLayout(gui, text))
+        {
+            var layout = gui.LayoutPlainText(text, size: fontSize);
+            var origin = TextEditor.LayoutOrigin(gui, layout, inner);
+            var rect = layout.CaretBounds(state.CursorPosition);
+            var top = origin.Y + rect.Y;
+            return top < inner.Y + inner.H ? new Rect(origin.X + rect.X, top, CaretWidth, rect.H) : null;
+        }
+
         var (line, column, lineText) = LineAndColumn(text, state.CursorPosition);
         var lineHeight = LineHeight(fontSize);
         var y = line * lineHeight + 2;
@@ -56,18 +105,26 @@ public static class TextGeometry
         return new Rect(inner.X + width, inner.Y + y, 2, Math.Max(2, lineHeight - 4));
     }
 
-    /// <summary>The selected run of a multi-line field as one rect per line, empty when nothing is selected.</summary>
+    /// <summary>The visually contiguous selection rectangles of a multi-line field.</summary>
     public static IReadOnlyList<Rect> SelectionRectsMultiline(Gui gui, TextEditState state, string text,
         float fontSize, Rect inner)
     {
         var start = Math.Clamp(state.SelectionStart, 0, text.Length);
         var end = Math.Clamp(state.SelectionEnd, 0, text.Length);
-        var rects = new List<Rect>();
         if (start == end)
         {
-            return rects;
+            return [];
         }
 
+        if (UsesLayout(gui, text))
+        {
+            var layout = gui.LayoutPlainText(text, size: fontSize);
+            var origin = TextEditor.LayoutOrigin(gui, layout, inner);
+            return layout.RangeBounds(start, end)
+                .Select(rect => new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.W, rect.H)).ToArray();
+        }
+
+        var rects = new List<Rect>();
         var font = TextEditor.MeasuringFont(gui, fontSize);
         var lineHeight = LineHeight(fontSize);
         var lines = text.Split('\n');
@@ -89,6 +146,10 @@ public static class TextGeometry
 
         return rects;
     }
+
+    internal static bool UsesLayout(Gui gui, string text) => gui.TextShaper is IDirectionalTextShaper
+        || gui.CurrentNodeScope.Get<LayoutNodeScopeTextLayout>().Value.Direction == TextDirection.RightToLeft
+        || !System.Text.Ascii.IsValid(text);
 
     /// <summary>
     /// The line and column a caret offset falls on in newline-separated text, clamped to the text; the column is at

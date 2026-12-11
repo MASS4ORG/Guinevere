@@ -49,6 +49,8 @@ static partial class TextLayoutEngine
         string _display = "";
         float[] _advance = [];
         float[] _prefix = [];
+        byte[]? _levels;
+        byte[]? _paragraphLevels;
 
         internal TextLayout Run()
         {
@@ -59,6 +61,7 @@ static partial class TextLayoutEngine
             }
 
             _display = DisplayText();
+            ResolveDirections();
             _advance = Scratch.Sized(ref scratch.Advance, _text.Length);
             for (var i = 0; i < _ranges.Length; i++)
             {
@@ -169,7 +172,7 @@ static partial class TextLayoutEngine
             var spacing = Spacing(index);
             foreach (var fontRange in fontRanges)
             {
-                _pieces.Add(Shape(fontRange, index, spacing));
+                AppendDirectionalPieces(fontRange, index, spacing);
             }
         }
 
@@ -181,12 +184,24 @@ static partial class TextLayoutEngine
             }
 
             var missing = range.Missing && _options.MissingGlyph is { Length: > 0 };
-            var shaped = missing
-                ? Placeholders(range)
-                : request.Shaper.Shape(range.Font, _display, range.Start, range.End - range.Start, spacing.Kerning);
+            var shaped = missing ? Placeholders(range) : ShapeRun(range, spacing.Kerning);
             AddAdvances(range.Start, shaped, spacing);
             return new Piece(range.Start, range.End, range.Font, index, missing ? PieceKind.Missing : PieceKind.Text,
                 shaped);
+        }
+
+        ShapedText ShapeRun(FontRange range, bool kerning)
+        {
+            var length = range.End - range.Start;
+            var rtl = IsRtl(range.Start);
+            return request.Shaper switch
+            {
+                IDirectionalTextShaper directional => directional.Shape(range.Font, _display, range.Start, length,
+                    kerning, rtl ? TextRunDirection.RightToLeft : TextRunDirection.LeftToRight),
+                BasicTextShaper when rtl => BasicTextShaper.Shape(range.Font, _display, range.Start, length,
+                    kerning, mirror: true),
+                _ => request.Shaper.Shape(range.Font, _display, range.Start, length, kerning),
+            };
         }
 
         /// <summary>The missing-glyph placeholder shaped once per unrenderable character.</summary>
