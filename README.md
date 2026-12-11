@@ -204,7 +204,7 @@ A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for
 
   `TextLayoutOptions.Direction` sets the paragraph base direction when the locale requires it. The default uses the first strong character.
 
-  At mixed-direction run boundaries, the caret currently has one visual position per source offset.
+  `TextCaret` preserves the visual side of a mixed-direction boundary for hit testing and caret navigation.
 
   Register font faces that cover the scripts in your game and enable [Guinevere.TextShaping](Guinevere.TextShaping/README.md) for Arabic shaping and Korean jamo composition.
 

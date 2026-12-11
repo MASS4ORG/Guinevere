@@ -97,7 +97,7 @@ sealed class RunGlyphs(ushort[] ids, float[] x, float[]? y = null)
 /// Layouts retain their resolved fonts and native glyph blobs independently of cache eviction; Skia releases those
 /// native resources when their managed owners are collected. Caller-provided typefaces and inline images remain caller-owned.
 /// </remarks>
-public sealed class TextLayout
+public sealed partial class TextLayout
 {
     readonly TextLayoutLine[] _lines;
     readonly TextLayoutRun[] _runs;
@@ -297,13 +297,6 @@ public sealed class TextLayout
         var enterFromRight = forward == adjacent.IsParagraphRtl;
         var hit = OffsetAt(new Vector2(enterFromRight ? adjacent.X + adjacent.Width : adjacent.X, adjacent.Y));
         return hit != offset ? hit : UnicodeTextBoundaries.AdjacentGrapheme(Text, offset, forward);
-    }
-
-    internal int? VerticalCaretOffset(int offset, bool down)
-    {
-        var adjacent = LineOf(offset) + (down ? 1 : -1);
-        return adjacent >= 0 && adjacent < _lines.Length
-            ? OffsetAt(new Vector2(CaretBounds(offset).X, _lines[adjacent].Y)) : null;
     }
 
     /// <summary>Visual rectangles covering the source range, as used for selection highlights.</summary>

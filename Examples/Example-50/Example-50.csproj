@@ -15,11 +15,14 @@
     <ItemGroup>
         <EmbeddedResource Include="Backgrounds/*.png"/>
         <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="Controls_01.guinevere-badge.png"/>
+        <EmbeddedResource Include="../../Guinevere.Tests/Fonts/LocalText-*.ttf;../../Guinevere.Tests/Fonts/LocalText-*.otf" LogicalName="Controls01.Fonts.%(Filename)%(Extension)"/>
+        <EmbeddedResource Include="../../Guinevere.Tests/Fonts/OFL-1.1.txt" LogicalName="Controls01.Fonts.OFL-1.1.txt"/>
         <InternalsVisibleTo Include="Guinevere.Tests"/>
         <ProjectReference Include="../../Guinevere/Guinevere.csproj"/>
         <ProjectReference Include="../../Guinevere.Excalibur/Guinevere.Excalibur.csproj"/>
         <ProjectReference Include="../../Guinevere.Excalibur.TextEditor/Guinevere.Excalibur.TextEditor.csproj"/>
         <ProjectReference Include="../../Guinevere.Styling/Guinevere.Styling.csproj"/>
+        <ProjectReference Include="../../Guinevere.TextShaping/Guinevere.TextShaping.csproj"/>
     </ItemGroup>
 
 </Project>

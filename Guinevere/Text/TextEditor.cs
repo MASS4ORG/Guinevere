@@ -11,7 +11,7 @@ namespace Guinevere;
 /// apply this frame's input. The measurement helpers report where the caret and selection fall so the
 /// skin can paint them.
 /// </remarks>
-public static class TextEditor
+public static partial class TextEditor
 {
     /// <summary>Seconds the caret spends in each half of its blink.</summary>
     const float BlinkInterval = 0.5f;
@@ -108,21 +108,15 @@ public static class TextEditor
                 ? PositionInLayout(gui, point, inner, display, fontSize, element: true)
                 : PositionAt(gui, point, inner, display, fontSize, multiline);
             ApplyClick(gui, state, position, clicks);
+            if (clicks == 1 && TextGeometry.UsesLayout(gui, display))
+            {
+                var layout = gui.LayoutPlainText(display, size: fontSize);
+                state.MoveTo(layout.CaretAt(point - LayoutOrigin(gui, layout, inner)),
+                    extend: gui.Input.IsKeyDown(KeyboardKey.LeftShift));
+            }
         }
 
-        // Dragging after a press extends the selection to wherever the pointer is.
-        if (state.IsSelecting)
-        {
-            if (gui.Input.IsMouseButtonDown(MouseButton.Left))
-            {
-                state.MoveTo(PositionAt(gui, gui.LocalMousePosition, inner, display, fontSize, multiline),
-                    extend: true);
-            }
-            else
-            {
-                state.IsSelecting = false;
-            }
-        }
+        ExtendPointerSelection(gui, state, inner, display, fontSize, multiline);
 
         // Tabbing into a field selects its value, so typing replaces it. Clicking does not — hover was
         // the wrong proxy, since moving the pointer away after a click also looked like a tab.
@@ -132,6 +126,29 @@ public static class TextEditor
         }
 
         state.IsFocused = hasFocus;
+    }
+
+    static void ExtendPointerSelection(Gui gui, TextEditState state, Rect inner, string display, float fontSize,
+        bool multiline)
+    {
+        if (!state.IsSelecting)
+        {
+            return;
+        }
+
+        if (!gui.Input.IsMouseButtonDown(MouseButton.Left))
+        {
+            state.IsSelecting = false;
+        }
+        else if (TextGeometry.UsesLayout(gui, display))
+        {
+            var layout = gui.LayoutPlainText(display, size: fontSize);
+            state.MoveTo(layout.CaretAt(gui.LocalMousePosition - LayoutOrigin(gui, layout, inner)), true);
+        }
+        else
+        {
+            state.MoveTo(PositionAt(gui, gui.LocalMousePosition, inner, display, fontSize, multiline), true);
+        }
     }
 
     /// <summary>Places the caret for a single click, selects a word on a double click and everything on a triple.</summary>
@@ -236,68 +253,6 @@ public static class TextEditor
 
         state.ShowCursor = true;
         state.BlinkTimer = 0f;
-    }
-
-    static bool HandleVisualMovement(Gui gui, TextEditState state, bool extend, bool word, float fontSize,
-        string? displayText)
-    {
-        var text = displayText ?? state.Text;
-        if (!Meziantou.Framework.UnicodeBidi.MayRequireBidi(text)
-            && gui.CurrentNodeScope.Get<LayoutNodeScopeTextLayout>().Value.Direction != TextDirection.RightToLeft)
-        {
-            return false;
-        }
-
-        var right = gui.Input.IsKeyPressed(KeyboardKey.Right);
-        if (!right && !gui.Input.IsKeyPressed(KeyboardKey.Left))
-        {
-            return HandleVisualLineMovement(gui, state, extend, fontSize, text);
-        }
-
-        var layout = gui.LayoutPlainText(text, size: fontSize);
-        if (word)
-        {
-            state.MoveTo(VisualWordOffset(layout, state, right), extend);
-            return true;
-        }
-
-        var position = !extend && state.HasSelection
-            ? VisualSelectionEdge(layout, state, right)
-            : layout.MoveCaretVisual(state.CursorPosition, right);
-        state.MoveTo(position, extend);
-        return true;
-    }
-
-    static bool HandleVisualLineMovement(Gui gui, TextEditState state, bool extend, float fontSize, string text)
-    {
-        var down = gui.Input.IsKeyPressed(KeyboardKey.Down);
-        if (!down && !gui.Input.IsKeyPressed(KeyboardKey.Up))
-        {
-            return false;
-        }
-
-        var layout = gui.LayoutPlainText(text, size: fontSize);
-        if (layout.VerticalCaretOffset(state.CursorPosition, down) is not { } position)
-        {
-            return false;
-        }
-
-        state.MoveTo(position, extend);
-        return true;
-    }
-
-    internal static int VisualWordOffset(TextLayout layout, TextEditState state, bool right)
-    {
-        var line = layout.Lines[layout.LineOf(state.CursorPosition)];
-        return right != line.IsParagraphRtl ? WordBoundaryRight(state) : WordBoundaryLeft(state);
-    }
-
-    internal static int VisualSelectionEdge(TextLayout layout, TextEditState state, bool right)
-    {
-        var start = layout.CaretBounds(state.SelectionStart);
-        var end = layout.CaretBounds(state.SelectionEnd);
-        var startIsLeft = Math.Abs(start.Y - end.Y) > 0.01f ? start.Y < end.Y : start.X <= end.X;
-        return right == startIsLeft ? state.SelectionEnd : state.SelectionStart;
     }
 
     static bool HandleDeleteKeys(IInputHandler input, TextEditState state, bool word)

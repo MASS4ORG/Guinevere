@@ -11,16 +11,21 @@ public partial class Gui
         var held = interaction.OnHold();
         if (held)
         {
-            var at = layout.OffsetAt(LocalPointer(node) - origin);
+            var caret = layout.CaretAt(LocalPointer(node) - origin);
             if (interaction.OnClick(out var clicks))
             {
                 RequestFocus(node.Id, FocusReason.Mouse);
-                var clicked = clicks == 2 ? layout.ElementOffsetAt(LocalPointer(node) - origin) : at;
+                var clicked = clicks == 2 ? layout.ElementOffsetAt(LocalPointer(node) - origin) : caret.Offset;
                 StartTextSelection(state, text, clicked, clicks);
+                if (clicks == 1)
+                {
+                    state.MoveTo(caret, Input.IsKeyDown(KeyboardKey.LeftShift)
+                        || Input.IsKeyDown(KeyboardKey.RightShift));
+                }
             }
             else if (state.IsSelecting)
             {
-                state.MoveTo(at, extend: true);
+                state.MoveTo(caret, extend: true);
             }
         }
         else
@@ -111,12 +116,18 @@ public partial class Gui
         var word = Input.IsKeyDown(KeyboardKey.LeftControl) || Input.IsKeyDown(KeyboardKey.RightControl);
         if (word)
         {
-            state.MoveTo(TextEditor.VisualWordOffset(layout, state, right), extend);
+            TextEditor.MoveVisualWord(layout, state, right, extend);
             return;
         }
 
-        state.MoveTo(!extend && state.HasSelection ? TextEditor.VisualSelectionEdge(layout, state, right)
-            : layout.MoveCaretVisual(state.CursorPosition, right), extend);
+        if (!extend && state.HasSelection)
+        {
+            state.MoveTo(TextEditor.VisualSelectionEdge(layout, state, right), false);
+        }
+        else
+        {
+            TextEditor.MoveVisual(layout, state, right, extend);
+        }
     }
 
     static void DrawTextSelection(LayoutNode node, TextEditState state, TextLayout layout, Vector2 origin)

@@ -22,7 +22,8 @@ public static class TextGeometry
         {
             var layout = gui.LayoutPlainText(text, size: fontSize);
             var origin = TextEditor.LayoutOrigin(gui, layout, inner);
-            return new Rect(origin.X + layout.CaretBounds(state.CursorPosition).X, inner.Y, CaretWidth, inner.H);
+            var caret = new TextCaret(state.CursorPosition, state.CaretTrailing);
+            return new Rect(origin.X + layout.CaretBounds(caret).X, inner.Y, CaretWidth, inner.H);
         }
 
         var font = TextEditor.MeasuringFont(gui, fontSize);
@@ -88,7 +89,7 @@ public static class TextGeometry
         {
             var layout = gui.LayoutPlainText(text, size: fontSize);
             var origin = TextEditor.LayoutOrigin(gui, layout, inner);
-            var rect = layout.CaretBounds(state.CursorPosition);
+            var rect = layout.CaretBounds(new TextCaret(state.CursorPosition, state.CaretTrailing));
             var top = origin.Y + rect.Y;
             return top < inner.Y + inner.H ? new Rect(origin.X + rect.X, top, CaretWidth, rect.H) : null;
         }

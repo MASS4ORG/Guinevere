@@ -30,12 +30,87 @@ public class TextLayoutTests
     }
 
     [Fact]
+    public void MixedDirectionBoundaryKeepsBothCaretPositions()
+    {
+        var layout = HebrewLayout("abc אבג def");
+        var leading = new TextCaret(4, false);
+        var trailing = new TextCaret(4, true);
+        var left = layout.CaretBounds(trailing);
+        var right = layout.CaretBounds(leading);
+
+        Assert.True(right.X > left.X);
+        var afterLeft = layout.MoveCaretVisual(trailing, true);
+        var afterRight = layout.MoveCaretVisual(leading, false);
+        Assert.True(layout.CaretBounds(afterLeft).X > left.X);
+        Assert.True(layout.CaretBounds(afterRight).X < right.X);
+        Assert.Equal(trailing, layout.CaretAt(new Vector2(left.X - 0.1f, left.Y + 1)));
+        Assert.Equal(leading, layout.CaretAt(new Vector2(right.X - 0.1f, right.Y + 1)));
+    }
+
+    [Fact]
+    public void WordNavigationUsesTheDirectionOfTheNextVisualRun()
+    {
+        var layout = HebrewLayout("abc אבג def");
+        var state = new TextEditState(layout.Text);
+        state.MoveTo(new TextCaret(4, true), false);
+
+        var next = TextEditor.VisualWordOffset(layout, state, right: true);
+        Assert.Equal(new TextCaret(4, false), next);
+        Assert.True(layout.CaretBounds(next).X > layout.CaretBounds(state.Caret).X);
+    }
+
+    [Fact]
+    public void InsertKeepsTheCaretOnTheInsertedSideOfADirectionBoundary()
+    {
+        var state = new TextEditState("abc אבג");
+        state.MoveTo(4, false);
+        state.Insert("X");
+        var layout = HebrewLayout(state.Text);
+
+        Assert.True(state.Caret.Trailing);
+        Assert.True(layout.CaretBounds(state.Caret).X < layout.CaretBounds(new TextCaret(5, false)).X);
+    }
+
+    [Fact]
+    public void CollapsingMixedDirectionSelectionUsesItsVisualEdge()
+    {
+        var layout = HebrewLayout("abc אבג def");
+        var state = new TextEditState(layout.Text);
+        state.MoveTo(0, false);
+        state.MoveTo(5, true);
+
+        var right = TextEditor.VisualSelectionEdge(layout, state, right: true);
+        var left = TextEditor.VisualSelectionEdge(layout, state, right: false);
+
+        Assert.Equal(new TextCaret(4, false), right);
+        Assert.Equal(0, left.Offset);
+    }
+
+    [Fact]
+    public void SoftWrapBoundaryRetainsItsLineAffinity()
+    {
+        var options = new TextLayoutOptions { WrapMode = TextWrapMode.Character };
+        var layout = Layout("abcdef", maxWidth: 20, options: options);
+        Assert.True(layout.Lines.Count > 1);
+        var offset = layout.Lines[0].End;
+        Assert.Equal(offset, layout.Lines[1].Start);
+
+        var previous = layout.CaretBounds(new TextCaret(offset, true));
+        var next = layout.CaretBounds(new TextCaret(offset, false));
+        Assert.True(previous.Y < next.Y);
+    }
+
+    [Fact]
     public void RightToLeftCaretContinuesOnTheNextLine()
     {
         var layout = HebrewLayout("אב\nגד");
 
         Assert.Equal(3, layout.MoveCaretVisual(2, right: false));
         Assert.Equal(2, layout.MoveCaretVisual(3, right: true));
+        Assert.Equal(3, layout.MoveCaretVisual(new TextCaret(2, true), right: false).Offset);
+        Assert.Equal(2, layout.MoveCaretVisual(new TextCaret(3, false), right: true).Offset);
+        Assert.Equal(0, layout.MoveCaretVisual(new TextCaret(0, false), right: true).Offset);
+        Assert.Equal(5, layout.MoveCaretVisual(new TextCaret(5, true), right: false).Offset);
     }
 
     static TextLayout HebrewLayout(string text)

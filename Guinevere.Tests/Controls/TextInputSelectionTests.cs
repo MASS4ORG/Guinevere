@@ -271,6 +271,81 @@ public class TextInputSelectionTests
     }
 
     [Fact]
+    public void RightArrowCrossesTheMixedDirectionBoundary()
+    {
+        var field = new Field("abc אבג def");
+        field.Press(KeyboardKey.Home);
+        for (var i = 0; i < 5; i++)
+        {
+            field.Press(KeyboardKey.Right);
+        }
+
+        field.Type("X");
+
+        Assert.Equal("abc אבXג def", field.Text);
+    }
+
+    [Fact]
+    public void LeftArrowReturnsAcrossTheMixedDirectionBoundary()
+    {
+        var field = new Field("abc אבג def");
+        field.Press(KeyboardKey.Home);
+        for (var i = 0; i < 5; i++)
+        {
+            field.Press(KeyboardKey.Right);
+        }
+
+        field.Press(KeyboardKey.Left);
+        field.Type("X");
+
+        Assert.Equal("abc Xאבג def", field.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShiftArrowSelectsTheVisualCharacterAtADirectionBoundary(bool multiline)
+    {
+        var suffix = multiline ? "\nlast" : "";
+        var field = new Field("abc אבג def" + suffix, multiline);
+        field.Press(KeyboardKey.Home);
+        for (var i = 0; i < 4; i++)
+        {
+            field.Press(KeyboardKey.Right);
+        }
+
+        field.Press(KeyboardKey.Right, shift: true);
+        field.Type("X");
+
+        Assert.Equal("abc אבX def" + suffix, field.Text);
+    }
+
+    [Fact]
+    public void ControlArrowMovesAcrossTheNextVisualWord()
+    {
+        var field = new Field("abc אבג def");
+        field.Press(KeyboardKey.Home);
+        field.Press(KeyboardKey.Right, control: true);
+        field.Press(KeyboardKey.Right, control: true);
+        field.Press(KeyboardKey.Left);
+        field.Type("X");
+
+        Assert.Equal("abc אXבג def", field.Text);
+    }
+
+    [Fact]
+    public void ControlShiftArrowSelectsTheNextVisualWord()
+    {
+        var field = new Field("abc אבג def");
+        field.Press(KeyboardKey.Home);
+        field.Press(KeyboardKey.Right, control: true);
+        field.Press(KeyboardKey.Right, shift: true, control: true);
+        field.Type("X");
+
+        Assert.Equal("abc X def", field.Text);
+    }
+
+    [Fact]
     public void UpAndDownKeepTheVisualColumnInAnRtlTextArea()
     {
         var field = new Field("אב\nאב", multiline: true);

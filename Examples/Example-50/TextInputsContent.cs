@@ -14,6 +14,9 @@ public abstract partial class Program
     static float _numberField = 42.5f;
     static string _textArea =
         "This is a\nmultiline\ntext area\nThis is a\nmultiline\ntext area\nThis is a\nmultiline\ntext area";
+    static string _localizedJapanese = "今日は晴れです";
+    static string _localizedKorean = "한글 한글";
+    static string _localizedRtl = "ABC שלום 123 سلام";
 
     static void TextInputsContent(Gui gui)
     {
@@ -23,6 +26,7 @@ public abstract partial class Program
             Section(gui, "Single-line Inputs", () => TextInputRow(gui));
             Section(gui, "Numbers", () => NumberControlsRow(gui));
             Section(gui, "Text Area", () => TextAreaRow(gui));
+            Section(gui, "Localization", () => LocalizationRow(gui));
         }
     }
 
