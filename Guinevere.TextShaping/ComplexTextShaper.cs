@@ -10,7 +10,7 @@ namespace Guinevere;
 /// A full OpenType shaper: ligatures, contextual alternates, mark positioning, kerning and complex scripts. Assign
 /// it to <see cref="Gui.TextShaper"/>; text layout caches the shaped runs.
 /// </summary>
-public sealed class ComplexTextShaper : ITextShaper
+public sealed class ComplexTextShaper : IDirectionalTextShaper
 {
     static readonly Feature[] NoKerning = [new(Tag.Parse("kern"), 0)];
 
@@ -21,6 +21,13 @@ public sealed class ComplexTextShaper : ITextShaper
 
     /// <inheritdoc />
     public ShapedText Shape(Font font, string text, int start, int length, bool kerning)
+        => ShapeCore(font, text, start, length, kerning, null);
+
+    /// <inheritdoc />
+    public ShapedText Shape(Font font, string text, int start, int length, bool kerning, TextRunDirection direction)
+        => ShapeCore(font, text, start, length, kerning, direction);
+
+    ShapedText ShapeCore(Font font, string text, int start, int length, bool kerning, TextRunDirection? direction)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
@@ -29,6 +36,10 @@ public sealed class ComplexTextShaper : ITextShaper
         using var buffer = new HarfBuzzSharp.Buffer();
         buffer.AddUtf16(text, start, length);
         buffer.GuessSegmentProperties();
+        if (direction is { } value)
+        {
+            buffer.Direction = value == TextRunDirection.RightToLeft ? Direction.RightToLeft : Direction.LeftToRight;
+        }
         shaper.Shape(buffer, kerning ? [] : NoKerning);
         return Result(buffer, start, font.Size / Math.Max(1, typeface.UnitsPerEm));
     }

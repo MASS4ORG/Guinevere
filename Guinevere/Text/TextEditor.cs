@@ -11,7 +11,7 @@ namespace Guinevere;
 /// apply this frame's input. The measurement helpers report where the caret and selection fall so the
 /// skin can paint them.
 /// </remarks>
-public static class TextEditor
+public static partial class TextEditor
 {
     /// <summary>Seconds the caret spends in each half of its blink.</summary>
     const float BlinkInterval = 0.5f;
@@ -71,7 +71,7 @@ public static class TextEditor
         }
 
         HandleFocusAndClick(gui, state, interactable, fontSize, multiline, displayText ?? state.Text);
-        HandleKeyboard(gui, state, multiline);
+        HandleKeyboard(gui, state, multiline, fontSize, displayText);
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public static class TextEditor
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(state);
 
-        HandleKeyboard(gui, state, multiline);
+        HandleKeyboard(gui, state, multiline, 0, null);
     }
 
     // ── pointer ─────────────────────────────────────────────────────────────
@@ -103,23 +103,20 @@ public static class TextEditor
         if (interactable.OnClick(out var clicks))
         {
             gui.RequestFocus(FocusReason.Mouse);
-            ApplyClick(gui, state, PositionAt(gui, gui.LocalMousePosition, inner, display, fontSize, multiline),
-                clicks);
+            var point = gui.LocalMousePosition;
+            var position = clicks == 2 && TextGeometry.UsesLayout(gui, display)
+                ? PositionInLayout(gui, point, inner, display, fontSize, element: true)
+                : PositionAt(gui, point, inner, display, fontSize, multiline);
+            ApplyClick(gui, state, position, clicks);
+            if (clicks == 1 && TextGeometry.UsesLayout(gui, display))
+            {
+                var layout = gui.LayoutPlainText(display, size: fontSize);
+                state.MoveTo(layout.CaretAt(point - LayoutOrigin(gui, layout, inner)),
+                    extend: gui.Input.IsKeyDown(KeyboardKey.LeftShift));
+            }
         }
 
-        // Dragging after a press extends the selection to wherever the pointer is.
-        if (state.IsSelecting)
-        {
-            if (gui.Input.IsMouseButtonDown(MouseButton.Left))
-            {
-                state.MoveTo(PositionAt(gui, gui.LocalMousePosition, inner, display, fontSize, multiline),
-                    extend: true);
-            }
-            else
-            {
-                state.IsSelecting = false;
-            }
-        }
+        ExtendPointerSelection(gui, state, inner, display, fontSize, multiline);
 
         // Tabbing into a field selects its value, so typing replaces it. Clicking does not — hover was
         // the wrong proxy, since moving the pointer away after a click also looked like a tab.
@@ -129,6 +126,29 @@ public static class TextEditor
         }
 
         state.IsFocused = hasFocus;
+    }
+
+    static void ExtendPointerSelection(Gui gui, TextEditState state, Rect inner, string display, float fontSize,
+        bool multiline)
+    {
+        if (!state.IsSelecting)
+        {
+            return;
+        }
+
+        if (!gui.Input.IsMouseButtonDown(MouseButton.Left))
+        {
+            state.IsSelecting = false;
+        }
+        else if (TextGeometry.UsesLayout(gui, display))
+        {
+            var layout = gui.LayoutPlainText(display, size: fontSize);
+            state.MoveTo(layout.CaretAt(gui.LocalMousePosition - LayoutOrigin(gui, layout, inner)), true);
+        }
+        else
+        {
+            state.MoveTo(PositionAt(gui, gui.LocalMousePosition, inner, display, fontSize, multiline), true);
+        }
     }
 
     /// <summary>Places the caret for a single click, selects a word on a double click and everything on a triple.</summary>
@@ -161,7 +181,7 @@ public static class TextEditor
 
     // ── keyboard ────────────────────────────────────────────────────────────
 
-    static void HandleKeyboard(Gui gui, TextEditState state, bool multiline)
+    static void HandleKeyboard(Gui gui, TextEditState state, bool multiline, float fontSize, string? displayText)
     {
         if (!state.IsFocused)
         {
@@ -171,7 +191,7 @@ public static class TextEditor
         Blink(state, gui.Clock.DeltaTime);
         gui.RequestFrameIn(BlinkInterval - state.BlinkTimer);
         InsertTypedCharacters(gui, state, multiline);
-        HandleSpecialKeys(gui, state);
+        HandleSpecialKeys(gui, state, fontSize, displayText);
     }
 
     static void InsertTypedCharacters(Gui gui, TextEditState state, bool multiline)
@@ -213,7 +233,7 @@ public static class TextEditor
         state.ShowCursor = !state.ShowCursor;
     }
 
-    static void HandleSpecialKeys(Gui gui, TextEditState state)
+    static void HandleSpecialKeys(Gui gui, TextEditState state, float fontSize, string? displayText)
     {
         var input = gui.Input;
         var extend = input.IsKeyDown(KeyboardKey.LeftShift) || input.IsKeyDown(KeyboardKey.RightShift);
@@ -224,7 +244,8 @@ public static class TextEditor
             return;
         }
 
-        if (!HandleDeleteKeys(input, state, word) && !HandleMovementKeys(input, state, extend, word)
+        if (!HandleDeleteKeys(input, state, word) && !HandleVisualMovement(gui, state, extend, word, fontSize, displayText)
+            && !HandleMovementKeys(input, state, extend, word)
             && !HandleEscapeKey(input, state))
         {
             return;
@@ -362,7 +383,7 @@ public static class TextEditor
             return forward ? state.SelectionEnd : state.SelectionStart;
         }
 
-        return state.CursorPosition + (forward ? 1 : -1);
+        return UnicodeTextBoundaries.AdjacentGrapheme(state.Text, state.CursorPosition, forward);
     }
 
     static void Backspace(TextEditState state, bool word)
@@ -377,7 +398,8 @@ public static class TextEditor
             return;
         }
 
-        var from = word ? WordBoundaryLeft(state) : state.CursorPosition - 1;
+        var from = word ? WordBoundaryLeft(state)
+            : UnicodeTextBoundaries.AdjacentGrapheme(state.Text, state.CursorPosition, forward: false);
         state.Text = state.Text.Remove(from, state.CursorPosition - from);
         state.MoveTo(from, extend: false);
     }
@@ -394,7 +416,8 @@ public static class TextEditor
             return;
         }
 
-        var to = word ? WordBoundaryRight(state) : state.CursorPosition + 1;
+        var to = word ? WordBoundaryRight(state)
+            : UnicodeTextBoundaries.AdjacentGrapheme(state.Text, state.CursorPosition, forward: true);
         state.Text = state.Text.Remove(state.CursorPosition, to - state.CursorPosition);
         state.MoveTo(state.CursorPosition, extend: false);
     }
@@ -438,35 +461,13 @@ public static class TextEditor
     /// <summary>The start of the word to the caret's left, skipping any run of spaces first.</summary>
     static int WordBoundaryLeft(TextEditState state)
     {
-        var i = Math.Clamp(state.CursorPosition, 0, state.Text.Length);
-        while (i > 0 && char.IsWhiteSpace(state.Text[i - 1]))
-        {
-            i--;
-        }
-
-        while (i > 0 && !char.IsWhiteSpace(state.Text[i - 1]))
-        {
-            i--;
-        }
-
-        return i;
+        return UnicodeTextBoundaries.WordLeft(state.Text, state.CursorPosition);
     }
 
     /// <summary>The end of the word to the caret's right, then any run of spaces after it.</summary>
     static int WordBoundaryRight(TextEditState state)
     {
-        var i = Math.Clamp(state.CursorPosition, 0, state.Text.Length);
-        while (i < state.Text.Length && !char.IsWhiteSpace(state.Text[i]))
-        {
-            i++;
-        }
-
-        while (i < state.Text.Length && char.IsWhiteSpace(state.Text[i]))
-        {
-            i++;
-        }
-
-        return i;
+        return UnicodeTextBoundaries.WordRight(state.Text, state.CursorPosition);
     }
 
     /// <summary>The run of word, punctuation, or whitespace characters containing an index.</summary>
@@ -476,31 +477,8 @@ public static class TextEditor
     public static (int Start, int End) WordAt(string text, int index)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (text.Length == 0)
-        {
-            return (0, 0);
-        }
-
-        var i = Math.Clamp(index, 0, text.Length - 1);
-        var kind = CharacterKind(text[i]);
-        var start = i;
-        var end = i;
-
-        while (start > 0 && CharacterKind(text[start - 1]) == kind)
-        {
-            start--;
-        }
-
-        while (end < text.Length && CharacterKind(text[end]) == kind)
-        {
-            end++;
-        }
-
-        return (start, end);
+        return UnicodeTextBoundaries.WordAt(text, index);
     }
-
-    static int CharacterKind(char c) => char.IsLetterOrDigit(c) || c == '_' ? 0
-        : char.IsWhiteSpace(c) ? 1 : 2;
 
     // ── measurement, for whoever paints the field ───────────────────────────
 
@@ -550,6 +528,15 @@ public static class TextEditor
         return inner.X + align.PixelsContribution + slack * align.PercentageContribution;
     }
 
+    internal static Vector2 LayoutOrigin(Gui gui, TextLayout layout, Rect inner)
+    {
+        var horizontal = gui.CurrentNode.Style.AlignContentHorizontal;
+        var vertical = gui.CurrentNode.Style.AlignContentVertical;
+        return new Vector2(
+            inner.X + horizontal.PixelsContribution + Math.Max(0f, inner.W - layout.Width) * horizontal.PercentageContribution,
+            inner.Y + vertical.PixelsContribution + Math.Max(0f, inner.H - layout.Height) * vertical.PercentageContribution);
+    }
+
     /// <summary>The caret offset nearest a point.</summary>
     /// <param name="gui">The GUI for measuring.</param>
     /// <param name="point">The point, in screen space.</param>
@@ -563,6 +550,11 @@ public static class TextEditor
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        if (TextGeometry.UsesLayout(gui, text))
+        {
+            return PositionInLayout(gui, point, inner, text, fontSize, element: false);
+        }
+
         if (!multiline)
         {
             return PositionInLine(gui, point, inner, text, fontSize);
@@ -575,6 +567,13 @@ public static class TextEditor
 
         var lineRect = new Rect(inner.X, inner.Y + (targetLine * lineHeight), inner.W, lineHeight);
         return PositionOfLine(lines, targetLine) + PositionInLine(gui, point, lineRect, lineText, fontSize);
+    }
+
+    static int PositionInLayout(Gui gui, Vector2 point, Rect inner, string text, float fontSize, bool element)
+    {
+        var layout = gui.LayoutPlainText(text, size: fontSize);
+        var local = point - LayoutOrigin(gui, layout, inner);
+        return element ? layout.ElementOffsetAt(local) : layout.OffsetAt(local);
     }
 
     static int PositionInLine(Gui gui, Vector2 point, Rect inner, string text, float fontSize)

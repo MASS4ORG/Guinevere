@@ -1,0 +1,1 @@
+toggle.purple > track { background-color = #9e9e9e; :checked { background-color = #9c27b0; } }

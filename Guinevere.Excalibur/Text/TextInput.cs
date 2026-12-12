@@ -76,7 +76,7 @@ public static partial class ControlsExtensions
             return;
         }
 
-        if (TextGeometry.SelectionRect(gui, state, text, fontSize, gui.CurrentNode.InnerRect) is { } rect)
+        foreach (var rect in TextGeometry.SelectionRects(gui, state, text, fontSize, gui.CurrentNode.InnerRect))
         {
             gui.DrawRect(rect, PartColor(gui, "selection", "background-color"));
         }

@@ -19,14 +19,44 @@ public sealed class TextEditState
     /// <summary>The value being edited.</summary>
     public string Text { get; set; } = "";
 
+    int _cursorPosition;
+    int _selectionAnchor;
+
     /// <summary>Caret offset into <see cref="Text"/>.</summary>
-    public int CursorPosition { get; set; }
+    public int CursorPosition
+    {
+        get => _cursorPosition;
+        set
+        {
+            _cursorPosition = value;
+            CaretTrailing = false;
+        }
+    }
 
     /// <summary>
     /// Where the current selection was started. Equal to <see cref="CursorPosition"/> when nothing is
     /// selected.
     /// </summary>
-    public int SelectionAnchor { get; set; }
+    public int SelectionAnchor
+    {
+        get => _selectionAnchor;
+        set
+        {
+            _selectionAnchor = value;
+            AnchorTrailing = false;
+        }
+    }
+
+    internal bool CaretTrailing { get; set; }
+    internal bool AnchorTrailing { get; set; }
+
+    /// <summary>The caret offset and its side of a bidirectional boundary.</summary>
+    [PublicAPI]
+    public TextCaret Caret => new(CursorPosition, CaretTrailing);
+
+    /// <summary>The selection anchor and its side of a bidirectional boundary.</summary>
+    [PublicAPI]
+    public TextCaret Anchor => new(SelectionAnchor, AnchorTrailing);
 
     /// <summary>Whether the field holds keyboard focus.</summary>
     public bool IsFocused { get; set; }
@@ -62,10 +92,19 @@ public sealed class TextEditState
     /// <param name="extend">True to keep the selection anchor, false to collapse the selection.</param>
     public void MoveTo(int position, bool extend)
     {
-        CursorPosition = Math.Clamp(position, 0, Text.Length);
+        MoveTo(new TextCaret(position, false), extend);
+    }
+
+    /// <summary>Moves to a visual caret position, optionally extending the selection.</summary>
+    [PublicAPI]
+    public void MoveTo(TextCaret caret, bool extend)
+    {
+        CursorPosition = Math.Clamp(caret.Offset, 0, Text.Length);
+        CaretTrailing = caret.Trailing;
         if (!extend)
         {
             SelectionAnchor = CursorPosition;
+            AnchorTrailing = CaretTrailing;
         }
 
         ShowCursor = true;
@@ -87,6 +126,8 @@ public sealed class TextEditState
         Text = Text.Remove(start, end - start);
         CursorPosition = start;
         SelectionAnchor = start;
+        CaretTrailing = false;
+        AnchorTrailing = false;
         return true;
     }
 
@@ -96,7 +137,7 @@ public sealed class TextEditState
     {
         DeleteSelection();
         Text = Text.Insert(Math.Clamp(CursorPosition, 0, Text.Length), value);
-        MoveTo(CursorPosition + value.Length, extend: false);
+        MoveTo(new TextCaret(CursorPosition + value.Length, true), extend: false);
     }
 
     /// <summary>
@@ -118,5 +159,7 @@ public sealed class TextEditState
     {
         SelectionAnchor = 0;
         CursorPosition = Text.Length;
+        AnchorTrailing = false;
+        CaretTrailing = true;
     }
 }

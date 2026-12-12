@@ -1,0 +1,3 @@
+@const slice-fill = #28364e;
+@const slice-outline = #73aaeb;
+@const slice-detail = #ebb95a;

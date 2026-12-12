@@ -247,6 +247,36 @@ public class TypographyTests
     }
 
     [Fact]
+    public void ArabicLayoutUsesContextualRightToLeftShaping()
+    {
+        const string text = "سلام";
+        var font = Font.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "LocalText-Arabic.ttf"));
+        using var harness = new FrameHarness();
+        harness.Gui.TextShaper = ComplexTextShaper.Instance;
+        TextLayout? layout = null;
+        harness.Frame(gui => layout = gui.LayoutText(text, size: 20, font: font));
+
+        var expected = ComplexTextShaper.Instance.Shape(font.Resized(20), text, 0, text.Length, true,
+            TextRunDirection.RightToLeft);
+        var glyphs = Assert.Single(layout!.Runs, static run => run.Glyphs is not null).Glyphs!;
+        Assert.Equal(expected.Glyphs, glyphs.Ids);
+        Assert.True(layout.CaretBounds(0).X > layout.CaretBounds(text.Length).X);
+    }
+
+    [Fact]
+    public void ComplexShaperHonoursExplicitRunDirection()
+    {
+        const string text = "ABC";
+        var shaper = ComplexTextShaper.Instance;
+        var left = shaper.Shape(Roboto, text, 0, text.Length, false, TextRunDirection.LeftToRight);
+        var right = shaper.Shape(Roboto, text, 0, text.Length, false, TextRunDirection.RightToLeft);
+
+        Assert.Equal(new[] { 0, 1, 2 }, left.Clusters);
+        Assert.Equal(new[] { 2, 1, 0 }, right.Clusters);
+        Assert.Equal(left.Glyphs, right.Glyphs.Reverse());
+    }
+
+    [Fact]
     public void ComplexShaperAgreesOnSimpleTextAndHonoursKerning()
     {
         var basic = Layout("Hello", new TextLayoutOptions());

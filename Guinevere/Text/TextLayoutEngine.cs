@@ -49,6 +49,9 @@ static partial class TextLayoutEngine
         string _display = "";
         float[] _advance = [];
         float[] _prefix = [];
+        byte[]? _levels;
+        byte[]? _paragraphLevels;
+        bool _reshapeLines;
 
         internal TextLayout Run()
         {
@@ -59,12 +62,15 @@ static partial class TextLayoutEngine
             }
 
             _display = DisplayText();
+            _reshapeLines = NeedsLineReshape(_display);
+            ResolveDirections();
             _advance = Scratch.Sized(ref scratch.Advance, _text.Length);
             for (var i = 0; i < _ranges.Length; i++)
             {
                 AppendPieces(i);
             }
 
+            _reshapeLines |= request.Shaper is not BasicTextShaper && HasMultiGraphemeClusters();
             _prefix = Prefix();
             var ranges = WrappedTextLayout.WrapRanges(_text, request.MaxWidth, Measure, _options, scratch.Lines);
             return Lay(ranges);
@@ -169,7 +175,7 @@ static partial class TextLayoutEngine
             var spacing = Spacing(index);
             foreach (var fontRange in fontRanges)
             {
-                _pieces.Add(Shape(fontRange, index, spacing));
+                AppendDirectionalPieces(fontRange, index, spacing);
             }
         }
 
@@ -181,12 +187,24 @@ static partial class TextLayoutEngine
             }
 
             var missing = range.Missing && _options.MissingGlyph is { Length: > 0 };
-            var shaped = missing
-                ? Placeholders(range)
-                : request.Shaper.Shape(range.Font, _display, range.Start, range.End - range.Start, spacing.Kerning);
-            AddAdvances(range.Start, shaped, spacing);
+            var shaped = missing ? Placeholders(range) : ShapeRun(range, spacing.Kerning);
+            AddShapedAdvances(_advance, 0, range.Start, range.End, shaped, spacing);
             return new Piece(range.Start, range.End, range.Font, index, missing ? PieceKind.Missing : PieceKind.Text,
                 shaped);
+        }
+
+        ShapedText ShapeRun(FontRange range, bool kerning)
+        {
+            var length = range.End - range.Start;
+            var rtl = IsRtl(range.Start);
+            return request.Shaper switch
+            {
+                IDirectionalTextShaper directional => directional.Shape(range.Font, _display, range.Start, length,
+                    kerning, rtl ? TextRunDirection.RightToLeft : TextRunDirection.LeftToRight),
+                BasicTextShaper when rtl => BasicTextShaper.Shape(range.Font, _display, range.Start, length,
+                    kerning, mirror: true),
+                _ => request.Shaper.Shape(range.Font, _display, range.Start, length, kerning),
+            };
         }
 
         /// <summary>The missing-glyph placeholder shaped once per unrenderable character.</summary>
@@ -212,30 +230,46 @@ static partial class TextLayoutEngine
             return new ShapedText([.. glyphs], [.. advances], [.. clusters]);
         }
 
-        /// <summary>Adds glyph advances to their source characters, with letter and word spacing.</summary>
-        void AddAdvances(int start, ShapedText shaped, RangeSpacing spacing)
+        /// <summary>Measures a candidate with whole-run advances or exact line-scoped shapes when needed.</summary>
+        float Measure(int start, int end, string suffix)
         {
-            var previousCluster = -1;
-            for (var g = 0; g < shaped.Glyphs.Length; g++)
+            if (!_reshapeLines)
             {
-                var offset = start + shaped.Clusters[g];
-                if (char.IsControl(_display[offset]))
+                var fastWidth = LineX(start, end);
+                if (suffix.Length > 0)
                 {
-                    continue;
+                    foreach (var marker in MarkerRuns(suffix, end))
+                    {
+                        fastWidth += Sum(marker.Shaped.Advances);
+                    }
                 }
 
-                _advance[offset] += shaped.Advances[g];
-                if (shaped.Clusters[g] == previousCluster)
-                {
-                    continue;
-                }
-
-                previousCluster = shaped.Clusters[g];
-                _advance[offset] += spacing.Letter + (_display[offset] is ' ' or ' ' ? spacing.Word : 0f);
+                return fastWidth;
             }
+
+            var pieces = ShapeLine(start, end);
+            var advances = LineAdvances(start, end, pieces);
+            var x = Indent(start);
+            for (var offset = start; offset < end; offset++)
+            {
+                x = _text[offset] == '\t' ? NextTabStop(x) : x + advances[offset - start];
+            }
+
+            var width = x;
+            if (suffix.Length == 0)
+            {
+                return width;
+            }
+
+            foreach (var marker in MarkerRuns(suffix, end))
+            {
+                width += Sum(marker.Shaped.Advances);
+            }
+
+            return width;
         }
 
-        /// <summary>Running advance sums, so any tab-free range measures in constant time.</summary>
+        /// <summary>Running advance sums keep ordinary wrapping constant-time; tabs use their own stops.</summary>
         float[] Prefix()
         {
             var prefix = Scratch.Sized(ref scratch.Prefix, _text.Length + 1);
@@ -251,31 +285,24 @@ static partial class TextLayoutEngine
             return prefix;
         }
 
-        float Measure(int start, int end, string suffix)
+        float LineX(int start, int end)
         {
-            var width = LineX(start, end);
-            if (suffix.Length == 0)
+            var x = Indent(start);
+            var tab = _tabs.BinarySearch(start);
+            tab = tab < 0 ? ~tab : tab;
+            if (tab >= _tabs.Count || _tabs[tab] >= end)
             {
-                return width;
+                return x + _prefix[end] - _prefix[start];
             }
 
-            foreach (var marker in MarkerRuns(suffix, end))
+            var from = start;
+            for (; tab < _tabs.Count && _tabs[tab] < end; tab++)
             {
-                width += Sum(marker.Shaped.Advances);
+                x = NextTabStop(x + _prefix[_tabs[tab]] - _prefix[from]);
+                from = _tabs[tab] + 1;
             }
 
-            return width;
-        }
-
-        static float Sum(float[] values)
-        {
-            var total = 0f;
-            foreach (var value in values)
-            {
-                total += value;
-            }
-
-            return total;
+            return x + _prefix[end] - _prefix[from];
         }
 
         int RangeAt(int offset)

@@ -3,13 +3,13 @@ namespace Guinevere;
 /// <summary>How text is broken when a width is supplied.</summary>
 public enum TextWrapMode
 {
-    /// <summary>Only explicit newlines break lines.</summary>
+    /// <summary>Only mandatory Unicode line separators break lines.</summary>
     None,
-    /// <summary>Break at spaces; long words may exceed the width.</summary>
+    /// <summary>Break at Unicode line-break opportunities. Unbreakable text can exceed the width.</summary>
     Word,
     /// <summary>Break at Unicode text-element boundaries.</summary>
     Character,
-    /// <summary>Break at spaces, then split words wider than the width.</summary>
+    /// <summary>Use Unicode line breaks and split over-wide text at grapheme boundaries.</summary>
     WordThenCharacter
 }
 
@@ -26,7 +26,21 @@ public enum TextCase
     Capitalize
 }
 
+/// <summary>The base direction used to resolve a paragraph.</summary>
+public enum TextDirection
+{
+    /// <summary>Use the first strong character, defaulting to left to right.</summary>
+    Auto,
+    /// <summary>Resolve the paragraph from left to right.</summary>
+    LeftToRight,
+    /// <summary>Resolve the paragraph from right to left.</summary>
+    RightToLeft,
+}
+
 /// <summary>Display layout options shared by measurement and drawing.</summary>
+/// <remarks>
+/// Alignment uses the physical start and end edges. Direction and source text both participate in cache identity.
+/// </remarks>
 public sealed record TextLayoutOptions
 {
     /// <summary>Wrap width that wraps text to the width layout gives its node, reflowing in the same frame.</summary>
@@ -34,6 +48,8 @@ public sealed record TextLayoutOptions
 
     /// <summary>Wrapping behavior when a positive width is supplied.</summary>
     public TextWrapMode WrapMode { get; init; } = TextWrapMode.Word;
+    /// <summary>Base direction of each paragraph.</summary>
+    public TextDirection Direction { get; init; }
     /// <summary>Line box height as a multiple of font size.</summary>
     public float LineHeight { get; init; } = 1.2f;
     /// <summary>Maximum number of visible lines; zero means unlimited.</summary>
@@ -73,6 +89,7 @@ public sealed record TextLayoutOptions
         // Hashing the scalar tuple would box its nested rest tuple on every cache lookup.
         var hash = new HashCode();
         hash.Add(WrapMode);
+        hash.Add(Direction);
         hash.Add(LineHeight);
         hash.Add(MaxLines);
         hash.Add(Ellipsis);
@@ -91,7 +108,7 @@ public sealed record TextLayoutOptions
     }
 
     /// <summary>Every option except the tab stop list, which compares by its elements.</summary>
-    (TextWrapMode, float, int, string, float, float, float, float, float, TextAlignment?, TextAlignment, TextCase,
-        bool, string?) Scalars() => (WrapMode, LineHeight, MaxLines, Ellipsis, LetterSpacing, WordSpacing, TabSize,
-        FirstLineIndent, HangingIndent, Alignment, LastLineAlignment, Case, Kerning, MissingGlyph);
+    (TextWrapMode, TextDirection, float, int, string, float, float, float, float, float, TextAlignment?, TextAlignment,
+        TextCase, bool, string?) Scalars() => (WrapMode, Direction, LineHeight, MaxLines, Ellipsis, LetterSpacing,
+        WordSpacing, TabSize, FirstLineIndent, HangingIndent, Alignment, LastLineAlignment, Case, Kerning, MissingGlyph);
 }

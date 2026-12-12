@@ -11,15 +11,21 @@ public partial class Gui
         var held = interaction.OnHold();
         if (held)
         {
-            var at = layout.OffsetAt(LocalPointer(node) - origin);
+            var caret = layout.CaretAt(LocalPointer(node) - origin);
             if (interaction.OnClick(out var clicks))
             {
                 RequestFocus(node.Id, FocusReason.Mouse);
-                StartTextSelection(state, text, at, clicks);
+                var clicked = clicks == 2 ? layout.ElementOffsetAt(LocalPointer(node) - origin) : caret.Offset;
+                StartTextSelection(state, text, clicked, clicks);
+                if (clicks == 1)
+                {
+                    state.MoveTo(caret, Input.IsKeyDown(KeyboardKey.LeftShift)
+                        || Input.IsKeyDown(KeyboardKey.RightShift));
+                }
             }
             else if (state.IsSelecting)
             {
-                state.MoveTo(at, extend: true);
+                state.MoveTo(caret, extend: true);
             }
         }
         else
@@ -30,7 +36,7 @@ public partial class Gui
         state.IsFocused = HasFocus(node.Id);
         if (state.IsFocused)
         {
-            HandleTextSelectionKeys(state);
+            HandleTextSelectionKeys(state, layout);
         }
 
         return state;
@@ -53,7 +59,7 @@ public partial class Gui
         state.IsSelecting = clicks == 1;
     }
 
-    void HandleTextSelectionKeys(TextEditState state)
+    void HandleTextSelectionKeys(TextEditState state, TextLayout layout)
     {
         if (HandleTextSelectionClipboard(state))
         {
@@ -71,7 +77,7 @@ public partial class Gui
         }
         else
         {
-            HandleTextSelectionArrow(state, extend);
+            HandleTextSelectionArrow(state, extend, layout);
         }
     }
 
@@ -99,15 +105,28 @@ public partial class Gui
         return true;
     }
 
-    void HandleTextSelectionArrow(TextEditState state, bool extend)
+    void HandleTextSelectionArrow(TextEditState state, bool extend, TextLayout layout)
     {
-        if (Input.IsKeyPressed(KeyboardKey.Left))
+        var right = Input.IsKeyPressed(KeyboardKey.Right);
+        if (!right && !Input.IsKeyPressed(KeyboardKey.Left))
         {
-            state.MoveTo(!extend && state.HasSelection ? state.SelectionStart : state.CursorPosition - 1, extend);
+            return;
         }
-        else if (Input.IsKeyPressed(KeyboardKey.Right))
+
+        var word = Input.IsKeyDown(KeyboardKey.LeftControl) || Input.IsKeyDown(KeyboardKey.RightControl);
+        if (word)
         {
-            state.MoveTo(!extend && state.HasSelection ? state.SelectionEnd : state.CursorPosition + 1, extend);
+            TextEditor.MoveVisualWord(layout, state, right, extend);
+            return;
+        }
+
+        if (!extend && state.HasSelection)
+        {
+            state.MoveTo(TextEditor.VisualSelectionEdge(layout, state, right), false);
+        }
+        else
+        {
+            TextEditor.MoveVisual(layout, state, right, extend);
         }
     }
 

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: localized text layout #49
+
 ## [7.4.0] - 2026-12-09
 
 - Added: stylesheet axis colors for vectors

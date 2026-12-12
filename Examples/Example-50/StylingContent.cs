@@ -7,75 +7,7 @@ public abstract partial class Program
     /// <summary>The <c>small</c> button class, sized by the sheet below rather than by a parameter.</summary>
     static readonly string[] SmallClass = ["small"];
 
-    const string Style = """
-                         // button sizes for the whole example
-                         button.small { font-size = 12; }
-                         button.large { font-size = 18; }
-
-                         // tokens
-                         $bg        = #12151d;
-                         $card      = #202634;
-                         $btn       = #ff0000;
-                         $btn-hover = #00ff00;
-                         $btn-down  = #0000ff;
-                         $tile-edge = #556080;
-                         $phosphor  = #a8ffd0;
-
-                         #primary { background-color = $btn-hover; border-width = 0; }
-
-                         .visuals { color = #eceef3; font-size = 14; }
-                         .tile {
-                             width = 120;
-                             height = 64;
-                             align-items = center;
-                             justify-content = center;
-                             background-color = #2c3446;
-                             border-radius = 8;
-                             cursor = pointer;
-                         }
-                         .tile:hover   { outline = 2px solid #88c0d0; outline-offset = 2; }
-                         #corners      { border-radius = 18 0 18 0; }
-                         #gradient     { background = linear-gradient(135deg, #5e81ac, #b48ead); }
-                         #shadow       { box-shadow = 0 6px 14px #000000aa, inset 0 1px 0 #ffffff33; }
-                         #faded        { opacity = 0.5; }
-                         #bold         { font-weight = bold; font-style = italic; color = #ebcb8b; font-size = 16; }
-                         #phosphor {
-                             color = $phosphor;
-                             font-family = monospace;
-                             font-size = 14;
-                             text-shadow = 0 0 2px #a8ffd0, 0 0 7px #32e878, 0 0 14px #08783d;
-                         }
-                         button.phosphor-button {
-                             color = $phosphor;
-                             font-family = monospace;
-                             font-size = 14;
-                             background-color = #10251a;
-                             border-width = 1;
-                             border-color = #32e878;
-                             text-shadow = 0 0 2px #a8ffd0, 0 0 7px #32e878, 0 0 14px #08783d;
-                         }
-
-                         #win95 { background-image = url("win95.png"); border-radius = 0; color = #000000; }
-                         #luna { background-image = url("luna.png"); background-size = auto 100%; background-repeat = repeat-x; }
-                         #aqua { background-image = url("aqua.png"); color = #102030; }
-                         #crt { background-color = #10251a; background-image = url("scanlines.png"); color = $phosphor; }
-                         #sliced { background-image = url("panel.png"); background-slice = 8; }
-
-                         #root {
-                             flex-direction = column;
-                             gap = 16;
-                             padding = 32;
-                             background-color = $bg;
-                         }
-
-                         .card {
-                             flex-direction = column;
-                             gap = 12;
-                             padding = 18;
-                             background-color = $card;
-                             border-radius = 10;
-                         }
-                         """;
+    static readonly string Style = ReadGallerySheet("StylingContent.pss");
 
     /// <summary>The styling page's sheet, parsed once; its rules' source lines drive the highlight below.</summary>
     public static readonly StyleSheet StylingSheet = StyleSheet.Parse(Style, new StyleSheetOptions
@@ -110,7 +42,7 @@ public abstract partial class Program
         using (gui.StyledNode("VisualElement", id: "root").Expand().Enter())
         {
             gui.ScrollY();
-            gui.DrawText("PSS-styled widgets", 24, Color.FromArgb(255, 236, 238, 243));
+            gui.DrawText("PSS-styled widgets", 24, Token(gui, "text"));
 
             using (gui.Node().Expand().Direction(Axis.Horizontal).Gap(10).Enter())
             {
@@ -146,11 +78,11 @@ public abstract partial class Program
         var caption = _hovered is { } target
             ? $"Rules used by {target.Type}{(target.Id is null ? "" : "#" + target.Id)}.{string.Join('.', target.Classes)}:hover"
             : "Hover a .btn or a tile to highlight the rules it uses.";
-        gui.DrawText(caption, 13, Color.FromArgb(255, 154, 160, 166));
+        gui.DrawText(caption, 13, Token(gui, "text-dim"));
 
         using (gui.Node().Expand().Padding(6).Enter())
         {
-            gui.DrawBackgroundRect(Color.FromArgb(255, 20, 23, 31), 6);
+            gui.DrawBackgroundRect(Token(gui, "surface"), 6);
             gui.ScrollContainer(scrollY: true);
             var lines = Style.Split('\n');
             ScrollToFirst(gui, used, lines.Length);
@@ -161,11 +93,11 @@ public abstract partial class Program
                     var hit = used.Contains(i + 1);
                     if (hit)
                     {
-                        gui.DrawBackgroundRect(Color.FromArgb(90, 136, 192, 208), 2);
+                        gui.DrawBackgroundRect(Token(gui, "selected"), 2);
                     }
 
                     gui.DrawText($"{i + 1,3}  {lines[i]}", 12,
-                        hit ? Color.White : Color.FromArgb(255, 154, 160, 166), centerInRect: false);
+                        Token(gui, hit ? "text" : "text-dim"), centerInRect: false);
                 }
             }
         }

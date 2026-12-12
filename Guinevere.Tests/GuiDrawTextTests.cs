@@ -129,6 +129,26 @@ public class GuiDrawTextTests
         Assert.Equal(text, State().Text);
     }
 
+    [Fact]
+    public void SelectableLabelExtendsToTheFirstJapaneseDictionaryBoundary()
+    {
+        using var harness = new FrameHarness();
+        static void Draw(Gui gui) => gui.DrawText("今日は晴れです", selectable: true);
+
+        harness.Frame(Draw);
+        harness.Click(Draw, new Vector2(1, 5));
+        harness.Input.PressKey(KeyboardKey.LeftControl);
+        harness.Input.PressKey(KeyboardKey.LeftShift);
+        harness.Input.PressKey(KeyboardKey.Right);
+        harness.Frame(Draw);
+        harness.Input.ReleaseKey(KeyboardKey.Right);
+        harness.Input.ReleaseKey(KeyboardKey.LeftShift);
+        harness.Input.PressKey(KeyboardKey.C);
+        harness.Frame(Draw);
+
+        Assert.Equal("今日", harness.Input.GetClipboardText());
+    }
+
     /// <summary>A buffered text laid out to the fill width reflows exactly as the string does.</summary>
     [Fact]
     public void FillWidthSpanTextLaysOutLikeTheString()

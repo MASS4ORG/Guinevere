@@ -89,6 +89,63 @@ public class TextLayoutOptionsTests
     }
 
     [Fact]
+    public void CjkWrapUsesUnicodeBreaksAndKeepsOriginalUtf16Offsets()
+    {
+        const string text = "你好世界";
+        var lines = WrappedTextLayout.Wrap(text, 2f, Measure);
+
+        Assert.Equal(["你好", "世界"], lines.Select(static line => line.Text));
+        Assert.Equal([0, 2], lines.Select(static line => line.Start));
+    }
+
+    [Fact]
+    public void WordWrapUsesAsciiHyphenBreaks()
+    {
+        var lines = WrappedTextLayout.Wrap("abc-def", 4f, Measure);
+
+        Assert.Equal(["abc-", "def"], lines.Select(static line => line.Text));
+    }
+
+    [Fact]
+    public void HardLineSeparatorsKeepTheFollowingSourceOffsets()
+    {
+        var lines = WrappedTextLayout.Wrap("甲\r\n乙\u2028丙", 10f, Measure);
+
+        Assert.Equal(["甲", "乙", "丙"], lines.Select(static line => line.Text));
+        Assert.Equal([0, 3, 5], lines.Select(static line => line.Start));
+    }
+
+    [Fact]
+    public void TruncationKeepsCombiningSequencesTogether()
+    {
+        var options = new TextLayoutOptions { MaxLines = 1, Ellipsis = "…" };
+        var lines = WrappedTextLayout.Wrap("a\u0301b c", 2f, static text => text.Length, options);
+
+        Assert.Equal("…", Assert.Single(lines).Text);
+    }
+
+    [Fact]
+    public void CjkLineBreakDoesNotStartALineWithProhibitedPunctuation()
+    {
+        const string text = "甲，乙";
+        var lines = WrappedTextLayout.Wrap(text, 1f, Measure);
+
+        Assert.Equal(["甲，", "乙"], lines.Select(static line => line.Text));
+        Assert.Equal([0, 2], lines.Select(static line => line.Start));
+    }
+
+    [Fact]
+    public void CjkWrapDoesNotSplitCombiningOrSupplementaryGraphemes()
+    {
+        const string text = "か\u3099🙂語";
+        var lines = WrappedTextLayout.Wrap(text, 1f, Measure,
+            new TextLayoutOptions { WrapMode = TextWrapMode.Character });
+
+        Assert.Equal(["か\u3099", "🙂", "語"], lines.Select(static line => line.Text));
+        Assert.Equal([0, 2, 4], lines.Select(static line => line.Start));
+    }
+
+    [Fact]
     public void InvalidOptionsThrow()
     {
         Assert.Throws<ArgumentOutOfRangeException>(static () =>

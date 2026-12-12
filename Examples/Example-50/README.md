@@ -2,6 +2,8 @@
 
 The gallery is a reusable content library (`Example-50`) hung on the docking system: each widget group is a dock panel you can split, tab, reorder, tear off or close. Four thin hosts open it on each windowing integration — `Example-50-OpenGL-Raylib`, `Example-50-OpenGL-OpenTK`, `Example-50-OpenGL-SilkNet`, `Example-50-Vulkan-SilkNet`.
 
+Run the Silk.NET host with `dotnet run --project Examples/Example-50-OpenGL-SilkNet -c Release -f net11.0`.
+
 ## Features
 
 ### Docking
@@ -18,6 +20,7 @@ floating window. Drag a splitter to resize, and use the **✕** on a tab to clos
 - **Selection** (center): checkbox, toggle, dropdown, searchable multi-selection with removable chips, automatic enum flag checkboxes, enum buttons and previous/next enum paging, plus the color pickers and the system-appearance readout.
 - **Text Inputs** (right dock): text fields, password fields, text areas, a right-aligned numeric field and
   clicking-to-focus; shows both the ref-based and returning APIs for each.
+  Scroll to **Localization** for Japanese and Chinese wrapping, dictionary word selection, Korean jamo, and mixed Arabic, Hebrew and Latin editing. The included fonts are sample subsets, not production fonts. Applications must register fonts that cover the languages they support.
 - **Navigation** (center): a breadcrumb trail, a closable tab bar (middle-click a tab or use its "×"), pill
   tabs, vertical tabs, a **menu bar** (dropdown menus with submenus, separators, disabled items,
   shortcut labels and checkable items), and a virtualised **tree view** with a selection-following

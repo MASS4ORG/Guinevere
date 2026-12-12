@@ -1,4 +1,5 @@
 using System.Globalization;
+using Meziantou.Framework;
 
 namespace Guinevere;
 
@@ -89,15 +90,15 @@ public static class WrappedTextLayout
         var paragraphStart = 0;
         while (true)
         {
-            var newline = text.IndexOf('\n', paragraphStart);
-            var paragraphEnd = newline < 0 ? text.Length : newline;
+            var separator = text.AsSpan(paragraphStart).IndexOfAny(UnicodeTextBoundaries.LineSeparators);
+            var paragraphEnd = separator < 0 ? text.Length : paragraphStart + separator;
             AppendLines(lines, text, paragraphStart, paragraphEnd, measure, maxWidth, mode);
-            if (newline < 0)
+            if (separator < 0)
             {
                 break;
             }
 
-            paragraphStart = newline + 1;
+            paragraphStart = UnicodeTextBoundaries.AfterSeparator(text, paragraphEnd);
         }
 
         if (mode == TextWrapMode.WordThenCharacter)
@@ -190,14 +191,12 @@ public static class WrappedTextLayout
         var end = line.End;
         while (marker.Length > 0 && measure(end, end, marker) > maxWidth)
         {
-            marker = marker[..^1];
+            marker = marker[..UnicodeTextBoundaries.AdjacentGrapheme(marker, marker.Length, forward: false)];
         }
 
         while (end > line.Start && measure(line.Start, end, marker) > maxWidth)
         {
-            // Never split a surrogate pair, so the truncated line still draws its last full character.
-            end -= end - 2 >= line.Start && char.IsLowSurrogate(text[end - 1])
-                && char.IsHighSurrogate(text[end - 2]) ? 2 : 1;
+            end = Math.Max(line.Start, UnicodeTextBoundaries.AdjacentGrapheme(text, end, forward: false));
         }
 
         return line with { End = end, Marker = marker };
@@ -206,77 +205,33 @@ public static class WrappedTextLayout
     static void AppendParagraph(List<LineRange> lines, string text, int paragraphStart, int paragraphEnd,
         RangeMeasure measure, float maxWidth)
     {
-        if (paragraphStart == paragraphEnd)
+        var paragraph = text.AsSpan(paragraphStart, paragraphEnd - paragraphStart);
+        var content = paragraph.TrimStart(' ');
+        if (content.IsEmpty)
         {
             lines.Add(new LineRange(paragraphStart, paragraphStart, ""));
             return;
         }
 
-        var added = lines.Count;
-        var currentStart = paragraphStart;
-        var currentEnd = paragraphStart;
-        var wordStart = paragraphStart;
-        while (true)
+        var start = paragraphEnd - content.Length;
+        var lineStart = start;
+        var nextLineStart = start;
+        var lineEnd = start;
+        foreach (var lineBreak in Unicode.EnumerateLineBreaks(content))
         {
-            var space = text.IndexOf(' ', wordStart, paragraphEnd - wordStart);
-            var wordEnd = space < 0 ? paragraphEnd : space;
-            AppendWord(lines, measure, maxWidth, wordStart, wordEnd, ref currentStart, ref currentEnd);
-            if (space < 0)
+            var next = start + lineBreak.Index;
+            var end = start + content[..lineBreak.Index].TrimEnd(' ').Length;
+            if (lineEnd > lineStart && measure(lineStart, end, "") > maxWidth)
             {
-                break;
+                lines.Add(new LineRange(lineStart, lineEnd, ""));
+                lineStart = nextLineStart;
             }
 
-            wordStart = space + 1;
+            lineEnd = end;
+            nextLineStart = next;
         }
 
-        if (currentEnd > currentStart)
-        {
-            lines.Add(new LineRange(currentStart, currentEnd, ""));
-        }
-
-        // A paragraph of only spaces still occupies a line.
-        if (lines.Count == added)
-        {
-            lines.Add(new LineRange(paragraphStart, paragraphStart, ""));
-        }
-    }
-
-    static void AppendWord(List<LineRange> lines, RangeMeasure measure, float maxWidth, int wordStart, int wordEnd,
-        ref int currentStart, ref int currentEnd)
-    {
-        if (currentEnd == currentStart)
-        {
-            if (measure(wordStart, wordEnd, "") <= maxWidth)
-            {
-                currentStart = wordStart;
-                currentEnd = wordEnd;
-            }
-            else
-            {
-                // A single word wider than the pane still gets a line of its own.
-                lines.Add(new LineRange(wordStart, wordEnd, ""));
-            }
-
-            return;
-        }
-
-        if (measure(currentStart, wordEnd, "") <= maxWidth)
-        {
-            currentEnd = wordEnd;
-            return;
-        }
-
-        lines.Add(new LineRange(currentStart, currentEnd, ""));
-        if (measure(wordStart, wordEnd, "") <= maxWidth)
-        {
-            currentStart = wordStart;
-            currentEnd = wordEnd;
-        }
-        else
-        {
-            currentStart = currentEnd = wordEnd;
-            lines.Add(new LineRange(wordStart, wordEnd, ""));
-        }
+        lines.Add(new LineRange(lineStart, lineEnd, ""));
     }
 
     /// <summary>The character offset nearest a point on one wrapped line.</summary>

@@ -102,14 +102,14 @@ public abstract partial class Program
 
             using (gui.Node().Expand().Enter())
             {
-                gui.SetStyleToken("accent", Hsb(fraction * 240f));
+                gui.SetStyleToken("accent", Token(gui, "accent"));
                 gui.ProgressBar(fraction).Height(10);
             }
 
             using (gui.Node().ExpandWidth().Enter())
             {
-                gui.SetStyleToken("divider", Color.FromArgb(255, 224, 224, 224));
-                gui.SetStyleToken("accent", Color.FromArgb(255, 76, 175, 80));
+                gui.SetStyleToken("divider", Token(gui, "divider"));
+                gui.SetStyleToken("accent", Token(gui, "positive"));
                 gui.ProgressBar(null).Height(14);
             }
         }
