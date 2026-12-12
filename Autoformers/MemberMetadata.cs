@@ -20,8 +20,8 @@ public sealed class MemberMetadata
         Label = GetAttribute<LabelTextAttribute>()?.Text ?? FormField.Humanize(member.Name);
         Visibility = Select(attribute => attribute is ShowAttribute or HideAttribute or ShowIfAttribute or HideIfAttribute);
         Layout = Select(attribute => attribute is SetOrderAttribute or ExpandAttribute);
-        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute or EnableIfAttribute
-            or DisableIfAttribute);
+        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute or MinValueAttribute
+            or EnableIfAttribute or DisableIfAttribute or ValidateInputAttribute);
         RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
             or ProgressBarAttribute or InfoBoxAttribute or PropertySpaceAttribute);
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;

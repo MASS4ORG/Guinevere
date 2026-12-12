@@ -43,6 +43,17 @@ public sealed class FormRenderContext
         return _fieldPassStates.TryGetValue(id, out var state) ? state.Visible : field.IsVisible;
     }
 
+    internal IReadOnlyList<string> ValidationMessages(string id, FormField field, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            CapturePassOne(id, field);
+        }
+
+        return _fieldPassStates.TryGetValue(id, out var state) ? state.ValidationMessages : [];
+    }
+
     internal bool IsReadOnly(string id, FormField field, Pass pass)
     {
         TrackPass(pass);
@@ -67,8 +78,13 @@ public sealed class FormRenderContext
 
     void CapturePassOne(string id, FormField field)
     {
-        _fieldPassStates[id] = new FieldPassState(field.IsVisible, field.IsReadOnly);
+        if (!_fieldPassStates.ContainsKey(id))
+        {
+            var visible = field.IsVisible;
+            _fieldPassStates[id] = new FieldPassState(visible, field.IsReadOnly,
+                visible ? field.ValidationMessages().ToArray() : []);
+        }
     }
 
-    readonly record struct FieldPassState(bool Visible, bool ReadOnly);
+    readonly record struct FieldPassState(bool Visible, bool ReadOnly, IReadOnlyList<string> ValidationMessages);
 }

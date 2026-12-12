@@ -9,6 +9,8 @@ public sealed partial class FormField
         : this(source.Name, valueType, source.Target, read, write, null, readOnly ?? source.IsReadOnly)
     {
         _metadata = source.Metadata;
+        _minimum = source._minimum;
+        _minimumFailure = source._minimumFailure;
         Label = label;
         Options = source.Options;
         CollectionMember = source.CollectionMember;

@@ -92,6 +92,47 @@ sealed class RequiredDrawer : IAttributeDrawer
         required.Message ?? $"{field.Label} is required";
 }
 
+/// <summary>Shows localized validation feedback below the field without rejecting its edits.</summary>
+sealed class ValidateInputDrawer : IAttributeDrawer
+{
+    internal static readonly ValidateInputDrawer Instance = new();
+
+    public int Order => 110;
+
+    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
+    {
+        using (gui.Node(-1, -1, $"{id}/validate-input").ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
+        {
+            next();
+            var messages = context.ValidationMessages(id, field, gui.Pass);
+            if (messages.Count == 0)
+            {
+                return;
+            }
+
+            var style = new FormStyle(gui);
+            var negative = ExcaliburStyles.TokenColor(gui, "negative");
+            for (var index = 0; index < messages.Count; index++)
+            {
+                using (gui.Node(-1, style.RowHeight, $"{id}/validate-input/error/{index}")
+                           .ExpandWidth().Padding(0f, 6f, 0f, 6f).AlignContentY(0.5f).Enter())
+                {
+                    if (gui.Pass == Pass.Pass2Render)
+                    {
+                        gui.DrawBackgroundRect(Color.FromArgb(40, negative.R, negative.G, negative.B), 3f);
+                    }
+
+                    gui.DrawText(Message(messages[index], context), style.FontSize,
+                        negative, centerInRect: false);
+                }
+            }
+        }
+    }
+
+    internal static string Message(string message, FormRenderContext context) =>
+        context.Translate?.Invoke(message) ?? message;
+}
+
 /// <summary>
 /// Tints a <c>[GUIColor]</c> field: its text takes the color and its surfaces blend toward it. The tint is set on
 /// the field's style scope, so nested content inherits it.

@@ -130,8 +130,11 @@ public static class FormRenderer
             return;
         }
 
+        var firstValidation = attributes.OfType<ValidateInputAttribute>().FirstOrDefault();
         var chain = attributes
             .Select((attribute, index) => (attribute, index, drawer: context.Drawers.AttributeDrawer(attribute.GetType())))
+            .Where(entry => entry.attribute is not ValidateInputAttribute
+                || ReferenceEquals(entry.attribute, firstValidation))
             .Where(entry => entry.drawer is not null)
             .OrderBy(entry => entry.drawer!.Order)
             .ThenBy(entry => entry.index)

@@ -15,6 +15,9 @@ public enum FormFailureKind
     /// <summary>A runtime visibility or editing condition threw.</summary>
     Condition,
 
+    /// <summary>A named input validator could not be resolved or threw while running.</summary>
+    Validation,
+
     /// <summary>A presentation hint could not represent a field's declared value.</summary>
     Presentation,
 }

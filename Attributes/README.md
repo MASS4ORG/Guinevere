@@ -16,7 +16,9 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | `[SetOrder(priority)]` | Order members; lower priorities appear first. |
 | `[ReadOnly]` | Display a member without allowing edits. |
 | `[Range(min, max)]` | Constrain the numeric editor. |
+| `[MinValue(minimum)]` | Clamp writes to an inclusive minimum for numeric fields; integer fields round fractional minima up. If the effective minimum and `[Range]` leave no representable value, or the minimum exceeds the field type, the field fails closed and reports a validation failure. |
 | `[Required]`, `[Required("Message")]` | Display a missing-value message without blocking writes. |
+| `[ValidateInput(nameof(IsValid), "Message")]` | Display localized feedback while a named bool field/property, parameterless method or one-parameter method receiving the current value returns false. It never blocks writes; lookup/signature and invocation failures show diagnostics and go to the form failure reporter. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
 | `[InfoBox("Message", InfoBoxType.Warning)]` | Show a localized info, warning or error callout above a field. |
 | `[PropertySpace(before, after)]` | Add vertical space before or after a field. Both values are nonnegative pixel distances. |
@@ -31,6 +33,8 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | `[EnumLabel("Label")]` | Override an enum member's display name. |
 | `[EnumButtons]` | Display an enum field/property as one horizontal button group; flags toggle independently. |
 | `[EnumPaging]` | Add previous/next controls to the searchable enum dropdown. |
+| `[FilePath(".png", ".jpg")]` | Add a file picker filtered to the listed simple extensions; the path text remains editable. `[FilePath]` accepts any file. |
+| `[FolderPath]` | Add a folder picker beside an editable path. |
 
 Enum fields use searchable dropdowns by default; `[Flags]` is the standard .NET attribute that enables multiple selection. Selecting zero clears a flag value, while paging replaces its full value. `[EnumButtons]` takes precedence over `[EnumPaging]` if both are present. Labels use member names unless overridden; enum aliases share one numeric choice. Enum member visibility, icons and obsolete diagnostics are not currently implemented. See the [enum examples](../Autoformers.Excalibur/README.md#enum-fields).
 

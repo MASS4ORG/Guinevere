@@ -34,7 +34,8 @@ sealed class PathDrawer : IAttributeDrawer
                 {
                     var mode = attribute is FolderPathAttribute ? FileDialogMode.SelectFolder : FileDialogMode.OpenFile;
                     var start = field.GetValue() as string;
-                    gui.Post(() => dialog.Open(Request(field, mode, start)));
+                    var filter = attribute is FilePathAttribute filePath ? FileFilter(filePath) : null;
+                    gui.Post(() => dialog.Open(Request(field, mode, start, filter)));
                 }
             }
         }
@@ -45,16 +46,28 @@ sealed class PathDrawer : IAttributeDrawer
     internal static FileDialogState? State(Gui gui, string id) =>
         Dialogs.GetOrCreateValue(gui).GetValueOrDefault(id);
 
-    internal static FileDialogRequest Request(FormField field, FileDialogMode mode, string? start) => new()
-    {
-        Mode = mode,
-        StartPath = string.IsNullOrEmpty(start) ? null : start,
-        OnComplete = path =>
+    internal static FileDialogFilter? FileFilter(FilePathAttribute attribute) => attribute.Extensions.Length == 0
+        ? null
+        : FileDialogFilter.Of(string.IsNullOrWhiteSpace(attribute.FilterLabel) ? "Files" : attribute.FilterLabel,
+            attribute.Extensions);
+
+    internal static FileDialogRequest Request(FormField field, FileDialogMode mode, string? start,
+        FileDialogFilter? filter = null) => new()
         {
-            if (path is not null && !field.IsReadOnly)
+            Mode = mode,
+            StartPath = string.IsNullOrEmpty(start) ? null : start,
+            Filters = filter is null ? [] : [filter],
+            Validate = filter is null || mode != FileDialogMode.OpenFile
+            ? null
+            : path => filter.Matches(path)
+                ? null
+                : $"Choose a file with one of these extensions: {string.Join(", ", filter.Extensions)}.",
+            OnComplete = path =>
             {
-                field.SetValue(path);
-            }
-        },
-    };
+                if (path is not null && !field.IsReadOnly)
+                {
+                    field.SetValue(path);
+                }
+            },
+        };
 }

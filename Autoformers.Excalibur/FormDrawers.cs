@@ -179,6 +179,7 @@ public sealed class FormDrawers
         drawers.Add<ProgressBarAttribute>(ProgressBarDrawer.Instance);
         drawers.Add<TitleAttribute>(TitleDrawer.Instance);
         drawers.Add<RequiredAttribute>(RequiredDrawer.Instance);
+        drawers.Add<ValidateInputAttribute>(ValidateInputDrawer.Instance);
         drawers.Add<GuiColorAttribute>(GuiColorDrawer.Instance);
         drawers.Add<FilePathAttribute>(PathDrawer.Instance);
         drawers.Add<FolderPathAttribute>(PathDrawer.Instance);

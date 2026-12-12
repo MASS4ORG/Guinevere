@@ -84,7 +84,7 @@ public static class FormControls
         }
 
         var delta = (drag.FrameDelta.X - drag.FrameDelta.Y) * (IsIntegral(type) ? 1 : 0.01);
-        var (min, max) = field.Range ?? TypeRange(type);
+        var (min, max) = BuiltinDrawers.NumberBounds(field, TypeRange(type));
         foreach (var source in field.Sources)
         {
             var own = Convert.ToDouble(source.GetValue() ?? 0, CultureInfo.InvariantCulture);

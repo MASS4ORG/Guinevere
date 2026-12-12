@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Autoformers;
 
 /// <summary>
@@ -8,12 +10,16 @@ namespace Autoformers;
 public sealed partial class FormField
 {
     readonly MemberMetadata? _metadata;
+    readonly MinValueAttribute? _minimum;
+    readonly Exception? _minimumFailure;
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
     readonly bool _forcedReadOnly;
     Func<object, bool>? _visibilityCondition;
     Func<object, bool>? _enabledCondition;
+    List<(Func<object, object?, bool> IsValid, string Message)>? _validators;
+    List<string>? _validatorFailures;
 
     FormField(MemberMetadata metadata, object target, FormOptions options)
     {
@@ -26,6 +32,13 @@ public sealed partial class FormField
         Name = metadata.Member.Name;
         Label = metadata.Label;
         ValueType = metadata.ValueType;
+        _minimum = metadata.GetAttribute<MinValueAttribute>();
+        _minimumFailure = _minimum is null ? null : NumericMinimum.Incompatibility(ValueType, _minimum,
+            metadata.GetAttribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null);
+        if (_minimumFailure is { } minimumFailure)
+        {
+            options.Report(FormFailureKind.Validation, target, Name, minimumFailure);
+        }
 
         _read = () =>
         {
@@ -52,6 +65,8 @@ public sealed partial class FormField
         _write = write;
         _mutationNotifier = mutationNotifier;
         _forcedReadOnly = isReadOnly;
+        _minimum = null;
+        _minimumFailure = null;
 
         Target = target;
         Name = name;
@@ -107,7 +122,41 @@ public sealed partial class FormField
     /// </summary>
     /// <param name="value">The value to write.</param>
     /// <returns>True if the write succeeded.</returns>
-    public bool SetValue(object? value) => !IsReadOnly && _write(value);
+    public bool SetValue(object? value)
+    {
+        if (IsReadOnly || _minimumFailure is not null)
+        {
+            return false;
+        }
+
+        if (_minimum is null || value is null)
+        {
+            return _write(value);
+        }
+
+        var valueType = Nullable.GetUnderlyingType(ValueType) ?? ValueType;
+        if (value.GetType() != valueType)
+        {
+            try
+            {
+                value = Convert.ChangeType(value, valueType, CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return _write(value);
+            }
+        }
+
+        try
+        {
+            return _write(NumericMinimum.Clamp(value, ValueType, _minimum, Range));
+        }
+        catch (Exception ex)
+        {
+            Options.Report(FormFailureKind.Validation, Target, Name, ex);
+            return false;
+        }
+    }
 
     /// <summary>
     /// Reports that the value behind this field was changed in place, for types edited through their
@@ -116,7 +165,7 @@ public sealed partial class FormField
     public void Touch() => _mutationNotifier?.Invoke(Target);
 
     /// <summary>Whether the value refuses writes, from <c>[ReadOnly]</c>, a missing setter or a read-only form.</summary>
-    public bool IsReadOnly => _forcedReadOnly || _metadata?.IsReadOnly == true
+    public bool IsReadOnly => _forcedReadOnly || _metadata?.IsReadOnly == true || _minimumFailure is not null
         || Options.ReadOnly || IsReadOnlyByCondition()
         || _enabledCondition is not null && !EvaluateCondition(_enabledCondition)
         || _sources?.Any(static source => source.IsReadOnly) == true;
@@ -217,6 +266,20 @@ public sealed partial class FormField
                     break;
             }
         }
+
+        foreach (var attribute in metadata.GetAttributes<ValidateInputAttribute>())
+        {
+            var message = attribute.Message ?? $"{Label} is invalid";
+            if (!ValidatorResolver.TryBind(target.GetType(), attribute.ValidatorName, ValueType, out var isValid,
+                    out var failure))
+            {
+                options.Report(FormFailureKind.Validation, target, metadata.Member.Name, failure!);
+                (_validatorFailures ??= []).Add($"Validation unavailable for {Label}: {failure!.Message}");
+                continue;
+            }
+
+            (_validators ??= []).Add((isValid, message));
+        }
     }
 
     void AddInvalidCondition(ConditionAttribute attribute)
@@ -256,9 +319,50 @@ public sealed partial class FormField
         }
     }
 
+    internal IReadOnlyList<string> ValidationMessages()
+    {
+        if (_sources is { } sources)
+        {
+            return sources.SelectMany(static source => source.ValidationMessages()).Distinct(StringComparer.Ordinal).ToArray();
+        }
+
+        if (_validators is null && _validatorFailures is null)
+        {
+            return [];
+        }
+
+        List<string> messages = _validatorFailures is null ? [] : [.. _validatorFailures];
+        if (_validators is not null)
+        {
+            foreach (var (isValid, message) in _validators)
+            {
+                try
+                {
+                    if (!isValid(Target, GetValue()))
+                    {
+                        messages.Add(message);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Options.Report(FormFailureKind.Validation, Target, Name, ex);
+                    messages.Add($"Validation failed for {Label}: {ExceptionMessage(ex)}");
+                }
+            }
+        }
+
+        return messages.Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    static string ExceptionMessage(Exception exception) =>
+        exception is TargetInvocationException { InnerException: { } inner } ? inner.Message : exception.Message;
+
     /// <summary>The inclusive bounds from <c>[Range]</c>, or null when the value is unbounded.</summary>
     public (float Min, float Max)? Range =>
         Attribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null;
+
+    /// <summary>The inclusive minimum from <c>[MinValue]</c>, or null when no minimum is configured.</summary>
+    public double? Minimum => _minimum?.Minimum;
 
     /// <summary>Looks up an attribute on the member, for drawers that honour ranges, tooltips and such.</summary>
     /// <typeparam name="TAttribute">The attribute to find.</typeparam>

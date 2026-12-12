@@ -148,13 +148,25 @@ static class BuiltinDrawers
     static void DrawNumber(Gui gui, FormField field, Type type, string id)
     {
         var current = Convert.ToDouble(field.GetValue() ?? 0, CultureInfo.InvariantCulture);
-        var (min, max) = field.Range ?? (float.MinValue, float.MaxValue);
+        var (min, max) = NumberBounds(field, FormControls.TypeRange(type));
 
         if (FormControls.NumberEditor(gui, current, $"{id}/num", FormControls.IsIntegral(type), min, max,
                 out var edited, field.HasMixedValue))
         {
             field.SetValue(FormControls.ToNumber(edited, type));
         }
+    }
+
+    internal static (double Min, double Max) NumberBounds(FormField field,
+        (double Min, double Max)? defaultBounds = null)
+    {
+        var (min, max) = field.Range ?? defaultBounds ?? (float.MinValue, float.MaxValue);
+        if (field.Minimum is { } minimum)
+        {
+            min = Math.Max(min, minimum);
+        }
+
+        return (min, max);
     }
 
     /// <summary>A drawer over one value-drawing routine, laid out as a labelled row.</summary>
