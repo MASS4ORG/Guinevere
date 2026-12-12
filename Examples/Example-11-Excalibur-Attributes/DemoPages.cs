@@ -30,6 +30,10 @@ public static class DemoPages
         new("Essentials", "ReadOnly", "Shows a value without letting it change.", typeof(ReadOnlyDemo)),
         new("Essentials", "Required", "Shows an error while a value is missing; never blocks typing.", typeof(RequiredDemo)),
         new("Essentials", "Title", "A heading, subtitle and line above a member.", typeof(TitleDemo)),
+        new("Essentials", "InfoBox", "Shows localized information, warnings and errors above fields.",
+            typeof(InfoBoxDemo)),
+        new("Essentials", "PropertySpace", "Adds explicit vertical space around selected fields.",
+            typeof(PropertySpaceDemo)),
         new("Essentials", "Tooltip", "Explains a member when its row is hovered.", typeof(TooltipDemo)),
         new("Essentials", "HideLabel", "Lets the editor use the whole row.", typeof(HideLabelDemo)),
         new("Essentials", "LabelText", "Replaces a member's generated label.", typeof(LabelTextDemo)),
@@ -42,7 +46,6 @@ public static class DemoPages
         new("Misc", "EnumLabel", "Friendlier names for enum values.", typeof(EnumLabelDemo)),
         new("Numbers", "ProgressBar", "Displays numeric values against configured bounds.", typeof(ProgressBarDemo)),
 
-        new("Coming Soon", "InfoBox", "A note, warning or error box above a member."),
         new("Coming Soon", "OnValueChanged", "Calls a method whenever a member changes."),
         new("Coming Soon", "ValueDropdown", "Picks a value from a list the object supplies."),
         new("Coming Soon", "FoldoutGroup", "Groups members under a foldable heading."),

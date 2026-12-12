@@ -78,4 +78,26 @@ public class AttributeTests
         Assert.Equal("Enabled", new EnableIfAttribute("Enabled").MemberName);
         Assert.Equal("Disabled", new DisableIfAttribute("Disabled").MemberName);
     }
+
+    [Fact]
+    public void InfoBoxKeepsMessageAndSeverity()
+    {
+        var info = new InfoBoxAttribute("Helpful note");
+        var error = new InfoBoxAttribute("Invalid value", InfoBoxType.Error);
+
+        Assert.Equal(("Helpful note", InfoBoxType.Info), (info.Message, info.Type));
+        Assert.Equal(("Invalid value", InfoBoxType.Error), (error.Message, error.Type));
+    }
+
+    [Fact]
+    public void PropertySpaceKeepsAndValidatesPixelDistances()
+    {
+        var defaults = new PropertySpaceAttribute();
+        var custom = new PropertySpaceAttribute(8, 12);
+
+        Assert.Equal((0f, 0f), (defaults.SpaceBefore, defaults.SpaceAfter));
+        Assert.Equal((8f, 12f), (custom.SpaceBefore, custom.SpaceAfter));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(float.NaN));
+    }
 }

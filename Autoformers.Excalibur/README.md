@@ -16,6 +16,8 @@ gui.Form(FormBuilder.Build(settings), "settings", context);
   (`CompactHeight`, `CompactFontSize`) plus `FormLabelWidth`, `FormIndent`, `FormCaretOpen` and `FormCaretClosed`.
 - Drawing is single-threaded (the GUI thread); registration may happen from any thread.
 - `[ProgressBar(min, max)]` adds a scaled progress track under a numeric editor. Mixed selections show an indeterminate track; its fixed height keeps layout identical in both GUI passes.
+- `[InfoBox(message, type)]` adds an info, warning or error callout above its field. `FormRenderContext.Translate` translates the message.
+- `[PropertySpace(before, after)]` adds explicit pixel spacing around a field. Both arguments default to zero and must be finite and nonnegative.
 
 Depends on `MASS4.Guinevere`, `MASS4.Guinevere.Excalibur` and `Autoformers` only; never on Gaya or Turian.
 

@@ -23,7 +23,7 @@ public sealed class MemberMetadata
         Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute or EnableIfAttribute
             or DisableIfAttribute);
         RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
-            or ProgressBarAttribute);
+            or ProgressBarAttribute or InfoBoxAttribute or PropertySpaceAttribute);
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;
         IsReadOnly = GetAttribute<ReadOnlyAttribute>() is not null || !IsAssignable(member);
         IsVisible = IsShown(member);

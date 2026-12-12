@@ -18,6 +18,8 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | `[Range(min, max)]` | Constrain the numeric editor. |
 | `[Required]`, `[Required("Message")]` | Display a missing-value message without blocking writes. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
+| `[InfoBox("Message", InfoBoxType.Warning)]` | Show a localized info, warning or error callout above a field. |
+| `[PropertySpace(before, after)]` | Add vertical space before or after a field. Both values are nonnegative pixel distances. |
 | `[Tooltip("Help")]` | Add hover help. |
 | `[LabelText("Label")]` | Override a field or property's display label. |
 | `[ProgressBar(min, max)]` | Show a numeric value as a bar scaled between the supplied bounds. |

@@ -197,6 +197,46 @@ public class FormRendererTests
     }
 
     [Fact]
+    public void PropertySpaceAddsStableBeforeAndAfterLayoutNodes()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var target = new SpacedSettings();
+        var field = Field(target, nameof(SpacedSettings.First));
+        void Draw(Gui gui) => gui.FormField(field, "first");
+
+        harness.Frame(Draw);
+
+        var before = Find(harness.Gui, "first/space/before");
+        var row = Find(harness.Gui, "first");
+        var after = Find(harness.Gui, "first/space/after");
+        Assert.NotNull(before);
+        Assert.NotNull(row);
+        Assert.NotNull(after);
+        Assert.Equal(11f, before.Rect.H);
+        Assert.Equal(7f, after.Rect.H);
+        Assert.True(row.Rect.Y > before.Rect.Y);
+    }
+
+    [Fact]
+    public void InfoBoxDrawsWrappedCalloutAboveItsField()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var field = Field(new SpacedSettings(), nameof(SpacedSettings.Advised));
+        void Draw(Gui gui) => gui.FormField(field, "advised");
+
+        harness.Frame(Draw);
+
+        var message = Find(harness.Gui, "advised/info/message");
+        var text = Find(harness.Gui, "advised/info/text");
+        var row = Find(harness.Gui, "advised");
+        Assert.NotNull(message);
+        Assert.NotNull(text);
+        Assert.NotNull(row);
+        Assert.True(message.Rect.Y < row.Rect.Y);
+        Assert.True(message.Rect.H > 0f);
+    }
+
+    [Fact]
     public void EditorOnlyUsesTypeDrawerThenBuiltinFallback()
     {
         var drawers = new FormDrawers();
@@ -428,6 +468,12 @@ public class FormRendererTests
     sealed class Broken
     {
         public string Name => throw new InvalidOperationException();
+    }
+
+    sealed class SpacedSettings
+    {
+        [PropertySpace(11, 7)] public int First { get; set; }
+        [InfoBox("This callout explains the field.", InfoBoxType.Warning)] public int Advised { get; set; }
     }
 
     [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]

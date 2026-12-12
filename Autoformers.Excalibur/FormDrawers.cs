@@ -174,6 +174,8 @@ public sealed class FormDrawers
         drawers.Add(typeof(Vector4), VectorDrawer.Instance);
         drawers.Add(typeof(Color), ColorDrawer.Instance);
         drawers.Add<TooltipAttribute>(TooltipDrawer.Instance);
+        drawers.Add<InfoBoxAttribute>(InfoBoxDrawer.Instance);
+        drawers.Add<PropertySpaceAttribute>(PropertySpaceDrawer.Instance);
         drawers.Add<ProgressBarAttribute>(ProgressBarDrawer.Instance);
         drawers.Add<TitleAttribute>(TitleDrawer.Instance);
         drawers.Add<RequiredAttribute>(RequiredDrawer.Instance);
