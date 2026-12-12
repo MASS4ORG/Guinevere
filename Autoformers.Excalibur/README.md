@@ -15,6 +15,7 @@ gui.Form(FormBuilder.Build(settings), "settings", context);
 - Colors come from the `form` stylesheet rule and its theme tokens; sizes from inherited control style tokens
   (`CompactHeight`, `CompactFontSize`) plus `FormLabelWidth`, `FormIndent`, `FormCaretOpen` and `FormCaretClosed`.
 - Drawing is single-threaded (the GUI thread); registration may happen from any thread.
+- `[ProgressBar(min, max)]` adds a scaled progress track under a numeric editor. Mixed selections show an indeterminate track; its fixed height keeps layout identical in both GUI passes.
 
 Depends on `MASS4.Guinevere`, `MASS4.Guinevere.Excalibur` and `Autoformers` only; never on Gaya or Turian.
 

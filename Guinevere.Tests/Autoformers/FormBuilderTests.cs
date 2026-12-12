@@ -156,6 +156,91 @@ public class FormBuilderTests
     }
 
     [Fact]
+    public void ConditionAttributesResolveFieldsPropertiesAndMethods()
+    {
+        var target = new ConditionalFields { ShowByField = true, HideByProperty = false, CanEdit = false };
+        var section = FormBuilder.Section(target, "S");
+        var show = Field(section, nameof(ConditionalFields.Shown));
+        var hide = Field(section, nameof(ConditionalFields.Hidden));
+        var enable = Field(section, nameof(ConditionalFields.Enabled));
+        var disable = Field(section, nameof(ConditionalFields.Disabled));
+        var method = Field(section, nameof(ConditionalFields.MethodControlled));
+        var privateField = Field(section, nameof(ConditionalFields.ShownByPrivateField));
+
+        Assert.True(show.IsVisible);
+        Assert.True(hide.IsVisible);
+        Assert.True(enable.IsReadOnly);
+        Assert.False(disable.IsReadOnly);
+        Assert.True(method.IsVisible);
+        Assert.True(privateField.IsVisible);
+
+        target.ShowByField = false;
+        target.HideByProperty = true;
+        target.CanEdit = true;
+        Assert.False(show.IsVisible);
+        Assert.False(hide.IsVisible);
+        Assert.False(enable.IsReadOnly);
+        Assert.True(disable.IsReadOnly);
+        Assert.False(method.IsVisible);
+    }
+
+    [Fact]
+    public void InvalidConditionReferenceReportsFailureAndFailsClosed()
+    {
+        var target = new ConditionalFields();
+        var failures = new List<FormFailure>();
+        var section = FormBuilder.Section(target, "S", new FormOptions { FailureReporter = failures.Add });
+        var field = Field(section, nameof(ConditionalFields.InvalidCondition));
+
+        Assert.False(field.IsVisible);
+        var failure = Assert.Single(failures, static failure => failure.Member == nameof(ConditionalFields.InvalidCondition));
+        Assert.Equal(FormFailureKind.Condition, failure.Kind);
+        Assert.Equal(nameof(ConditionalFields.InvalidCondition), failure.Member);
+        Assert.Contains("MissingCondition", failure.Exception.Message);
+    }
+
+    [Fact]
+    public void ConditionMethodFailureIsReportedAndFailsClosed()
+    {
+        var target = new ConditionalFields { ThrowFromCondition = true };
+        var failures = new List<FormFailure>();
+        var section = FormBuilder.Section(target, "S", new FormOptions { FailureReporter = failures.Add });
+        var field = Field(section, nameof(ConditionalFields.ThrowingCondition));
+
+        Assert.False(field.IsVisible);
+        var failure = Assert.Single(failures, static failure => failure.Member == nameof(ConditionalFields.ThrowingCondition));
+        Assert.Equal(FormFailureKind.Condition, failure.Kind);
+        Assert.IsType<InvalidOperationException>(failure.Exception);
+    }
+
+    [Fact]
+    public void ConditionAttributesRemainConsistentAcrossSelectionAndRenderPasses()
+    {
+        var target = new ConditionalFields { ShowByField = true, CanEdit = true };
+        var field = Field(FormBuilder.Section(target, "S"), nameof(ConditionalFields.Shown));
+        var context = new FormRenderContext();
+
+        Assert.True(context.IsVisible("shown", field, Pass.Pass1Build));
+        target.ShowByField = false;
+        Assert.True(context.IsVisible("shown", field, Pass.Pass2Render));
+        Assert.False(context.IsVisible("shown", field, Pass.Pass1Build));
+    }
+
+    [Fact]
+    public void AttributeConditionsRequireEverySelectedOwnerToPass()
+    {
+        var first = new ConditionalFields { ShowByField = true };
+        var second = new ConditionalFields { ShowByField = false };
+        var firstField = Field(FormBuilder.Section(first, "First"), nameof(ConditionalFields.Shown));
+        var secondField = Field(FormBuilder.Section(second, "Second"), nameof(ConditionalFields.Shown));
+        var shared = FormField.Combine([firstField, secondField]);
+
+        Assert.False(shared.IsVisible);
+        second.ShowByField = true;
+        Assert.True(shared.IsVisible);
+    }
+
+    [Fact]
     public void SectionKeepsTitleAndRemovable()
     {
         var section = FormBuilder.Section(new Ordered(), "Heading", removable: true);
@@ -223,6 +308,18 @@ public class FormBuilderTests
     }
 
     [Fact]
+    public void ButtonChecksLiveReadOnlyConditionBeforeInvoking()
+    {
+        var target = new Actions();
+        var locked = false;
+        var button = FormBuilder.Section(target, "S", new FormOptions { ReadOnlyCondition = () => locked }).Buttons[0];
+        button.Invoke();
+        locked = true;
+        button.Invoke();
+        Assert.Equal(1, target.Resets);
+    }
+
+    [Fact]
     public void ButtonHonoursCanInvoke()
     {
         Assert.False(new Button("B", static () => { }, static () => false).IsEnabled);
@@ -262,6 +359,9 @@ public class FormBuilderTests
     }
 
     static List<string> Names(Type type) => [.. FormBuilder.EditableMembers(type).Select(static member => member.Name)];
+
+    static FormField Field(FormSection section, string name) =>
+        section.Fields.Single(field => field.Name == name);
 
     sealed class InjectedAttribute : HideAttribute;
 
@@ -329,6 +429,31 @@ public class FormBuilderTests
             get => Fail ? throw new InvalidOperationException() : 1;
             set => _ = value;
         }
+    }
+
+    sealed class ConditionalFields
+    {
+        public bool ShowByField;
+        public bool HideByProperty { get; set; }
+        public bool CanEdit { get; set; }
+        public bool ThrowFromCondition { get; set; }
+
+        [ShowIf(nameof(ShowByField))] public int Shown { get; set; }
+        readonly bool _privateCondition = true;
+        [ShowIf(nameof(_privateCondition))] public int ShownByPrivateField { get; set; }
+        [HideIf(nameof(HideByProperty))] public int Hidden { get; set; }
+        [EnableIf(nameof(CanEdit))] public int Enabled { get; set; }
+        [DisableIf(nameof(CanEdit))] public int Disabled { get; set; }
+        [ShowIf(nameof(ShouldShowMethod))] public int MethodControlled { get; set; }
+        [ShowIf("MissingCondition")] public int InvalidCondition { get; set; }
+        [ShowIf(nameof(ThrowingMethod))] public int ThrowingCondition { get; set; }
+
+        public bool ShouldShowMethod() => !CanEdit;
+        public bool ReadPrivateCondition() => _privateCondition;
+
+        public bool ThrowingMethod() => ThrowFromCondition
+            ? throw new InvalidOperationException("Condition failure")
+            : true;
     }
 
     [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]

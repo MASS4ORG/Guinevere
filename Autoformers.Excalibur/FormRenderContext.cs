@@ -6,6 +6,8 @@ namespace Autoformers;
 /// </summary>
 public sealed class FormRenderContext
 {
+    readonly Dictionary<string, FieldPassState> _fieldPassStates = new(StringComparer.Ordinal);
+    Pass? _lastPass;
     /// <summary>The drawer scope fields are dispatched through.</summary>
     public FormDrawers Drawers { get; init; } = FormDrawers.Default;
 
@@ -28,4 +30,45 @@ public sealed class FormRenderContext
     public Func<string, string>? Translate { get; init; }
 
     internal bool Modified(FormField field) => IsModified?.Invoke(field) == true;
+
+    internal bool IsVisible(string id, FormField field, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            CapturePassOne(id, field);
+            return _fieldPassStates[id].Visible;
+        }
+
+        return _fieldPassStates.TryGetValue(id, out var state) ? state.Visible : field.IsVisible;
+    }
+
+    internal bool IsReadOnly(string id, FormField field, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            CapturePassOne(id, field);
+            return _fieldPassStates[id].ReadOnly;
+        }
+
+        return _fieldPassStates.TryGetValue(id, out var state) ? state.ReadOnly : field.IsReadOnly;
+    }
+
+    internal void TrackPass(Pass pass)
+    {
+        if (pass == Pass.Pass1Build && _lastPass != pass)
+        {
+            _fieldPassStates.Clear();
+        }
+
+        _lastPass = pass;
+    }
+
+    void CapturePassOne(string id, FormField field)
+    {
+        _fieldPassStates[id] = new FieldPassState(field.IsVisible, field.IsReadOnly);
+    }
+
+    readonly record struct FieldPassState(bool Visible, bool ReadOnly);
 }

@@ -8,7 +8,7 @@ sealed class PathDrawer : IAttributeDrawer
 
     public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
     {
-        if (field.ValueType != typeof(string) || field.IsReadOnly)
+        if (field.ValueType != typeof(string) || context.IsReadOnly(id, field, gui.Pass))
         {
             next();
             return;

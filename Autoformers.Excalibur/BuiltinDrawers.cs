@@ -84,8 +84,8 @@ static class BuiltinDrawers
     }
 
     /// <summary>The row height a field's editor needs: taller for a <c>[TextArea]</c>, otherwise the default.</summary>
-    static float? RowHeightFor(Gui gui, FormField field) =>
-        field.Attribute<TextAreaAttribute>() is { } area && !field.IsReadOnly
+    static float? RowHeightFor(Gui gui, FormField field, bool readOnly) =>
+        field.Attribute<TextAreaAttribute>() is { } area && !readOnly
             ? TextAreaHeight(gui, field.GetValue() as string ?? string.Empty, area)
             : null;
 
@@ -164,14 +164,15 @@ static class BuiltinDrawers
         public void Draw(Gui gui, FormField field, string id, FormRenderContext context)
         {
             var type = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
+            var readOnly = context.IsReadOnly(id, field, gui.Pass);
             FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
-                numeric && !field.IsReadOnly ? () => FormControls.ScrubLabel(gui, field, type) : null,
-                RowHeightFor(gui, field));
+                numeric && !readOnly ? () => FormControls.ScrubLabel(gui, field, type) : null,
+                RowHeightFor(gui, field, readOnly));
         }
 
         public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
         {
-            if (field.IsReadOnly && !ReferenceEquals(this, Summary))
+            if (context.IsReadOnly(id, field, gui.Pass) && !ReferenceEquals(this, Summary))
             {
                 return Summary.DrawValue(gui, field, id, context);
             }

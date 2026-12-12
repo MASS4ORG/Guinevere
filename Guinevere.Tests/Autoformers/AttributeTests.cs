@@ -59,4 +59,23 @@ public class AttributeTests
         Assert.Null(new RequiredAttribute().Message);
         Assert.Equal("Pick one", new RequiredAttribute("Pick one").Message);
     }
+
+    [Fact]
+    public void ProgressBarKeepsItsValueBounds()
+    {
+        var defaults = new ProgressBarAttribute();
+        var custom = new ProgressBarAttribute(-1, 1);
+
+        Assert.Equal((0f, 100f), (defaults.Min, defaults.Max));
+        Assert.Equal((-1f, 1f), (custom.Min, custom.Max));
+    }
+
+    [Fact]
+    public void ConditionalAttributesKeepTheReferencedMemberName()
+    {
+        Assert.Equal("Visible", new ShowIfAttribute("Visible").MemberName);
+        Assert.Equal("Hidden", new HideIfAttribute("Hidden").MemberName);
+        Assert.Equal("Enabled", new EnableIfAttribute("Enabled").MemberName);
+        Assert.Equal("Disabled", new DisableIfAttribute("Disabled").MemberName);
+    }
 }

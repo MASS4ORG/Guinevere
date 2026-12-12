@@ -43,7 +43,7 @@ public sealed partial class FormField
             return first;
         }
 
-        return new FormField(first, first.GetValue, value => WriteAll(all, value), first.ValueType, first.Label, all.Any(field => field.IsReadOnly))
+        return new FormField(first, first.GetValue, value => WriteAll(all, value), first.ValueType, first.Label, readOnly: false)
         {
             _sources = Array.AsReadOnly(all),
         };

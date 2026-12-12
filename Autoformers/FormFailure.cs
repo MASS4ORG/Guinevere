@@ -11,6 +11,12 @@ public enum FormFailureKind
 
     /// <summary>A <c>[Button]</c> action threw.</summary>
     Action,
+
+    /// <summary>A runtime visibility or editing condition threw.</summary>
+    Condition,
+
+    /// <summary>A presentation hint could not represent a field's declared value.</summary>
+    Presentation,
 }
 
 /// <summary>An exception the form caught instead of letting it escape into the GUI frame.</summary>

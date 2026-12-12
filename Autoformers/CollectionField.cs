@@ -13,14 +13,16 @@ public sealed class CollectionField
     readonly IDictionary? _dictionary;
     readonly Type _keyType;
     IReadOnlyList<CollectionField>? _collections;
+    readonly bool? _readOnlyOverride;
 
     CollectionField(FormField source, IList? list, IDictionary? dictionary,
-        Type keyType, Type elementType)
+        Type keyType, Type elementType, bool? readOnlyOverride = null)
     {
         _source = source;
         _list = list;
         _dictionary = dictionary;
         _keyType = keyType;
+        _readOnlyOverride = readOnlyOverride;
 
         ElementType = elementType;
     }
@@ -38,10 +40,13 @@ public sealed class CollectionField
     public string Label => _source.Label;
 
     /// <summary>Whether entries may be written.</summary>
-    public bool IsReadOnly => _collections?.Any(
-        static collection =>
-            collection.IsReadOnly) == true || _source.IsReadOnly
-            || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
+    public bool IsReadOnly => _collections?.Any(static collection => collection.IsReadOnly) == true
+        || (_readOnlyOverride ?? _source.IsReadOnly)
+        || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
+
+    bool IsLiveReadOnly => _collections?.Any(static collection => collection.IsLiveReadOnly) == true
+        || _source.IsReadOnly
+        || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
 
     /// <summary>
     /// Whether entries may be added or removed. False for an array and for any dictionary whose key
@@ -62,6 +67,13 @@ public sealed class CollectionField
     /// <param name="field">The field to classify.</param>
     /// <returns>A collection view over the field, or null.</returns>
     public static CollectionField? TryCreate(FormField field)
+        => TryCreate(field, null);
+
+    /// <summary>Creates a collection view using a render-pass read-only snapshot when supplied.</summary>
+    /// <param name="field">The field holding the collection.</param>
+    /// <param name="readOnlyOverride">The read-only state captured for the current GUI pass.</param>
+    /// <returns>A collection view, or null when the value is not a supported collection.</returns>
+    internal static CollectionField? TryCreate(FormField field, bool? readOnlyOverride)
     {
         ArgumentNullException.ThrowIfNull(field);
 
@@ -72,14 +84,15 @@ public sealed class CollectionField
 
         if (field.Sources.Count > 1)
         {
-            var shared = field.Sources.Select(TryCreate).ToArray();
+            var shared = field.Sources.Select(source => TryCreate(source, readOnlyOverride)).ToArray();
             if (shared.Any(static collection => collection is null))
             {
                 return null;
             }
 
             var first = shared[0]!;
-            return new CollectionField(field, first._list, first._dictionary, first._keyType, first.ElementType)
+            return new CollectionField(field, first._list, first._dictionary, first._keyType, first.ElementType,
+                readOnlyOverride)
             { _collections = [.. shared.OfType<CollectionField>()] };
         }
 
@@ -87,14 +100,14 @@ public sealed class CollectionField
         {
             IDictionary map => new CollectionField(field, null, map,
                 ArgumentOf(map.GetType(), typeof(IDictionary<,>), 0),
-                ArgumentOf(map.GetType(), typeof(IDictionary<,>), 1)),
+                ArgumentOf(map.GetType(), typeof(IDictionary<,>), 1), readOnlyOverride),
             IList entries => new CollectionField(field, entries, null, typeof(int),
-                ArgumentOf(entries.GetType(), typeof(IList<>), 0)),
+                ArgumentOf(entries.GetType(), typeof(IList<>), 0), readOnlyOverride),
             _ => null,
         };
     }
 
-    /// <summary>Whether <see cref="TryCreate"/> would succeed for this field.</summary>
+    /// <summary>Whether <see cref="TryCreate(FormField)"/> would succeed for this field.</summary>
     /// <param name="field">The field to classify.</param>
     /// <returns>True when the field holds a list, array or dictionary.</returns>
     public static bool IsCollection(FormField field) => TryCreate(field) is not null;
@@ -142,7 +155,7 @@ public sealed class CollectionField
     /// <returns>True when an entry was added.</returns>
     public bool Add()
     {
-        if (!CanResize)
+        if (!CanResize || IsLiveReadOnly)
         {
             return false;
         }
@@ -165,7 +178,7 @@ public sealed class CollectionField
     /// <returns>True when an entry was removed.</returns>
     public bool RemoveAt(int index)
     {
-        if (!CanResize || index < 0 || index >= Count)
+        if (!CanResize || IsLiveReadOnly || index < 0 || index >= Count)
         {
             return false;
         }
@@ -195,7 +208,7 @@ public sealed class CollectionField
     /// <returns>True when the entry moved.</returns>
     public bool Move(int from, int to)
     {
-        if (!CanReorder || from == to || (uint)from >= (uint)Count || (uint)to >= (uint)Count)
+        if (!CanReorder || IsLiveReadOnly || from == to || (uint)from >= (uint)Count || (uint)to >= (uint)Count)
         {
             return false;
         }
@@ -228,6 +241,11 @@ public sealed class CollectionField
     /// <returns>True when the change was applied.</returns>
     bool Mutate(string member, Action change)
     {
+        if (IsLiveReadOnly)
+        {
+            return false;
+        }
+
         try
         {
             change();

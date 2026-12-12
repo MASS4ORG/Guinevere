@@ -87,6 +87,19 @@ public static class FormBuilder
                 {
                     try
                     {
+                        if (options.ReadOnlyCondition?.Invoke() == true)
+                        {
+                            return;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        options.Report(FormFailureKind.Condition, target, method.Name, ex);
+                        return;
+                    }
+
+                    try
+                    {
                         method.Invoke(target, null);
                         options.MutationNotifier?.Invoke(target);
                     }

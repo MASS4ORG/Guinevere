@@ -16,12 +16,14 @@ public sealed class MemberMetadata
         Member = member;
         ValueType = ValueTypeOf(member);
         _read = new Lazy<Func<object, object?>>(() => CompileGetter(member));
-        Label = FormField.Humanize(member.Name);
         _attributes = Array.AsReadOnly(Attribute.GetCustomAttributes(member, true));
-        Visibility = Select(attribute => attribute is ShowAttribute or HideAttribute);
+        Label = GetAttribute<LabelTextAttribute>()?.Text ?? FormField.Humanize(member.Name);
+        Visibility = Select(attribute => attribute is ShowAttribute or HideAttribute or ShowIfAttribute or HideIfAttribute);
         Layout = Select(attribute => attribute is SetOrderAttribute or ExpandAttribute);
-        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute);
-        RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute);
+        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute or EnableIfAttribute
+            or DisableIfAttribute);
+        RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
+            or ProgressBarAttribute);
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;
         IsReadOnly = GetAttribute<ReadOnlyAttribute>() is not null || !IsAssignable(member);
         IsVisible = IsShown(member);

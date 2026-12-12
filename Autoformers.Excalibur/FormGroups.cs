@@ -198,8 +198,9 @@ static class FormGroups
             var forms = field.Sources.Select(static source => (Source: source, Value: source.GetValue()))
                 .Where(static entry => entry.Value is not null)
                 .Select(
-                    static entry =>
-                        FormBuilder.Build(entry.Value!, NestedOptions(entry.Source, entry.Value!)).Sections[0])
+                    entry =>
+                        FormBuilder.Build(entry.Value!, NestedOptions(entry.Source, entry.Value!,
+                            context.IsReadOnly(id, field, gui.Pass))).Sections[0])
                 .ToArray();
             var fields = forms.Length != field.Sources.Count ? [] : SharedFields(forms);
 
@@ -245,9 +246,10 @@ static class FormGroups
         return fields;
     }
 
-    static FormOptions NestedOptions(FormField field, object target) => field.Options with
+    static FormOptions NestedOptions(FormField field, object target, bool readOnly) => field.Options with
     {
-        ReadOnly = field.Options.ReadOnly || field.IsReadOnly,
+        ReadOnly = field.Options.ReadOnly || readOnly,
+        ReadOnlyCondition = () => field.IsReadOnly,
         MutationNotifier = target.GetType().IsValueType ? boxed => field.SetValue(boxed) : _ => field.Touch(),
     };
 

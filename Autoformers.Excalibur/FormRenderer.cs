@@ -29,6 +29,7 @@ public static class FormRenderer
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(model);
         context ??= Fallback;
+        context.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
 
         using (gui.Node(-1, -1, id).ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
@@ -53,7 +54,13 @@ public static class FormRenderer
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(field);
         var resolved = context ?? Fallback;
+        resolved.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
+
+        if (!resolved.IsVisible(id, field, gui.Pass))
+        {
+            return;
+        }
 
         Decorate(gui, field, id, resolved, () => DrawProperty(gui, field, id, resolved));
     }
@@ -72,7 +79,13 @@ public static class FormRenderer
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(field);
         var resolved = context ?? Fallback;
+        resolved.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
+
+        if (!resolved.IsVisible(id, field, gui.Pass))
+        {
+            return;
+        }
 
         Decorate(gui, field, id, resolved, () => DrawEditor(gui, field, id, resolved));
     }
@@ -141,13 +154,14 @@ public static class FormRenderer
     /// </summary>
     static void DrawProperty(Gui gui, FormField field, string id, FormRenderContext context, bool hideLabel = false)
     {
-        var drawer = RegisteredDrawer(field, context.Drawers);
-        if (drawer is null && TryDrawGroup(gui, field, id, context))
+        var readOnly = context.IsReadOnly(id, field, gui.Pass);
+        var drawer = RegisteredDrawer(field, context.Drawers, readOnly);
+        if (drawer is null && TryDrawGroup(gui, field, id, context, readOnly))
         {
             return;
         }
 
-        drawer ??= field.IsReadOnly ? BuiltinDrawers.Summary : BuiltinDrawers.For(field.ValueType);
+        drawer ??= readOnly ? BuiltinDrawers.Summary : BuiltinDrawers.For(field.ValueType);
         if (!(hideLabel || HidesLabel(field)) || !DrawWithoutLabel(gui, drawer, field, id, context))
         {
             drawer.Draw(gui, field, id, context);
@@ -159,15 +173,15 @@ public static class FormRenderer
         Decorate(gui, field, id, context, () => DrawProperty(gui, field, id, context, hideLabel));
 
     /// <summary>The type drawer when the field is writable, else the first matching predicate drawer.</summary>
-    static IPropertyDrawer? RegisteredDrawer(FormField field, FormDrawers drawers) =>
-        (field.IsReadOnly ? null : drawers.TypeDrawer(field.ValueType)) ?? drawers.PredicateDrawer(field);
+    static IPropertyDrawer? RegisteredDrawer(FormField field, FormDrawers drawers, bool readOnly) =>
+        (readOnly ? null : drawers.TypeDrawer(field.ValueType)) ?? drawers.PredicateDrawer(field);
 
     static bool HidesLabel(FormField field) => field.Metadata?.GetAttribute<HideLabelAttribute>() is not null;
 
     /// <summary>Draws a collection or an inlined nested object; false when the field is neither.</summary>
-    static bool TryDrawGroup(Gui gui, FormField field, string id, FormRenderContext context)
+    static bool TryDrawGroup(Gui gui, FormField field, string id, FormRenderContext context, bool readOnly)
     {
-        if (CollectionField.TryCreate(field) is { } collection)
+        if (CollectionField.TryCreate(field, readOnly) is { } collection)
         {
             FormGroups.DrawCollection(gui, field, collection, id, context);
         }
@@ -194,7 +208,7 @@ public static class FormRenderer
 
     static void DrawEditor(Gui gui, FormField field, string id, FormRenderContext context)
     {
-        if (field.IsReadOnly)
+        if (context.IsReadOnly(id, field, gui.Pass))
         {
             BuiltinDrawers.Summary.DrawValue(gui, field, id, context);
             return;

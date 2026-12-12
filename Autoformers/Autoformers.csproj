@@ -33,6 +33,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Autoformers.Excalibur"/>
         <InternalsVisibleTo Include="Guinevere.Tests"/>
     </ItemGroup>
 

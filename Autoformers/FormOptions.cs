@@ -15,6 +15,9 @@ public sealed record FormOptions
     /// <summary>Disables writes, collection resizing and actions throughout the form.</summary>
     public bool ReadOnly { get; init; }
 
+    /// <summary>A live host rule that denies writes when it returns true.</summary>
+    public Func<bool>? ReadOnlyCondition { get; init; }
+
     /// <summary>
     /// Whether a member of the given type may be set to null. When unset, only <see cref="Nullable{T}"/>
     /// members accept it, so a drawer's empty value never silently clears a reference.

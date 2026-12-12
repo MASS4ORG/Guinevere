@@ -240,6 +240,42 @@ public class CollectionFieldTests
     }
 
     [Fact]
+    public void ReadOnlySnapshotCannotBypassLiveCollectionRules()
+    {
+        var target = new ConditionalOwner { CanEdit = true };
+        var field = FormField.ForMember(typeof(ConditionalOwner).GetField(nameof(ConditionalOwner.Values))!, target)
+            .EnableIf<ConditionalOwner>(static owner => owner.CanEdit);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(field, readOnlyOverride: false));
+        var entry = Assert.Single(collection.Entries());
+
+        target.CanEdit = false;
+
+        Assert.False(entry.SetValue(2));
+        Assert.False(collection.Add());
+        Assert.False(collection.RemoveAt(0));
+        Assert.Equal([1], target.Values);
+    }
+
+    [Fact]
+    public void NestedCollectionWritesCheckTheParentRuleLive()
+    {
+        var target = new NestedOwner { CanEdit = true };
+        var parent = FormField.ForMember(typeof(NestedOwner).GetProperty(nameof(NestedOwner.Child))!, target)
+            .EnableIf<NestedOwner>(owner => owner.CanEdit);
+        var childOptions = new FormOptions { ReadOnlyCondition = () => parent.IsReadOnly };
+        var childSection = FormBuilder.Section(target.Child, "Child", childOptions);
+        var childField = Assert.Single(childSection.Fields);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(childField, readOnlyOverride: false));
+        var entry = Assert.Single(collection.Entries());
+
+        target.CanEdit = false;
+
+        Assert.False(entry.SetValue(2));
+        Assert.False(collection.Add());
+        Assert.Equal([1], target.Child.Values);
+    }
+
+    [Fact]
     public void ReadOnlyCollectionInstanceIsReadOnly()
     {
         var collection = Collection(new Model(), nameof(Model.Frozen));
@@ -456,5 +492,22 @@ public class CollectionFieldTests
         public List<Unbuildable> Unbuildable = [];
         public GuardedList Guarded = [1];
         public List<List<int>> Nested = [[1]];
+    }
+
+    sealed class ConditionalOwner
+    {
+        public bool CanEdit;
+        public List<int> Values = [1];
+    }
+
+    sealed class NestedOwner
+    {
+        public bool CanEdit;
+        public NestedModel Child { get; set; } = new();
+    }
+
+    sealed class NestedModel
+    {
+        public List<int> Values = [1];
     }
 }

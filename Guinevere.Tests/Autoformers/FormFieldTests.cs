@@ -162,6 +162,78 @@ public class FormFieldTests
     }
 
     [Fact]
+    public void LabelTextOverridesTheNameForFieldsAndProperties()
+    {
+        var target = new Model();
+        var property = Field(target, nameof(Model.CustomLabel));
+        var field = Field(target, nameof(Model.CustomField));
+
+        Assert.Equal("Custom property", property.Label);
+        Assert.Equal("Custom field", field.Label);
+        Assert.Contains(property.Metadata!.RenderingHints, static attribute => attribute is LabelTextAttribute);
+        Assert.Equal("Max Resolution", Field(target, nameof(Model.MaxResolution)).Label);
+    }
+
+    [Fact]
+    public void TypedVisibilityRuleAppliesToEveryCombinedOwner()
+    {
+        var first = new Model { Visible = true };
+        var second = new Model { Visible = false };
+        var field = FormField.Combine([
+            Field(first, nameof(Model.Name)),
+            Field(second, nameof(Model.Name)),
+        ]).ShowIf<Model>(static model => model.Visible);
+
+        Assert.False(field.IsVisible);
+        second.Visible = true;
+        Assert.True(field.IsVisible);
+    }
+
+    [Fact]
+    public void TypedEnableRuleDisablesEditingWhenFalse()
+    {
+        var target = new Model();
+        var field = Field(target, nameof(Model.Name)).EnableIf<Model>(static model => model.Visible);
+
+        Assert.True(field.IsReadOnly);
+        target.Visible = true;
+        Assert.False(field.IsReadOnly);
+    }
+
+    [Fact]
+    public void CombinedEnableRuleRequiresEveryOwnerToBeEnabled()
+    {
+        var first = new Model { Visible = true };
+        var second = new Model { Visible = false };
+        var field = FormField.Combine([
+            Field(first, nameof(Model.Name)),
+            Field(second, nameof(Model.Name)),
+        ]).EnableIf<Model>(static model => model.Visible);
+
+        Assert.True(field.IsReadOnly);
+        second.Visible = true;
+        Assert.False(field.IsReadOnly);
+    }
+
+    [Fact]
+    public void RenderContextKeepsVisibilityAndReadOnlyStableAcrossPasses()
+    {
+        var target = new Model { Visible = true };
+        var field = Field(target, nameof(Model.Name))
+            .ShowIf<Model>(static model => model.Visible)
+            .EnableIf<Model>(static model => model.Visible);
+        var context = new FormRenderContext();
+
+        Assert.True(context.IsVisible("name", field, Pass.Pass1Build));
+        Assert.False(context.IsReadOnly("name", field, Pass.Pass1Build));
+        target.Visible = false;
+        Assert.True(context.IsVisible("name", field, Pass.Pass2Render));
+        Assert.False(context.IsReadOnly("name", field, Pass.Pass2Render));
+        Assert.False(context.IsVisible("name", field, Pass.Pass1Build));
+        Assert.True(context.IsReadOnly("name", field, Pass.Pass1Build));
+    }
+
+    [Fact]
     public void WriteStoresValueAndNotifiesOnce()
     {
         var target = new Model();
@@ -293,6 +365,8 @@ public class FormFieldTests
 
     sealed class Model
     {
+        [LabelText("Custom property")] public int CustomLabel { get; set; }
+        [LabelText("Custom field")] public int CustomField = 0;
         public string? Name { get; set; } = "start";
         public int MaxResolution { get; set; } = 7;
         public int Count = 0;
@@ -303,6 +377,7 @@ public class FormFieldTests
         [Range(0, 10), Tooltip("Loudness")] public float Volume { get; set; }
         [Show, SetOrder(3), Expand, ReadOnly, NumericUpDown] public int Grouped = 0;
         public bool Broken;
+        public bool Visible;
 
         public int Guarded
         {

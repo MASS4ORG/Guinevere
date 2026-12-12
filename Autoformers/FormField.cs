@@ -12,6 +12,8 @@ public sealed partial class FormField
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
     readonly bool _forcedReadOnly;
+    Func<object, bool>? _visibilityCondition;
+    Func<object, bool>? _enabledCondition;
 
     FormField(MemberMetadata metadata, object target, FormOptions options)
     {
@@ -35,6 +37,7 @@ public sealed partial class FormField
             }
         };
         _write = value => MemberWriter.TrySet(metadata, target, value, options);
+        BindConditions(metadata, target, options);
     }
 
     /// <summary>
@@ -71,7 +74,7 @@ public sealed partial class FormField
     /// <summary>The policy this field was built under; entries of a collection inherit their owner's.</summary>
     public FormOptions Options { get; internal init; } = FormOptions.Default;
 
-    /// <summary>A display label derived from the name.</summary>
+    /// <summary>The display label from metadata or the field name.</summary>
     public string Label { get; }
 
     /// <summary>The type the value holds, which selects the drawer.</summary>
@@ -113,9 +116,145 @@ public sealed partial class FormField
     public void Touch() => _mutationNotifier?.Invoke(Target);
 
     /// <summary>Whether the value refuses writes, from <c>[ReadOnly]</c>, a missing setter or a read-only form.</summary>
-    public bool IsReadOnly =>
-        _forcedReadOnly
-        || _metadata?.IsReadOnly == true;
+    public bool IsReadOnly => _forcedReadOnly || _metadata?.IsReadOnly == true
+        || Options.ReadOnly || IsReadOnlyByCondition()
+        || _enabledCondition is not null && !EvaluateCondition(_enabledCondition)
+        || _sources?.Any(static source => source.IsReadOnly) == true;
+
+    bool IsReadOnlyByCondition()
+    {
+        if (Options.ReadOnlyCondition is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return Options.ReadOnlyCondition();
+        }
+        catch (Exception ex)
+        {
+            Options.Report(FormFailureKind.Condition, Target, Name, ex);
+            return true;
+        }
+    }
+
+    /// <summary>Sets a typed runtime visibility rule evaluated against each owning object.</summary>
+    /// <param name="condition">Returns true when this field should be shown for an owner.</param>
+    /// <returns>This field, for use while composing a form.</returns>
+    public FormField ShowIf(Func<object, bool> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        _visibilityCondition = And(_visibilityCondition, condition);
+        return this;
+    }
+
+    /// <summary>Sets a strongly typed runtime visibility rule for the field's owning object.</summary>
+    /// <typeparam name="T">The owner type.</typeparam>
+    /// <param name="condition">Returns true when this field should be shown.</param>
+    /// <returns>This field, for use while composing a form.</returns>
+    public FormField ShowIf<T>(Func<T, bool> condition) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return ShowIf(target => target is T owner && condition(owner));
+    }
+
+    /// <summary>Sets a typed runtime visibility rule that hides this field when it returns true.</summary>
+    /// <param name="condition">Returns true when this field should be hidden for an owner.</param>
+    /// <returns>This field, for use while composing a form.</returns>
+    public FormField HideIf(Func<object, bool> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        _visibilityCondition = And(_visibilityCondition, target => !condition(target));
+        return this;
+    }
+
+    /// <summary>Sets a strongly typed runtime visibility rule that hides the field when true.</summary>
+    /// <typeparam name="T">The owner type.</typeparam>
+    /// <param name="condition">Returns true when this field should be hidden.</param>
+    /// <returns>This field, for use while composing a form.</returns>
+    public FormField HideIf<T>(Func<T, bool> condition) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return HideIf(target => target is T owner && condition(owner));
+    }
+
+    /// <summary>Sets a strongly typed runtime rule that disables editing when false.</summary>
+    /// <typeparam name="T">The owner type.</typeparam>
+    /// <param name="condition">Returns true when the field should accept edits.</param>
+    /// <returns>This field, for use while composing a form.</returns>
+    public FormField EnableIf<T>(Func<T, bool> condition) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        _enabledCondition = And(_enabledCondition, target => target is T owner && condition(owner));
+        return this;
+    }
+
+    void BindConditions(MemberMetadata metadata, object target, FormOptions options)
+    {
+        foreach (var attribute in metadata.GetAttributes<ConditionAttribute>())
+        {
+            if (!ConditionResolver.TryBind(target.GetType(), attribute.MemberName, out var read, out var failure))
+            {
+                options.Report(FormFailureKind.Condition, target, metadata.Member.Name, failure!);
+                AddInvalidCondition(attribute);
+                continue;
+            }
+
+            switch (attribute)
+            {
+                case ShowIfAttribute:
+                    _visibilityCondition = And(_visibilityCondition, read);
+                    break;
+                case HideIfAttribute:
+                    _visibilityCondition = And(_visibilityCondition, owner => !read(owner));
+                    break;
+                case EnableIfAttribute:
+                    _enabledCondition = And(_enabledCondition, read);
+                    break;
+                case DisableIfAttribute:
+                    _enabledCondition = And(_enabledCondition, owner => !read(owner));
+                    break;
+            }
+        }
+    }
+
+    void AddInvalidCondition(ConditionAttribute attribute)
+    {
+        if (attribute is ShowIfAttribute or HideIfAttribute)
+        {
+            _visibilityCondition = And(_visibilityCondition, static _ => false);
+        }
+        else
+        {
+            _enabledCondition = And(_enabledCondition, static _ => false);
+        }
+    }
+
+    static Func<object, bool> And(Func<object, bool>? first, Func<object, bool> second) =>
+        first is null ? second : target => first(target) && second(target);
+
+    /// <summary>Whether this field passes its runtime visibility rules for every represented owner.</summary>
+    public bool IsVisible => (_visibilityCondition is null || EvaluateCondition(_visibilityCondition))
+        && (_sources is null || _sources.All(static source => source.IsVisible));
+
+    bool EvaluateCondition(Func<object, bool> condition)
+    {
+        if (_sources is { } sources)
+        {
+            return sources.All(source => source.EvaluateCondition(condition));
+        }
+
+        try
+        {
+            return condition(Target);
+        }
+        catch (Exception ex)
+        {
+            Options.Report(FormFailureKind.Condition, Target, Name, ex);
+            return false;
+        }
+    }
 
     /// <summary>The inclusive bounds from <c>[Range]</c>, or null when the value is unbounded.</summary>
     public (float Min, float Max)? Range =>

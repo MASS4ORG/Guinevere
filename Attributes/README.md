@@ -11,12 +11,16 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | Attribute | Purpose |
 |---|---|
 | `[Show]`, `[Hide]` | Include a nonpublic field/property or exclude a member from the form. |
+| `[ShowIf(nameof(Member))]`, `[HideIf(nameof(Member))]` | Show or hide a member when a bool field, property or parameterless bool method on the same object returns true. |
+| `[EnableIf(nameof(Member))]`, `[DisableIf(nameof(Member))]` | Allow or disable edits when a bool field, property or parameterless bool method on the same object returns true. |
 | `[SetOrder(priority)]` | Order members; lower priorities appear first. |
 | `[ReadOnly]` | Display a member without allowing edits. |
 | `[Range(min, max)]` | Constrain the numeric editor. |
 | `[Required]`, `[Required("Message")]` | Display a missing-value message without blocking writes. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
 | `[Tooltip("Help")]` | Add hover help. |
+| `[LabelText("Label")]` | Override a field or property's display label. |
+| `[ProgressBar(min, max)]` | Show a numeric value as a bar scaled between the supplied bounds. |
 | `[HideLabel]` | Give the editor the full row width. |
 | `[GuiColor("#RRGGBB")]` | Tint the controls and nested content; float channel constructors are also available. |
 | `[Button]` | Expose a public parameterless method as a form action. |

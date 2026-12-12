@@ -11,8 +11,8 @@ that builds the form.
 
 - **Types**: plain classes with no attributes: primitives, vectors and colors, lists and arrays, dictionaries,
   nested classes (compartments), nested structs (written back) and nullables.
-- **Attributes**: `[Show]`, `[Hide]`, `[SetOrder]`, `[ReadOnly]`, `[Required]`, `[Title]`, `[Tooltip]`,
-  `[HideLabel]`, `[GUIColor]`, `[Button]`, `[Range]`, `[TextArea]`, `[ListDrawerSettings]`, `[EnumLabel]`.
+- **Attributes**: `[Show]`, `[Hide]`, `[ShowIf]`, `[HideIf]`, `[EnableIf]`, `[DisableIf]`, `[SetOrder]`, `[ReadOnly]`, `[Required]`, `[Title]`, `[Tooltip]`,
+  `[HideLabel]`, `[LabelText]`, `[GUIColor]`, `[Button]`, `[Range]`, `[ProgressBar]`, `[TextArea]`, `[ListDrawerSettings]`, `[EnumLabel]`.
 
 ## Layout
 
