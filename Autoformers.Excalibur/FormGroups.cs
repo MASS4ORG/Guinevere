@@ -208,10 +208,7 @@ static class FormGroups
                        .Margin(0f, 0f, 0f, style.Indent).Enter())
             {
                 gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
-                for (var i = 0; i < fields.Count; i++)
-                {
-                    gui.FormField(fields[i], $"{id}/f{i}", context);
-                }
+                FormRenderer.DrawFields(gui, fields, id, context);
             }
         }
     }
@@ -229,6 +226,63 @@ static class FormGroups
 
         gui.DrawBackgroundRect(CompartmentFill(style.Background, style.Ink, depth), style.CornerRadius);
         gui.DrawRectBorder(gui.CurrentNode.Rect, style.Divider, 1, style.CornerRadius);
+    }
+
+    /// <summary>Draws fields in an attribute group with a stable heading and optional box background.</summary>
+    internal static void DrawAttributeGroup(Gui gui, string title, string id, bool foldout,
+        IReadOnlyList<FormField> fields, FormRenderContext context)
+    {
+        var anyVisible = false;
+        for (var i = 0; i < fields.Count; i++)
+        {
+            anyVisible |= context.IsVisible($"{id}/f{i}", fields[i], gui.Pass);
+        }
+
+        if (!anyVisible)
+        {
+            return;
+        }
+
+        var style = new FormStyle(gui);
+        var depth = style.Depth;
+        var padding = foldout ? 0f : style.CompartmentPadding;
+        using (gui.Node(-1, -1, $"{id}/group").ExpandWidth().Direction(Axis.Vertical).Gap(2f)
+                   .Padding(padding, padding, padding, padding).Enter())
+        {
+            if (!foldout && gui.Pass == Pass.Pass2Render)
+            {
+                gui.DrawBackgroundRect(CompartmentFill(style.Background, style.Ink, depth), style.CornerRadius);
+                gui.DrawRectBorder(gui.CurrentNode.Rect, style.Divider, 1, style.CornerRadius);
+            }
+
+            var isOpen = foldout
+                ? Heading(gui, title, id, context.Collapsed, false, null)
+                : DrawBoxHeading(gui, title, id, style);
+            if (!isOpen)
+            {
+                return;
+            }
+
+            using (gui.Node(-1, -1, $"{id}/body").ExpandWidth().Direction(Axis.Vertical).Gap(2f)
+                       .Margin(0f, 0f, 0f, foldout ? style.Indent : 0f).Enter())
+            {
+                gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
+                for (var i = 0; i < fields.Count; i++)
+                {
+                    gui.FormField(fields[i], $"{id}/f{i}", context);
+                }
+            }
+        }
+    }
+
+    static bool DrawBoxHeading(Gui gui, string title, string id, FormStyle style)
+    {
+        using (gui.Node(-1, style.RowHeight, $"{id}/head").ExpandWidth().AlignContentY(0.5f).Enter())
+        {
+            gui.DrawText(title, style.FontSize, style.Ink, centerInRect: false);
+        }
+
+        return true;
     }
 
     static IReadOnlyList<FormField> SharedFields(IReadOnlyList<FormSection> sections)

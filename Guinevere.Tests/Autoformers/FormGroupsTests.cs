@@ -39,6 +39,89 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void AttributeGroupsCollectMembersAndKeepTwoPassLayoutsStable()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var target = new GroupedSettings();
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "settings", context);
+
+        harness.Frame(Draw);
+        var firstPassShape = Walk(harness.Gui.RootNode!)
+            .Select(static node => (node.Id, node.Rect.W, node.Rect.H)).ToArray();
+        harness.Frame(Draw);
+        var secondPassShape = Walk(harness.Gui.RootNode!)
+            .Select(static node => (node.Id, node.Rect.W, node.Rect.H)).ToArray();
+
+        Assert.Equal(firstPassShape, secondPassShape);
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/head"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/body"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/f0"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/f1"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group3/group"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group3/head"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group3/body"));
+    }
+
+    [Fact]
+    public void AttributeFoldoutCollapsesAllMembersAsOneGroup()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(new GroupedSettings()), "settings", context);
+
+        harness.Frame(Draw);
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "settings/s0/group0/head/label")!));
+
+        Assert.Contains("settings/s0/group0", context.Collapsed);
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/head"));
+        Assert.Null(Find(harness.Gui, "settings/s0/group0/body"));
+    }
+
+    [Fact]
+    public void AttributeGroupsAlsoRenderInsideNestedForms()
+    {
+        var gui = Render(new FormRenderContext(), Field(new NestedGroups(), nameof(NestedGroups.Options)));
+
+        Assert.NotNull(Find(gui, "f0/group0/head"));
+        Assert.NotNull(Find(gui, "f0/group0/body"));
+        Assert.NotNull(Find(gui, "f0/group0/f0"));
+        Assert.NotNull(Find(gui, "f0/group0/f1"));
+    }
+
+    [Fact]
+    public void HiddenGroupHasNoHeadingAndKeepsItsFoldState()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var target = new ConditionalGroup();
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "settings", context);
+
+        harness.Frame(Draw);
+        Assert.Null(Find(harness.Gui, "settings/s0/group1/head"));
+        target.ShowOptions = true;
+        harness.Frame(Draw);
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "settings/s0/group1/head/label")!));
+        target.ShowOptions = false;
+        harness.Frame(Draw);
+        target.ShowOptions = true;
+        harness.Frame(Draw);
+        Assert.Contains("settings/s0/group1", context.Collapsed);
+        Assert.Null(Find(harness.Gui, "settings/s0/group1/body"));
+    }
+
+    [Fact]
+    public void FoldoutTakesPrecedenceRegardlessOfFieldOrder()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new MixedGroups()), "settings", new FormRenderContext()));
+
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/f0"));
+        Assert.Null(Find(harness.Gui, "settings/s0/group0/f1"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group1/head/label"));
+    }
+
+    [Fact]
     public void NestingDepthGrowsPerCompartmentAndStaysStableAcrossPasses()
     {
         var seen = new Dictionary<string, int>();
@@ -223,6 +306,37 @@ public class FormGroupsTests
         [ListDrawerSettings(ShowIndexLabels = true)] public List<int> Labelled { get; set; } = [1];
         [ListDrawerSettings(DraggableItems = false)] public List<int> Fixed { get; set; } = [1];
         public Dictionary<string, int> Scores { get; set; } = new() { ["one"] = 1 };
+    }
+
+    sealed class GroupedSettings
+    {
+        [FoldoutGroup("Audio")] public float Volume { get; set; } = 0.5f;
+        public bool Unrelated { get; set; }
+        [FoldoutGroup("Audio")] public bool Muted { get; set; }
+        [BoxGroup("Display")] public int Width { get; set; } = 1280;
+    }
+
+    sealed class NestedGroups
+    {
+        public GroupOptions Options { get; set; } = new();
+    }
+
+    sealed class ConditionalGroup
+    {
+        public bool ShowOptions { get; set; }
+        [ShowIf(nameof(ShowOptions)), FoldoutGroup("Options")] public int Value { get; set; }
+    }
+
+    sealed class MixedGroups
+    {
+        [BoxGroup("Settings")] public int First { get; set; }
+        [BoxGroup("Settings"), FoldoutGroup("Advanced")] public int Second { get; set; }
+    }
+
+    sealed class GroupOptions
+    {
+        [FoldoutGroup("Rendering")] public bool VSync { get; set; } = true;
+        [FoldoutGroup("Rendering")] public int Frames { get; set; } = 60;
     }
 
     static Gui Render(FormRenderContext context, params FormField[] fields)

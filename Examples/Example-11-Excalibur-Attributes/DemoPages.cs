@@ -50,11 +50,11 @@ public static class DemoPages
             typeof(ListDrawerSettingsDemo)),
         new("Misc", "EnumLabel", "Friendlier names for enum values.", typeof(EnumLabelDemo)),
         new("Numbers", "ProgressBar", "Displays numeric values against configured bounds.", typeof(ProgressBarDemo)),
+        new("Essentials", "Groups", "Collects fields under foldable headings or inside titled boxes.",
+            typeof(GroupsDemo)),
 
         new("Coming Soon", "OnValueChanged", "Calls a method whenever a member changes."),
         new("Coming Soon", "ValueDropdown", "Picks a value from a list the object supplies."),
-        new("Coming Soon", "FoldoutGroup", "Groups members under a foldable heading."),
-        new("Coming Soon", "BoxGroup", "Groups members in a titled box."),
         new("Coming Soon", "TabGroup", "Splits members across tabs."),
         new("Coming Soon", "HorizontalGroup", "Lays members out side by side."),
         new("Coming Soon", "InlineProperty", "Draws a nested object's members without a compartment."),

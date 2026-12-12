@@ -105,11 +105,7 @@ public static class FormRenderer
                 effects: FormControls.Emphasis(true, style.Ink));
         }
 
-        var fields = section.BodyFields;
-        for (var i = 0; i < fields.Count; i++)
-        {
-            gui.FormField(fields[i], $"{id}/f{i}", context);
-        }
+        DrawFields(gui, section.BodyFields, id, context);
 
         for (var i = 0; i < section.Buttons.Count; i++)
         {
@@ -118,6 +114,44 @@ public static class FormRenderer
             {
                 button.Invoke();
             }
+        }
+    }
+
+    internal static void DrawFields(Gui gui, IReadOnlyList<FormField> fields, string id, FormRenderContext context)
+    {
+        var drawn = new bool[fields.Count];
+        for (var i = 0; i < fields.Count; i++)
+        {
+            if (drawn[i])
+            {
+                continue;
+            }
+
+            var foldout = fields[i].Attribute<FoldoutGroupAttribute>();
+            var box = fields[i].Attribute<BoxGroupAttribute>();
+            var name = foldout?.Name ?? box?.Name;
+            if (name is null)
+            {
+                gui.FormField(fields[i], $"{id}/f{i}", context);
+                drawn[i] = true;
+                continue;
+            }
+
+            var isFoldout = foldout is not null;
+            var members = new List<FormField>();
+            for (var candidate = i; candidate < fields.Count; candidate++)
+            {
+                var candidateFoldout = fields[candidate].Attribute<FoldoutGroupAttribute>();
+                var candidateName = isFoldout ? candidateFoldout?.Name
+                    : candidateFoldout is null ? fields[candidate].Attribute<BoxGroupAttribute>()?.Name : null;
+                if (!drawn[candidate] && string.Equals(candidateName, name, StringComparison.Ordinal))
+                {
+                    drawn[candidate] = true;
+                    members.Add(fields[candidate]);
+                }
+            }
+
+            FormGroups.DrawAttributeGroup(gui, name, $"{id}/group{i}", isFoldout, members, context);
         }
     }
 

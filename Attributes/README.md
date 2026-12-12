@@ -20,6 +20,7 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | `[Required]`, `[Required("Message")]` | Display a missing-value message without blocking writes. |
 | `[ValidateInput(nameof(IsValid), "Message")]` | Display localized feedback while a named bool field/property, parameterless method or one-parameter method receiving the current value returns false. It never blocks writes; lookup/signature and invocation failures show diagnostics and go to the form failure reporter. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
+| `[FoldoutGroup("Name")]`, `[BoxGroup("Name")]` | Collect members with the same group name under a collapsible heading or inside a titled box. |
 | `[InfoBox("Message", InfoBoxType.Warning)]` | Show a localized info, warning or error callout above a field. |
 | `[PropertySpace(before, after)]` | Add vertical space before or after a field. Both values are nonnegative pixel distances. |
 | `[Tooltip("Help")]` | Add hover help. |
