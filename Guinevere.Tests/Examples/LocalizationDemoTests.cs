@@ -4,11 +4,13 @@ namespace Guinevere.Tests.Examples;
 
 public class LocalizationDemoTests
 {
-    [Fact]
-    public void DemoLoadsItsFontsAndRendersAcrossFrames()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DemoLoadsItsFontsAndRendersAcrossFrames(bool dark)
     {
         using var harness = new FrameHarness(500, 600);
-        ExcaliburStyles.SetTheme(harness.Gui, ExcaliburStyles.Dark);
+        ExcaliburStyles.SetTheme(harness.Gui, dark ? ExcaliburStyles.Dark : ExcaliburStyles.Light);
         var originalShaper = harness.Gui.TextShaper;
 
         harness.Frame(Controls01.Program.LocalizationRow);

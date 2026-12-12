@@ -8,15 +8,7 @@ public abstract partial class Program
     static string _lastClickedButton = "None";
 
     // Buttons take no colors or radii: these classes restyle them from a sheet layered over the default one.
-    static readonly StyleSheet ButtonsSheet = StyleSheet.Parse("""
-                                                               button.success { background-color = #28a745; color = #ffffff; :hover { background-color = #148f31; } }
-                                                               button.warning { background-color = #ffc107; color = #000000; :hover { background-color = #ebad00; } }
-                                                               button.danger  { background-color = #dc3545; color = #ffffff; :hover { background-color = #c82131; } }
-                                                               button.rounded { border-radius = 20; }
-                                                               button.shadow  { border-radius = 0; box-shadow = 0 6px 14px #000000aa, inset 0 1px 0 #ffffff33; }
-                                                               button.outline { background-color = #00000000; border-width = 2px; border-color = #6a5acd; :hover { background-color = #7b68ee; } }
-                                                               button.muted   { background-color = #80808064; }
-                                                               """);
+    static readonly StyleSheet ButtonsSheet = StyleSheet.Parse(ReadGallerySheet("Buttons.pss"));
 
     static readonly Icon SettingsIcon = Icon.FromGlyph("⚙");
     static readonly Icon OpenIcon = Icon.FromGlyph(WidgetIcons.Folder);

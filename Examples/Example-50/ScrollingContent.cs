@@ -83,17 +83,17 @@ public abstract partial class Program
     {
         gui.Node(0, 10);
         gui.DrawText("Jump to position:", size: 12, color: Token(gui, "text-dim"));
-        if (ProgrammaticButton(gui, "Top", Color.Green))
+        if (ProgrammaticButton(gui, "Top", Token(gui, "surface")))
         {
             gui.ScrollToTop(ScrollNodeId);
         }
 
-        if (ProgrammaticButton(gui, "Mid", Color.DeepPink))
+        if (ProgrammaticButton(gui, "Mid", Token(gui, "surface")))
         {
             gui.SetScrollPercentage(ScrollNodeId, Axis.Vertical, 0.5f);
         }
 
-        if (ProgrammaticButton(gui, "Bottom", Color.Blue))
+        if (ProgrammaticButton(gui, "Bottom", Token(gui, "surface")))
         {
             gui.ScrollToBottom(ScrollNodeId);
         }
@@ -108,13 +108,13 @@ public abstract partial class Program
             {
                 var interactable = gui.GetInteractable();
                 gui.DrawBackgroundRect(interactable.OnHover()
-                        ? Color.FromArgb(255, 90, 150, 210)
+                        ? Token(gui, "surface-hover")
                         : backgroundColor,
                     3);
                 clicked = interactable.OnClick();
             }
 
-            gui.DrawText(label, size: 12, color: Color.White);
+            gui.DrawText(label, size: 12, color: Token(gui, "text"));
         }
 
         return clicked;
@@ -142,7 +142,7 @@ public abstract partial class Program
 
                         if (gui.GetInteractable().OnClick())
                         {
-                            gui.DrawText($"[CLICKED]", color: Color.Yellow);
+                            gui.DrawText($"[CLICKED]", color: Token(gui, "warning"));
                         }
                     }
                 }
@@ -169,8 +169,8 @@ public abstract partial class Program
                     {
                         using (gui.Node(0, 34).Margin(0, 0, 0, 3).Padding(8).Enter())
                         {
-                            gui.DrawBackgroundRect(Color.FromArgb(255, 90, 60, 60), 2);
-                            gui.DrawText($"Left {i + 1}", color: Color.White);
+                            gui.DrawBackgroundRect(Token(gui, "surface"), 2);
+                            gui.DrawText($"Left {i + 1}", color: Token(gui, "text"));
                         }
                     }
                 }
@@ -189,10 +189,9 @@ public abstract partial class Program
                             {
                                 using (gui.Node(110, 34).Padding(5).Enter())
                                 {
-                                    var hue = (i * 10 + j) * 15f % 360f;
-                                    var color = Hsb(hue);
+                                    var color = Token(gui, (i + j) % 2 == 0 ? "surface" : "surface-hover");
                                     gui.DrawBackgroundRect(color, 2);
-                                    gui.DrawText($"R{i + 1}C{j + 1}", color: Color.Black, size: 12);
+                                    gui.DrawText($"R{i + 1}C{j + 1}", color: Token(gui, "text"), size: 12);
                                 }
                             }
                         }
@@ -221,8 +220,8 @@ public abstract partial class Program
                     using (gui.Node(0, 40).Margin(0, 0, 0, 4).Padding(10).Enter())
                     {
                         var progress = i / 79f;
-                        gui.DrawBackgroundRect(Hsb(progress * 240f), 3);
-                        gui.DrawText($"Item {(i + 1):00} — position {progress:P1}", color: Color.Black, size: 13);
+                        gui.DrawBackgroundRect(Token(gui, i % 2 == 0 ? "surface" : "surface-hover"), 3);
+                        gui.DrawText($"Item {(i + 1):00} — position {progress:P1}", color: Token(gui, "text"), size: 13);
 
                         if (gui.GetInteractable().OnClick())
                         {

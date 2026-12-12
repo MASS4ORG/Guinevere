@@ -63,14 +63,15 @@ public abstract partial class Program
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Transparent);
         using var paint = new SKPaint();
-        paint.Color = new SKColor(40, 54, 78);
+        var colors = StyleSheet.Parse(ReadGallerySheet("Slice.pss"));
+        paint.Color = SliceColor(colors, "slice-fill");
         canvas.DrawRoundRect(new SKRect(0, 0, 32, 32), 6, 6, paint);
-        paint.Color = new SKColor(115, 170, 235);
+        paint.Color = SliceColor(colors, "slice-outline");
         paint.Style = SKPaintStyle.Stroke;
         paint.StrokeWidth = 2;
         canvas.DrawRoundRect(new SKRect(2, 2, 30, 30), 5, 5, paint);
         paint.Style = SKPaintStyle.Fill;
-        paint.Color = new SKColor(235, 185, 90);
+        paint.Color = SliceColor(colors, "slice-detail");
         foreach (var x in new[] { 5, 27 })
         {
             foreach (var y in new[] { 5, 27 })
@@ -81,4 +82,8 @@ public abstract partial class Program
 
         return SKImage.FromBitmap(bitmap);
     }
+
+    static Color SliceColor(StyleSheet sheet, string name) =>
+        StyleValue.TryColor(sheet.Constants[name], out var color) ? color
+            : throw new InvalidOperationException($"The gallery color {name} is invalid.");
 }

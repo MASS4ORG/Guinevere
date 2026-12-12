@@ -52,14 +52,14 @@ public abstract partial class Program
     // Cached: the tab resolver runs once per tab per pass, so build the icon delegates once.
     static readonly Dictionary<string, Action<Gui>> PanelIcons = new()
     {
-        ["buttons"] = static g => TabGlyph(g, TabGlyphKind.Button, Color.FromArgb(255, 120, 170, 255)),
-        ["selection"] = static g => TabGlyph(g, TabGlyphKind.Check, Color.FromArgb(255, 120, 210, 150)),
-        ["text-inputs"] = static g => TabGlyph(g, TabGlyphKind.Cursor, Color.FromArgb(255, 235, 190, 110)),
-        ["navigation"] = static g => TabGlyph(g, TabGlyphKind.Menu, Color.FromArgb(255, 220, 130, 200)),
-        ["feedback"] = static g => TabGlyph(g, TabGlyphKind.Toast, Color.FromArgb(255, 100, 200, 180)),
-        ["scrolling"] = static g => TabGlyph(g, TabGlyphKind.Scroll, Color.FromArgb(255, 180, 160, 255)),
-        ["styling"] = static g => TabGlyph(g, TabGlyphKind.Swatch, Color.FromArgb(255, 255, 160, 112)),
-        ["dialog"] = static g => TabGlyph(g, TabGlyphKind.Button, Color.FromArgb(255, 255, 160, 112))
+        ["buttons"] = static g => TabGlyph(g, TabGlyphKind.Button, Token(g, "accent")),
+        ["selection"] = static g => TabGlyph(g, TabGlyphKind.Check, Token(g, "positive")),
+        ["text-inputs"] = static g => TabGlyph(g, TabGlyphKind.Cursor, Token(g, "warning")),
+        ["navigation"] = static g => TabGlyph(g, TabGlyphKind.Menu, Token(g, "accent")),
+        ["feedback"] = static g => TabGlyph(g, TabGlyphKind.Toast, Token(g, "positive")),
+        ["scrolling"] = static g => TabGlyph(g, TabGlyphKind.Scroll, Token(g, "accent")),
+        ["styling"] = static g => TabGlyph(g, TabGlyphKind.Swatch, Token(g, "warning")),
+        ["dialog"] = static g => TabGlyph(g, TabGlyphKind.Button, Token(g, "warning"))
     };
 
     /// <summary>Adds the gallery's styling sheet; hosts call this before the first frame.</summary>
@@ -339,13 +339,12 @@ public abstract partial class Program
     /// <summary>A color token of the active theme, for the gallery's own drawing.</summary>
     static Color Token(Gui gui, string name) => ExcaliburStyles.TokenColor(gui, name);
 
-    static Color Hsb(float hueDegrees)
+    static string ReadGallerySheet(string name)
     {
-        var hue = hueDegrees * Math.PI / 180;
-        return Color.FromArgb(255,
-            (byte)(128 + 127 * Math.Sin(hue)),
-            (byte)(128 + 127 * Math.Sin(hue + 120 * Math.PI / 180)),
-            (byte)(128 + 127 * Math.Sin(hue + 240 * Math.PI / 180)));
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream($"Controls01.Styles.{name}")
+                           ?? throw new InvalidOperationException($"The gallery stylesheet {name} is missing.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     static void Section(Gui gui, string title, Action body)

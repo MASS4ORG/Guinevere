@@ -48,7 +48,7 @@ public abstract partial class Program
     {
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(16).Padding(10).Enter())
         {
-            gui.SetTextColor(Color.Green);
+            gui.SetTextColor(Token(gui, "text"));
             gui.ScrollY();
 
             Section(gui, "Horizontal Tabs", () => HorizontalTabsContent(gui));
@@ -56,7 +56,7 @@ public abstract partial class Program
             Section(gui, "Pill Tabs", () =>
             {
                 // A subtree token recolors the active pill without a color parameter.
-                gui.SetStyleToken("selected", Color.FromArgb(255, 76, 175, 80));
+                gui.SetStyleToken("selected", Token(gui, "positive"));
                 gui.PillTabs(ref _pillTab, tabs =>
                 {
                     tabs.Tab("Overview", () => gui.DrawText("Overview content", size: 12,
@@ -146,7 +146,7 @@ public abstract partial class Program
     {
         using (gui.Node().Height(250).Enter())
         {
-            gui.SetTextColor(Color.Blue);
+            gui.SetTextColor(Token(gui, "text"));
             gui.Breadcrumb(FileTrail()).Height(32);
 
             using (gui.Node().Margin(0, 10, 0, 0).Height(190).Direction(Axis.Horizontal).Gap(12).Enter())
@@ -335,7 +335,7 @@ public abstract partial class Program
 
         var rect = gui.CurrentNode.Rect;
         var center = new Vector2(rect.X + rect.W / 2f, rect.Y + rect.H / 2f);
-        gui.DrawCircleFilled(center, MathF.Min(rect.W, rect.H) * 0.32f, Color.FromArgb(255, 235, 179, 63));
+        gui.DrawCircleFilled(center, MathF.Min(rect.W, rect.H) * 0.32f, Token(gui, "warning"));
     }
 
     static void FileIcon(Gui gui)
@@ -347,6 +347,6 @@ public abstract partial class Program
 
         var rect = gui.CurrentNode.Rect;
         var center = new Vector2(rect.X + rect.W / 2f, rect.Y + rect.H / 2f);
-        gui.DrawCircleFilled(center, MathF.Min(rect.W, rect.H) * 0.26f, Color.FromArgb(255, 150, 170, 190));
+        gui.DrawCircleFilled(center, MathF.Min(rect.W, rect.H) * 0.26f, Token(gui, "text-dim"));
     }
 }

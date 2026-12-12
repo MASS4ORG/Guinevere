@@ -42,9 +42,10 @@ public abstract partial class Program
     }
 
 
-    static Color _fieldColor = Color.ParseHex("#a855f7");
-    static Color _fieldColor2 = Color.ParseHex("#22c55e80");
-    static Hsva _compact = new(150f, 0.7f, 0.6f);
+    static Color _fieldColor;
+    static Color _fieldColor2;
+    static bool _fieldColorsInitialized;
+    static Hsva _compact;
     static readonly ColorPickerOptions WheelPicker = new()
     {
         Shape = ColorPickerShapes.Wheel
@@ -62,13 +63,18 @@ public abstract partial class Program
     };
 
     // Choice controls take no colors: this class restyles a toggle's track from a sheet over the default one.
-    static readonly StyleSheet SelectionSheet = StyleSheet.Parse(
-        """
-        toggle.purple > track { background-color = #9e9e9e; :checked { background-color = #9c27b0; } }
-        """);
+    static readonly StyleSheet SelectionSheet = StyleSheet.Parse(ReadGallerySheet("Selection.pss"));
 
     internal static void SelectionContent(Gui gui)
     {
+        if (!_fieldColorsInitialized)
+        {
+            _fieldColor = Token(gui, "accent");
+            _fieldColor2 = Token(gui, "positive");
+            _compact = Hsva.FromColor(_fieldColor2);
+            _fieldColorsInitialized = true;
+        }
+
         using (gui.Node().Expand().Padding(10).Enter())
         {
             gui.ScrollY();
@@ -167,7 +173,7 @@ public abstract partial class Program
             using (gui.Node().Width(200).Enter())
             {
                 // A token set on a node themes its whole subtree, including the dropdown's option list.
-                gui.SetStyleToken("selected", Color.FromArgb(255, 76, 175, 80));
+                gui.SetStyleToken("selected", Token(gui, "positive"));
                 gui.Dropdown([.. DropdownOptions], ref _dropdown2);
             }
 

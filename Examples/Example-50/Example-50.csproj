@@ -14,6 +14,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Backgrounds/*.png"/>
+        <EmbeddedResource Include="Styles/*.pss" LogicalName="Controls01.Styles.%(Filename)%(Extension)"/>
         <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="Controls_01.guinevere-badge.png"/>
         <EmbeddedResource Include="../../Guinevere.Tests/Fonts/LocalText-*.ttf;../../Guinevere.Tests/Fonts/LocalText-*.otf" LogicalName="Controls01.Fonts.%(Filename)%(Extension)"/>
         <EmbeddedResource Include="../../Guinevere.Tests/Fonts/OFL-1.1.txt" LogicalName="Controls01.Fonts.OFL-1.1.txt"/>
