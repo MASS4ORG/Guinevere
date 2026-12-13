@@ -220,6 +220,20 @@ public class CollectionFieldTests
     }
 
     [Fact]
+    public void DictionaryAddReportsWhenValueCannotBeConstructed()
+    {
+        var target = new UnbuildableDictionaryModel();
+        var failures = new List<FormFailure>();
+        var field = FormField.ForMember(typeof(UnbuildableDictionaryModel).GetField(nameof(UnbuildableDictionaryModel.Values))!,
+            target, new FormOptions { FailureReporter = failures.Add });
+        var collection = CollectionField.TryCreate(field)!;
+
+        Assert.False(collection.Add());
+        Assert.Empty(target.Values);
+        Assert.Equal(FormFailureKind.Write, Assert.Single(failures).Kind);
+    }
+
+    [Fact]
     public void ReadOnlyFormPropagatesIntoEntries()
     {
         var target = new Model();
@@ -509,5 +523,10 @@ public class CollectionFieldTests
     sealed class NestedModel
     {
         public List<int> Values = [1];
+    }
+
+    sealed class UnbuildableDictionaryModel
+    {
+        public Dictionary<string, Unbuildable> Values = [];
     }
 }

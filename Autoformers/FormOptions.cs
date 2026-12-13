@@ -9,6 +9,9 @@ public sealed record FormOptions
     /// <summary>Writable options with no callbacks; null is accepted only by nullable value types.</summary>
     public static FormOptions Default { get; } = new();
 
+    /// <summary>Controls whether invalid edits are reported, rejected, or held until explicitly committed.</summary>
+    public FormValidationPolicy ValidationPolicy { get; init; }
+
     /// <summary>Called with the mutated object after any field is written or action run.</summary>
     public Action<object>? MutationNotifier { get; init; }
 

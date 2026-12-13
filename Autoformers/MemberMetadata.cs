@@ -17,17 +17,23 @@ public sealed class MemberMetadata
         ValueType = ValueTypeOf(member);
         _read = new Lazy<Func<object, object?>>(() => CompileGetter(member));
         _attributes = Array.AsReadOnly(Attribute.GetCustomAttributes(member, true));
-        Label = GetAttribute<LabelTextAttribute>()?.Text ?? FormField.Humanize(member.Name);
-        Visibility = Select(attribute => attribute is ShowAttribute or HideAttribute or ShowIfAttribute or HideIfAttribute);
-        Layout = Select(attribute => attribute is SetOrderAttribute or ExpandAttribute);
-        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute or MinValueAttribute
-            or EnableIfAttribute or DisableIfAttribute or ValidateInputAttribute);
-        RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
-            or ProgressBarAttribute or InfoBoxAttribute or PropertySpaceAttribute);
+        Label = ResolveLabel(member);
+        InitializeAttributeViews();
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;
         IsReadOnly = GetAttribute<ReadOnlyAttribute>() is not null || !IsAssignable(member);
         IsVisible = IsShown(member);
     }
+
+    void InitializeAttributeViews()
+    {
+        Visibility = Select(IsVisibilityAttribute);
+        Layout = Select(IsLayoutAttribute);
+        Validation = Select(IsValidationAttribute);
+        RenderingHints = Select(IsRenderingHintAttribute);
+    }
+
+    string ResolveLabel(MemberInfo member) => GetAttribute<LabelTextAttribute>()?.Text
+        ?? FormField.Humanize(member.Name);
 
     /// <summary>Returns the shared metadata for a reflected member.</summary>
     public static MemberMetadata For(MemberInfo member)
@@ -46,13 +52,13 @@ public sealed class MemberMetadata
     /// <summary>Ordered attributes, including attributes not yet handled by the core inspector.</summary>
     public IReadOnlyList<Attribute> Attributes => _attributes;
     /// <summary>Visibility attributes.</summary>
-    public IReadOnlyList<Attribute> Visibility { get; }
+    public IReadOnlyList<Attribute> Visibility { get; private set; } = [];
     /// <summary>Layout and ordering attributes.</summary>
-    public IReadOnlyList<Attribute> Layout { get; }
+    public IReadOnlyList<Attribute> Layout { get; private set; } = [];
     /// <summary>Editing constraints.</summary>
-    public IReadOnlyList<Attribute> Validation { get; }
+    public IReadOnlyList<Attribute> Validation { get; private set; } = [];
     /// <summary>Hints selecting a presentation or control.</summary>
-    public IReadOnlyList<Attribute> RenderingHints { get; }
+    public IReadOnlyList<Attribute> RenderingHints { get; private set; } = [];
     /// <summary>Lower values appear earlier; ties preserve the original member order.</summary>
     public int Priority { get; }
     /// <summary>Whether the member should be included in the form.</summary>
@@ -73,6 +79,19 @@ public sealed class MemberMetadata
 
     IReadOnlyList<Attribute> Select(Func<Attribute, bool> predicate) =>
         Array.AsReadOnly([.. _attributes.Where(predicate)]);
+
+    static bool IsVisibilityAttribute(Attribute attribute) =>
+        attribute is ShowAttribute or HideAttribute or ShowIfAttribute or HideIfAttribute;
+
+    static bool IsLayoutAttribute(Attribute attribute) => attribute is SetOrderAttribute or ExpandAttribute;
+
+    static bool IsValidationAttribute(Attribute attribute) =>
+        attribute is ReadOnlyAttribute or RangeAttribute or MinValueAttribute or MaxValueAttribute
+            or EnableIfAttribute or DisableIfAttribute or ValidateInputAttribute;
+
+    static bool IsRenderingHintAttribute(Attribute attribute) =>
+        attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
+            or ProgressBarAttribute or InfoBoxAttribute or PropertySpaceAttribute;
 
     /// <summary>
     /// Constants never show; <c>[Show]</c> otherwise always does, and members shown by default do

@@ -9,9 +9,10 @@ static class BuiltinDrawers
 
     static readonly IPropertyDrawer Boolean = new PrimitiveDrawer(static (gui, field, _, _, _) => DrawBool(gui, field));
     static readonly IPropertyDrawer Text = new PrimitiveDrawer(
-        static (gui, field, _, id, _) => DrawString(gui, field, id));
+        static (gui, field, _, id, context) => DrawString(gui, field, id, context));
     static readonly IPropertyDrawer Number =
         new PrimitiveDrawer(static (gui, field, type, id, _) => DrawNumber(gui, field, type, id), numeric: true);
+    static readonly IPropertyDrawer NumericRange = new RangeDrawer();
     static readonly IPropertyDrawer Enumeration = new PrimitiveDrawer(DrawEnum);
 
     /// <summary>The value as dim text, for read-only fields and types with no editor.</summary>
@@ -26,7 +27,8 @@ static class BuiltinDrawers
     internal static IPropertyDrawer For(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
-        return type == typeof(bool) ? Boolean
+        return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(NumericRange<>) ? NumericRange
+            : type == typeof(bool) ? Boolean
             : type == typeof(string) ? Text
             : type.IsEnum ? Enumeration
             : FormControls.IsNumeric(type) ? Number
@@ -48,27 +50,53 @@ static class BuiltinDrawers
         }
     }
 
-    static void DrawString(Gui gui, FormField field, string id)
+    static void DrawString(Gui gui, FormField field, string id, FormRenderContext context)
     {
         var style = new FormStyle(gui);
         var current = field.HasMixedValue ? string.Empty : field.GetValue() as string ?? string.Empty;
-        var next = current;
+        var delayed = field.Attribute<DelayedAttribute>() is not null;
+        var next = delayed ? context.DelayedText(id, current) : current;
         var placeholder = field.HasMixedValue ? "—" : "";
         gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
         if (field.Attribute<TextAreaAttribute>() is { } area)
         {
-            gui.TextArea(ref next, placeholder, id: $"{id}/text").Width(Size.Expand())
-                .Height(TextAreaHeight(gui, current, area)).Padding(4);
+            DrawTextArea(gui, field, id, area, current, placeholder, delayed, ref next);
         }
         else
         {
-            gui.TextInput(ref next, placeholder, id: $"{id}/text").Width(Size.Expand()).Height(style.RowHeight)
-                .Padding(4);
+            DrawTextInput(gui, field, id, placeholder, style.RowHeight, delayed, context, ref next);
         }
 
-        if (!string.Equals(next, current, StringComparison.Ordinal))
+        if (delayed)
+        {
+            context.SetDelayedText(id, next);
+        }
+        else if (!string.Equals(next, current, StringComparison.Ordinal))
         {
             field.SetValue(next);
+        }
+    }
+
+    static void DrawTextArea(Gui gui, FormField field, string id, TextAreaAttribute area, string current,
+        string placeholder, bool delayed, ref string next)
+    {
+        var input = gui.TextArea(ref next, placeholder, id: $"{id}/text").Width(Size.Expand())
+            .Height(TextAreaHeight(gui, current, area)).Padding(4);
+        if (delayed && gui.Pass == Pass.Pass2Render && input.Submitted)
+        {
+            field.SetValue(next);
+        }
+    }
+
+    static void DrawTextInput(Gui gui, FormField field, string id, string placeholder, float rowHeight, bool delayed,
+        FormRenderContext context, ref string next)
+    {
+        var input = gui.TextInput(ref next, placeholder, id: $"{id}/text").Width(Size.Expand()).Height(rowHeight)
+            .Padding(4);
+        if (delayed && gui.Pass == Pass.Pass2Render && input.Submitted)
+        {
+            field.SetValue(next);
+            context.SetDelayedText(id, next);
         }
     }
 
@@ -149,11 +177,161 @@ static class BuiltinDrawers
     {
         var current = Convert.ToDouble(field.GetValue() ?? 0, CultureInfo.InvariantCulture);
         var (min, max) = NumberBounds(field, FormControls.TypeRange(type));
+        if (field.Attribute<DelayedAttribute>() is not null)
+        {
+            DrawDelayedNumber(gui, field, type, id, current, min, max);
+            return;
+        }
 
+        if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
+        {
+            if (DrawNumberSlider(gui, field, type, id, current, min, max, slider))
+            {
+                return;
+            }
+        }
+
+        DrawNumberEditor(gui, field, type, id, current, min, max);
+    }
+
+    static void DrawDelayedNumber(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max)
+    {
+        var style = new FormStyle(gui);
+        var delayedValue = current;
+        gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
+        var integral = FormControls.IsIntegral(type);
+        var input = gui.NumberField(ref delayedValue, integral ? 1d : 0.01d, min, max,
+            format: integral ? "0" : "0.###", mixed: field.HasMixedValue, id: $"{id}/num");
+        input.AlignContentX(1f).Width(Size.Expand()).Height(style.RowHeight).Padding(4);
+        if (gui.Pass == Pass.Pass2Render && input.Submitted)
+        {
+            field.SetValue(FormControls.ToNumber(delayedValue, type));
+        }
+    }
+
+    static bool DrawNumberSlider(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max, MinMaxSliderAttribute slider)
+    {
+        var boundedMin = Math.Max(min, slider.Min);
+        var boundedMax = Math.Min(max, slider.Max);
+        if (boundedMin > boundedMax)
+        {
+            return false;
+        }
+
+        var value = (float)Math.Clamp(current, boundedMin, boundedMax);
+        var control = gui.Slider(ref value, (float)boundedMin, (float)boundedMax,
+            step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/slider")
+            .Width(Size.Expand()).Height(new FormStyle(gui).RowHeight);
+        if (gui.Pass == Pass.Pass2Render && control.Changed)
+        {
+            field.SetValue(FormControls.ToNumber(value, type));
+        }
+
+        return true;
+    }
+
+    static void DrawNumberEditor(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max)
+    {
         if (FormControls.NumberEditor(gui, current, $"{id}/num", FormControls.IsIntegral(type), min, max,
                 out var edited, field.HasMixedValue))
         {
             field.SetValue(FormControls.ToNumber(edited, type));
+        }
+    }
+
+    sealed class RangeDrawer : IPropertyDrawer
+    {
+        public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
+            FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
+                suffix: field.Attribute<SuffixLabelAttribute>()?.Text);
+
+        public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
+        {
+            var rangeType = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
+            var type = rangeType.GetGenericArguments()[0];
+            if (context.IsReadOnly(id, field, gui.Pass))
+            {
+                return Summary.DrawValue(gui, field, id, context);
+            }
+
+            if (!FormControls.IsNumeric(type) || field.GetValue() is not { } boxed)
+            {
+                return false;
+            }
+
+            var minimum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Minimum))!.GetValue(boxed),
+                CultureInfo.InvariantCulture);
+            var maximum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Maximum))!.GetValue(boxed),
+                CultureInfo.InvariantCulture);
+            var (limitMin, limitMax) = NumberBounds(field, FormControls.TypeRange(type));
+            if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
+            {
+                limitMin = Math.Max(limitMin, slider.Min);
+                limitMax = Math.Min(limitMax, slider.Max);
+            }
+
+            if (limitMin > limitMax)
+            {
+                return false;
+            }
+
+            return DrawSliders(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
+        }
+
+        static bool DrawSliders(Gui gui, FormField field, string id, Type rangeType, Type type, double minimum,
+            double maximum, double limitMin, double limitMax)
+        {
+            minimum = Math.Clamp(minimum, limitMin, limitMax);
+            maximum = Math.Clamp(maximum, minimum, limitMax);
+            var rowHeight = new FormStyle(gui).RowHeight;
+            var minValue = (float)minimum;
+            var minControl = gui.Slider(ref minValue, (float)limitMin, (float)maximum,
+                step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/minimum")
+                .Width(Size.Expand()).Height(rowHeight);
+            var maxValue = (float)maximum;
+            var maxControl = gui.Slider(ref maxValue, minValue, (float)limitMax,
+                step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/maximum")
+                .Width(Size.Expand()).Height(rowHeight);
+            if (gui.Pass == Pass.Pass2Render && (minControl.Changed || maxControl.Changed))
+            {
+                ApplySliderChanges(field, rangeType, type, minControl.Changed, maxControl.Changed, minValue, maxValue,
+                    limitMin, limitMax);
+            }
+
+            return true;
+        }
+
+        static void ApplySliderChanges(FormField field, Type rangeType, Type type, bool minimumChanged,
+            bool maximumChanged, double minimum, double maximum, double limitMin, double limitMax)
+        {
+            foreach (var source in field.Sources)
+            {
+                if (source.GetValue() is not { } own)
+                {
+                    continue;
+                }
+
+                var ownMinimum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Minimum))!
+                    .GetValue(own), CultureInfo.InvariantCulture);
+                var ownMaximum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Maximum))!
+                    .GetValue(own), CultureInfo.InvariantCulture);
+                ownMinimum = Math.Clamp(ownMinimum, limitMin, limitMax);
+                ownMaximum = Math.Clamp(ownMaximum, ownMinimum, limitMax);
+                var nextMinimum = minimumChanged
+                    ? Math.Clamp(minimum, limitMin, Math.Min(ownMaximum, limitMax))
+                    : ownMinimum;
+                var nextMaximum = maximumChanged
+                    ? Math.Clamp(maximum, Math.Max(ownMinimum, limitMin), limitMax)
+                    : ownMaximum;
+                nextMinimum = Math.Min(nextMinimum, nextMaximum);
+                nextMaximum = Math.Max(nextMaximum, nextMinimum);
+                var next = Activator.CreateInstance(rangeType, FormControls.ToNumber(nextMinimum, type),
+                    FormControls.ToNumber(nextMaximum, type));
+                source.SetValue(next);
+            }
         }
     }
 
@@ -164,6 +342,10 @@ static class BuiltinDrawers
         if (field.Minimum is { } minimum)
         {
             min = Math.Max(min, minimum);
+        }
+        if (field.Maximum is { } maximum)
+        {
+            max = Math.Min(max, maximum);
         }
 
         return (min, max);

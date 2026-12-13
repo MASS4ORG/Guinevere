@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Autoformers;
 
 /// <summary>
@@ -12,6 +14,7 @@ public static class FormBuilder
     static readonly ConditionalWeakTable<Type, Lazy<IReadOnlyList<MemberMetadata>>> MembersByType = new();
     static readonly ConditionalWeakTable<Type, Lazy<IReadOnlyList<MemberInfo>>> MemberViewsByType = new();
     static readonly ConditionalWeakTable<Type, Lazy<MethodInfo[]>> ButtonMethodsByType = new();
+    static readonly ConditionalWeakTable<object, ConcurrentDictionary<MethodInfo, ActionState>> ActionStates = new();
 
     /// <summary>Builds the form for a plain object: one section holding its editable members.</summary>
     /// <param name="target">The object to inspect.</param>
@@ -22,6 +25,37 @@ public static class FormBuilder
 
         var title = target is ITitled titled ? titled.Title : target.GetType().Name;
         return new FormModel(target, [Section(target, title, options)]);
+    }
+
+    /// <summary>Builds a form and applies typed rules to each field before the model is returned.</summary>
+    public static FormModel Build<T>(T target, IFormRules<T> rules, FormOptions? options = null) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var builder = new FormRuleBuilder<T>();
+        rules.Configure(builder);
+        var model = Build(target, options);
+        foreach (var field in model.Sections.SelectMany(static section => section.Fields))
+        {
+            builder.Apply(field);
+        }
+
+        return model;
+    }
+
+    /// <summary>Builds a form with rules supplied as a typed configuration callback.</summary>
+    public static FormModel Build<T>(T target, Action<FormRuleBuilder<T>> configure, FormOptions? options = null)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = new FormRuleBuilder<T>();
+        configure(builder);
+        var model = Build(target, options);
+        foreach (var field in model.Sections.SelectMany(static section => section.Fields))
+        {
+            builder.Apply(field);
+        }
+
+        return model;
     }
 
     /// <summary>
@@ -76,13 +110,44 @@ public static class FormBuilder
                 ]))).Value;
     }
 
-    static List<Button> ButtonsFor(object target, FormOptions options) =>
-        [.. ButtonMethodsByType.GetValue(target.GetType(), static t =>
-                new Lazy<MethodInfo[]>(() => [.. t
-                    .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(method => method.GetCustomAttribute<ButtonAttribute>() is not null)
-                    .Where(method => method.GetParameters().Length == 0)])).Value
-            .Select(method => new Button(FormField.Humanize(method.Name),
+    static List<Button> ButtonsFor(object target, FormOptions options)
+    {
+        var methods = ButtonMethodsByType.GetValue(target.GetType(), static t =>
+            new Lazy<MethodInfo[]>(() => [.. t
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(method => method.GetCustomAttribute<ButtonAttribute>() is not null)
+                .Where(method => method.GetParameters().All(parameter => !parameter.ParameterType.IsByRef
+                    && !parameter.ParameterType.IsByRefLike))])).Value;
+        return [.. methods.Select(method => CreateButton(target, options, method))];
+    }
+
+    static Button CreateButton(object target, FormOptions options, MethodInfo method)
+    {
+        var attribute = method.GetCustomAttribute<ButtonAttribute>()!;
+        var parameters = method.GetParameters();
+        var state = ActionStates.GetValue(target, static _ => new ConcurrentDictionary<MethodInfo, ActionState>())
+            .GetOrAdd(method, _ => new ActionState([.. parameters.Select(parameter => parameter.HasDefaultValue
+                ? parameter.DefaultValue
+                : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null)]));
+        var values = state.Values;
+        var arguments = parameters.Select((parameter, index) => new FormField(
+            FormField.Humanize(parameter.Name ?? $"Argument {index + 1}"), parameter.ParameterType, target,
+            () => values[index], value =>
+            {
+                if (value is null && parameter.ParameterType.IsValueType
+                    && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
+                {
+                    return false;
+                }
+                if (value is not null && !parameter.ParameterType.IsInstanceOfType(value))
+                {
+                    return false;
+                }
+                values[index] = value;
+                return true;
+            }, null, isReadOnly: false)
+        { Options = options }).ToArray();
+        return new Button(attribute.Label is null ? FormField.Humanize(method.Name) : attribute.Label,
                 () =>
                 {
                     try
@@ -100,14 +165,24 @@ public static class FormBuilder
 
                     try
                     {
-                        method.Invoke(target, null);
+                        method.Invoke(target, values);
                         options.MutationNotifier?.Invoke(target);
                     }
                     catch (TargetInvocationException ex) when (ex.InnerException is not null)
                     {
                         options.Report(FormFailureKind.Action, target, method.Name, ex);
                     }
-                }))];
+                })
+        {
+            Arguments = arguments,
+            Icon = attribute.Icon,
+            Size = attribute.Size,
+            GroupName = method.GetCustomAttribute<ButtonGroupAttribute>()?.Name,
+            Identity = method.Name
+        };
+    }
+
+    sealed record ActionState(object?[] Values);
 
     /// <summary>A property getter can throw on a half-built object; such members are skipped.</summary>
     static bool CanReadSafely(MemberMetadata metadata, object target)

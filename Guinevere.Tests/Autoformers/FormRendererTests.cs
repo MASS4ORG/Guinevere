@@ -276,7 +276,7 @@ public class FormRendererTests
 
         harness.Frame(Draw);
         Assert.Equal(2, Find(harness.Gui, "form/s0/head")!.Children.Count);
-        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "form/s0/b0")!));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "form/s0/bReset")!));
 
         Assert.Equal(1, target.Resets);
     }

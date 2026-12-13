@@ -5,6 +5,9 @@ namespace Autoformers;
 /// <summary>Applies a numeric minimum without passing through a floating point conversion for integral values.</summary>
 static class NumericMinimum
 {
+    static readonly HashSet<Type> NumericTypes =
+    [typeof(byte), typeof(sbyte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long),
+        typeof(ulong), typeof(float), typeof(double), typeof(decimal)];
     static readonly IReadOnlyDictionary<Type, (decimal Min, decimal Max)> IntegralBounds = new Dictionary<Type, (decimal, decimal)>
     {
         [typeof(byte)] = (byte.MinValue, byte.MaxValue),
@@ -26,46 +29,72 @@ static class NumericMinimum
             return new InvalidOperationException($"MinValue requires a numeric field, but '{fieldType}' is not numeric.");
         }
 
-        if (range is { } bounds && value > bounds.Max)
+        return RangeMinimumIncompatibility(range, value)
+            ?? FloatingMinimumIncompatibility(fieldType, value)
+            ?? DecimalMinimumIncompatibility(fieldType, minimum, range, value)
+            ?? IntegralMinimumIncompatibility(fieldType, minimum, range, value);
+    }
+
+    static Exception? RangeMinimumIncompatibility((float Min, float Max)? range, double value)
+    {
+        if (range is not { } bounds || value <= bounds.Max)
         {
-            return new InvalidOperationException($"MinValue {value} exceeds the field's Range maximum {bounds.Max}.");
+            return null;
         }
 
-        if (fieldType == typeof(float) && value > float.MaxValue)
+        return new InvalidOperationException($"MinValue {value} exceeds the field's Range maximum {bounds.Max}.");
+    }
+
+    static Exception? FloatingMinimumIncompatibility(Type fieldType, double value) =>
+        fieldType == typeof(float) && value > float.MaxValue
+            ? new InvalidOperationException($"Minimum {value} exceeds the maximum value of '{fieldType}'.")
+            : null;
+
+    static Exception? DecimalMinimumIncompatibility(Type fieldType, MinValueAttribute minimum,
+        (float Min, float Max)? range, double value)
+    {
+        if (fieldType != typeof(decimal))
+        {
+            return null;
+        }
+
+        var exact = GetExactMinimum(minimum, range, value);
+        return exact is null && value >= (double)decimal.MinValue || exact > decimal.MaxValue
+            ? new InvalidOperationException($"Minimum {value} exceeds the maximum value of '{fieldType}'.")
+            : null;
+    }
+
+    static Exception? IntegralMinimumIncompatibility(Type fieldType, MinValueAttribute minimum,
+        (float Min, float Max)? range, double value)
+    {
+        if (!IntegralBounds.TryGetValue(fieldType, out var integral))
+        {
+            return null;
+        }
+
+        var exact = GetExactMinimum(minimum, range, value);
+        if (exact is { } exactValue ? decimal.Ceiling(exactValue) > integral.Max : value >= (double)integral.Min)
         {
             return new InvalidOperationException($"Minimum {value} exceeds the maximum value of '{fieldType}'.");
         }
 
-        if (fieldType == typeof(decimal))
-        {
-            var exact = GetExactMinimum(minimum, range, value);
-            if (exact is null && value >= (double)decimal.MinValue || exact > decimal.MaxValue)
-            {
-                return new InvalidOperationException($"Minimum {value} exceeds the maximum value of '{fieldType}'.");
-            }
-        }
-        else if (IntegralBounds.TryGetValue(fieldType, out var integral))
-        {
-            var exact = GetExactMinimum(minimum, range, value);
-            if (exact is { } exactValue ? decimal.Ceiling(exactValue) > integral.Max
-                : value >= (double)integral.Min)
-            {
-                return new InvalidOperationException($"Minimum {value} exceeds the maximum value of '{fieldType}'.");
-            }
+        return HasRepresentableIntegralMinimum(fieldType, integral, range, value)
+            ? null
+            : new InvalidOperationException(
+                $"The minimum and Range maximum leave no representable '{fieldType}' value.");
+    }
 
-            if (range is { } integralRange)
-            {
-                var lowestInteger = Math.Max(Math.Ceiling(value), (double)integral.Min);
-                var highestInteger = Math.Min(Math.Floor(integralRange.Max), (double)integral.Max);
-                if (lowestInteger > highestInteger)
-                {
-                    return new InvalidOperationException(
-                        $"The minimum and Range maximum leave no representable '{fieldType}' value.");
-                }
-            }
+    static bool HasRepresentableIntegralMinimum(Type fieldType, (decimal Min, decimal Max) integral,
+        (float Min, float Max)? range, double value)
+    {
+        if (range is not { } bounds)
+        {
+            return true;
         }
 
-        return null;
+        var lowestInteger = Math.Max(Math.Ceiling(value), (double)integral.Min);
+        var highestInteger = Math.Min(Math.Floor(bounds.Max), (double)integral.Max);
+        return lowestInteger <= highestInteger;
     }
 
     public static object Clamp(object value, Type fieldType, MinValueAttribute minimum,
@@ -127,6 +156,138 @@ static class NumericMinimum
         throw new InvalidOperationException($"MinValue requires a numeric field, but '{fieldType}' is not numeric.");
     }
 
+    public static Exception? MaximumIncompatibility(Type fieldType, MaxValueAttribute maximum,
+        (float Min, float Max)? range)
+    {
+        fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
+        if (!IsNumeric(fieldType))
+        {
+            return new InvalidOperationException(
+                $"MaxValue requires a numeric field, but '{fieldType}' is not numeric.");
+        }
+        return MaximumRangeIncompatibility(fieldType, maximum, range);
+    }
+
+    public static object ClampMaximum(object value, Type fieldType, MaxValueAttribute maximum,
+        (float Min, float Max)? range)
+    {
+        var bound = Math.Min(maximum.Maximum, range?.Max ?? double.PositiveInfinity);
+        fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
+        if (fieldType == typeof(double))
+        {
+            return ClampMaximumDouble(value, bound);
+        }
+        if (fieldType == typeof(float))
+        {
+            return ClampMaximumFloat(value, bound);
+        }
+        if (IntegralBounds.TryGetValue(fieldType, out var integral))
+        {
+            return ClampMaximumIntegral(value, fieldType, maximum, range, bound, integral);
+        }
+        if (fieldType == typeof(decimal))
+        {
+            return ClampMaximumDecimal(value, maximum, range, bound);
+        }
+        throw new InvalidOperationException($"MaxValue requires a numeric field, but '{fieldType}' is not numeric.");
+    }
+
+    static Exception? MaximumRangeIncompatibility(Type fieldType, MaxValueAttribute maximum,
+        (float Min, float Max)? range)
+    {
+        var bound = EffectiveMaximum(maximum, range);
+        if (range is { } bounds && bound < bounds.Min)
+        {
+            return new InvalidOperationException($"MaxValue {bound} is below the field's Range minimum {bounds.Min}.");
+        }
+        if (fieldType == typeof(float) && bound < -float.MaxValue
+            || fieldType == typeof(decimal) && bound < (double)decimal.MinValue)
+        {
+            return MaximumBelowType(fieldType, bound);
+        }
+        return IntegralMaximumIncompatibility(fieldType, maximum, range, bound);
+    }
+
+    static Exception? IntegralMaximumIncompatibility(Type fieldType, MaxValueAttribute maximum,
+        (float Min, float Max)? range, double bound)
+    {
+        if (!IntegralBounds.TryGetValue(fieldType, out var integral))
+        {
+            return null;
+        }
+        var exact = ExactMaximum(maximum, range, bound);
+        if (exact is { } exactValue ? decimal.Floor(exactValue) < integral.Min : bound < (double)integral.Min)
+        {
+            return MaximumBelowType(fieldType, bound);
+        }
+        return range is { } integerRange && Math.Ceiling(integerRange.Min) > Math.Floor(bound)
+            ? new InvalidOperationException(
+                $"The maximum and Range minimum leave no representable '{fieldType}' value.")
+            : null;
+    }
+
+    static object ClampMaximumDouble(object value, double bound)
+    {
+        var current = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+        return double.IsNaN(current) || current > bound ? bound : current;
+    }
+
+    static object ClampMaximumFloat(object value, double bound)
+    {
+        var current = Convert.ToSingle(value, CultureInfo.InvariantCulture);
+        if (!float.IsNaN(current) && current <= bound)
+        {
+            return current;
+        }
+        var result = (float)Math.Min(bound, float.MaxValue);
+        return result > bound ? MathF.BitDecrement(result) : result;
+    }
+
+    static object ClampMaximumIntegral(object value, Type fieldType, MaxValueAttribute maximum,
+        (float Min, float Max)? range, double bound, (decimal Min, decimal Max) integral)
+    {
+        var integerMaximum = decimal.Floor(ClampableMaximum(maximum, range, bound));
+        if (integerMaximum < integral.Min)
+        {
+            throw new InvalidOperationException($"Maximum {bound} is below '{fieldType}'.");
+        }
+        var current = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        return Convert.ChangeType(Math.Min(current, Math.Min(integerMaximum, integral.Max)), fieldType,
+            CultureInfo.InvariantCulture);
+    }
+
+    static object ClampMaximumDecimal(object value, MaxValueAttribute maximum,
+        (float Min, float Max)? range, double bound)
+    {
+        var exact = ClampableMaximum(maximum, range, bound);
+        return Math.Min(Convert.ToDecimal(value, CultureInfo.InvariantCulture), exact);
+    }
+
+    static decimal ClampableMaximum(MaxValueAttribute maximum, (float Min, float Max)? range, double bound) =>
+        ExactMaximum(maximum, range, bound) ?? (bound > (double)decimal.MaxValue
+            ? decimal.MaxValue : Convert.ToDecimal(bound, CultureInfo.InvariantCulture));
+
+    static double EffectiveMaximum(MaxValueAttribute maximum, (float Min, float Max)? range) =>
+        Math.Min(maximum.Maximum, range?.Max ?? double.PositiveInfinity);
+
+    static decimal? ExactMaximum(MaxValueAttribute maximum, (float Min, float Max)? range, double bound)
+    {
+        if (range is { } bounds && bounds.Max <= maximum.Maximum)
+        {
+            return decimal.TryParse(bounds.Max.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var rangeMaximum) ? rangeMaximum : null;
+        }
+        if (maximum.ExactMaximum is { } exact)
+        {
+            return exact;
+        }
+        return decimal.TryParse(bound.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+    }
+
+    static Exception MaximumBelowType(Type fieldType, double bound) =>
+        new InvalidOperationException($"Maximum {bound} is below the minimum value of '{fieldType}'.");
+
     static double EffectiveMinimum(MinValueAttribute minimum, (float Min, float Max)? range) =>
         Math.Max(minimum.Minimum, range?.Min ?? double.NegativeInfinity);
 
@@ -142,7 +303,5 @@ static class NumericMinimum
             NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null);
     }
 
-    static bool IsNumeric(Type type) => type == typeof(byte) || type == typeof(sbyte) || type == typeof(short)
-        || type == typeof(ushort) || type == typeof(int) || type == typeof(uint) || type == typeof(long)
-        || type == typeof(ulong) || type == typeof(float) || type == typeof(double) || type == typeof(decimal);
+    static bool IsNumeric(Type type) => NumericTypes.Contains(type);
 }

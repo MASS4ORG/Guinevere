@@ -8,7 +8,13 @@ public sealed class FormRenderContext
 {
     internal HashSet<string> InitializedGroups { get; } = [];
     internal Dictionary<string, string> GroupTitles { get; } = [];
+    internal Dictionary<string, (bool Value, FormField? Controller)> ToggleGroupValues { get; } =
+        new(StringComparer.Ordinal);
+    internal Dictionary<string, string> SelectedTabs { get; } = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> _tabPassSelections = new(StringComparer.Ordinal);
     readonly Dictionary<string, FieldPassState> _fieldPassStates = new(StringComparer.Ordinal);
+    readonly Dictionary<string, IReadOnlyList<FormValueOption>> _valueOptionSnapshots = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> _delayedText = new(StringComparer.Ordinal);
     Pass? _lastPass;
     /// <summary>The drawer scope fields are dispatched through.</summary>
     public FormDrawers Drawers { get; init; } = FormDrawers.Default;
@@ -32,6 +38,18 @@ public sealed class FormRenderContext
     public Func<string, string>? Translate { get; init; }
 
     internal bool Modified(FormField field) => IsModified?.Invoke(field) == true;
+
+    internal string DelayedText(string id, string value)
+    {
+        if (!_delayedText.TryGetValue(id, out var text))
+        {
+            _delayedText[id] = text = value;
+        }
+
+        return text;
+    }
+
+    internal void SetDelayedText(string id, string value) => _delayedText[id] = value;
 
     internal bool IsVisible(string id, FormField field, Pass pass)
     {
@@ -73,9 +91,47 @@ public sealed class FormRenderContext
         if (pass == Pass.Pass1Build && _lastPass != pass)
         {
             _fieldPassStates.Clear();
+            _valueOptionSnapshots.Clear();
+            _tabPassSelections.Clear();
+            ToggleGroupValues.Clear();
         }
 
         _lastPass = pass;
+    }
+
+    internal bool TabSelected(string id, string tab, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            if (!SelectedTabs.TryGetValue(id, out var selected))
+            {
+                SelectedTabs[id] = selected = tab;
+            }
+
+            _tabPassSelections[id] = selected;
+        }
+
+        return _tabPassSelections.TryGetValue(id, out var snapshot)
+            ? string.Equals(snapshot, tab, StringComparison.Ordinal)
+            : SelectedTabs.TryGetValue(id, out var current) && string.Equals(current, tab, StringComparison.Ordinal);
+    }
+
+    internal IReadOnlyList<FormValueOption> ValueOptions(string id, FormField field, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            if (!_valueOptionSnapshots.TryGetValue(id, out var options))
+            {
+                options = field.ValueOptions();
+                _valueOptionSnapshots[id] = options;
+            }
+
+            return options;
+        }
+
+        return _valueOptionSnapshots.TryGetValue(id, out var snapshot) ? snapshot : [];
     }
 
     void CapturePassOne(string id, FormField field)

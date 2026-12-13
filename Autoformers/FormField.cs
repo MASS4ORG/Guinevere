@@ -12,15 +12,22 @@ public sealed partial class FormField
     readonly MemberMetadata? _metadata;
     readonly MinValueAttribute? _minimum;
     readonly Exception? _minimumFailure;
+    readonly MaxValueAttribute? _maximum;
+    readonly Exception? _maximumFailure;
+    readonly RequiredAttribute? _required;
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
-    readonly Action? _valueChanged;
+    readonly Action<object?, object?>? _valueChanged;
+    readonly Action<object, CollectionChange>? _collectionChanged;
     readonly bool _forcedReadOnly;
     Func<object, bool>? _visibilityCondition;
     Func<object, bool>? _enabledCondition;
-    List<(Func<object, object?, bool> IsValid, string Message)>? _validators;
+    List<(Func<object, object?, bool> IsValid, string Message, string Name, ValidationSeverity Severity)>? _validators;
     List<string>? _validatorFailures;
+    object? _pendingValue;
+    bool _hasPendingValue;
+    readonly Dictionary<CollectionEntryKey, (FormField Field, object? Value)> _pendingCollectionEntries = [];
 
     FormField(MemberMetadata metadata, object target, FormOptions options)
     {
@@ -36,9 +43,23 @@ public sealed partial class FormField
         _minimum = metadata.GetAttribute<MinValueAttribute>();
         _minimumFailure = _minimum is null ? null : NumericMinimum.Incompatibility(ValueType, _minimum,
             metadata.GetAttribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null);
+        _maximum = metadata.GetAttribute<MaxValueAttribute>();
+        _required = metadata.GetAttribute<RequiredAttribute>();
+        _maximumFailure = _maximum is null ? null : NumericMinimum.MaximumIncompatibility(ValueType, _maximum,
+            metadata.GetAttribute<RangeAttribute>() is { } maximumRange ? (maximumRange.Min, maximumRange.Max) : null);
+        if (_minimum is not null && _maximum is not null && _maximum.Maximum < _minimum.Minimum
+            && _maximumFailure is null)
+        {
+            _maximumFailure = new InvalidOperationException(
+                $"MaxValue {_maximum.Maximum} is below MinValue {_minimum.Minimum}.");
+        }
         if (_minimumFailure is { } minimumFailure)
         {
             options.Report(FormFailureKind.Validation, target, Name, minimumFailure);
+        }
+        if (_maximumFailure is { } maximumFailure)
+        {
+            options.Report(FormFailureKind.Validation, target, Name, maximumFailure);
         }
 
         _read = () =>
@@ -50,22 +71,52 @@ public sealed partial class FormField
                 return null;
             }
         };
-        if (metadata.GetAttribute<OnValueChangedAttribute>() is { } callbackAttribute)
-        {
-            if (CallbackResolver.TryBind(target.GetType(), callbackAttribute.MethodName, out var callback,
-                    out var failure))
-            {
-                _valueChanged = () => InvokeValueChanged(callback, target, options, Name);
-            }
-            else
-            {
-                options.Report(FormFailureKind.Callback, target, Name, failure!);
-            }
-        }
+        _valueChanged = BindValueChanged(metadata, target, options);
+        _collectionChanged = BindCollectionChanged(metadata, target, options);
 
         _write = value => MemberWriter.TrySet(metadata, target, value, options, _valueChanged);
 
+        BindValueDropdown(metadata, target, options);
+
         BindConditions(metadata, target, options);
+    }
+
+    Action<object?, object?>? BindValueChanged(MemberMetadata metadata, object target, FormOptions options)
+    {
+        if (metadata.GetAttribute<OnValueChangedAttribute>() is not { } attribute)
+        {
+            return null;
+        }
+
+        if (CallbackResolver.TryBind(target.GetType(), ValueType, attribute.MethodName, out var callback,
+                out var failure))
+        {
+            return (oldValue, newValue) => InvokeValueChanged(callback, target, options, Name,
+                oldValue, newValue);
+        }
+        options.Report(FormFailureKind.Callback, target, Name, failure!);
+        return null;
+    }
+
+    Action<object, CollectionChange>? BindCollectionChanged(MemberMetadata metadata, object target,
+        FormOptions options)
+    {
+        if (metadata.GetAttribute<OnCollectionChangedAttribute>() is not { } attribute)
+        {
+            return null;
+        }
+
+        if (CallbackResolver.TryBindCollection(target.GetType(), attribute.MethodName, out var callback,
+                out var failure))
+        {
+            return (owner, change) =>
+            {
+                try { callback(owner, change); }
+                catch (Exception ex) { options.Report(FormFailureKind.Callback, target, Name, ex); }
+            };
+        }
+        options.Report(FormFailureKind.Callback, target, Name, failure!);
+        return null;
     }
 
     /// <summary>
@@ -101,6 +152,8 @@ public sealed partial class FormField
     /// <summary>For a list element, its index in <see cref="CollectionMember"/>; otherwise -1.</summary>
     public int CollectionIndex { get; init; } = -1;
 
+    internal Action<object?>? StageWriter { get; set; }
+
     /// <summary>The policy this field was built under; entries of a collection inherit their owner's.</summary>
     public FormOptions Options { get; internal init; } = FormOptions.Default;
 
@@ -125,7 +178,7 @@ public sealed partial class FormField
     }
 
     /// <summary>Reads the current value.</summary>
-    public object? GetValue() => _read();
+    public object? GetValue() => _hasPendingValue ? _pendingValue : _read();
 
     /// <summary>Creates a calculated display field without adding a member to the inspected type.</summary>
     public static FormField Display<T>(string label, object target, Func<T> read) =>
@@ -139,45 +192,254 @@ public sealed partial class FormField
     /// <returns>True if the write succeeded.</returns>
     public bool SetValue(object? value)
     {
-        if (IsReadOnly || _minimumFailure is not null)
+        if (IsReadOnly || _minimumFailure is not null || _maximumFailure is not null)
         {
             return false;
         }
 
-        if (_minimum is null || value is null)
+        if (!TryPrepareNumericCandidate(value, out var candidate))
         {
-            return _write(value);
+            return SetValidatedValue(candidate);
         }
 
-        var valueType = Nullable.GetUnderlyingType(ValueType) ?? ValueType;
-        if (value.GetType() != valueType)
+        return SetValidatedValue(ClampNumericCandidate(candidate!));
+    }
+
+    bool TryPrepareNumericCandidate(object? value, out object? candidate)
+    {
+        candidate = value;
+        if (value is null || _minimum is null && _maximum is null
+            || !TryConvertNumericCandidate(value, out var converted))
         {
-            try
-            {
-                value = Convert.ChangeType(value, valueType, CultureInfo.InvariantCulture);
-            }
-            catch (Exception)
-            {
-                return _write(value);
-            }
+            return false;
+        }
+
+        candidate = converted;
+        return true;
+    }
+
+    bool TryConvertNumericCandidate(object value, out object converted)
+    {
+        var valueType = Nullable.GetUnderlyingType(ValueType) ?? ValueType;
+        if (value.GetType() == valueType)
+        {
+            converted = value;
+            return true;
         }
 
         try
         {
-            return _write(NumericMinimum.Clamp(value, ValueType, _minimum, Range));
+            converted = Convert.ChangeType(value, valueType, CultureInfo.InvariantCulture);
+            return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Options.Report(FormFailureKind.Validation, Target, Name, ex);
+            converted = value;
             return false;
         }
     }
 
-    static void InvokeValueChanged(Action<object> callback, object target, FormOptions options, string member)
+    object ClampNumericCandidate(object value)
+    {
+        if (_minimum is not null)
+        {
+            value = NumericMinimum.Clamp(value, ValueType, _minimum, Range);
+        }
+        return _maximum is null ? value : NumericMinimum.ClampMaximum(value, ValueType, _maximum, Range);
+    }
+
+    bool SetValidatedValue(object? value)
+    {
+        if (_sources is { } sources && Options.ValidationPolicy == FormValidationPolicy.RejectInvalid
+            && sources.Any(source => source.HasInvalidCandidate(value)))
+        {
+            return false;
+        }
+
+        if (Options.ValidationPolicy == FormValidationPolicy.StageUntilCommit)
+        {
+            return StageValue(value);
+        }
+
+        if (Options.ValidationPolicy == FormValidationPolicy.RejectInvalid && HasInvalidCandidate(value))
+        {
+            return false;
+        }
+
+        return _write(value);
+    }
+
+    bool StageValue(object? value)
+    {
+        if (_sources is { } sources)
+        {
+            StageSources(sources, value);
+            return true;
+        }
+
+        if (StageWriter is { } stageWriter) { stageWriter(value); }
+        else
+        {
+            _pendingValue = value;
+            _hasPendingValue = true;
+        }
+        return true;
+    }
+
+    static void StageSources(IReadOnlyList<FormField> sources, object? value)
+    {
+        if (sources.All(static source => source.StageWriter is not null))
+        {
+            foreach (var source in sources) { source.StageWriter!(value); }
+            return;
+        }
+
+        foreach (var source in sources)
+        {
+            source._pendingValue = value;
+            source._hasPendingValue = true;
+        }
+    }
+
+    bool HasInvalidCandidate(object? value)
+    {
+        if (_required is not null && IsRequiredMissing(value))
+        {
+            return true;
+        }
+
+        return HasValidatorResolutionFailure() || HasInvalidValidatorCandidate(value);
+    }
+
+    bool HasValidatorResolutionFailure() => _validatorFailures is { Count: > 0 };
+
+    bool HasInvalidValidatorCandidate(object? value)
+    {
+        if (_validators is null)
+        {
+            return false;
+        }
+
+        foreach (var (isValid, _, _, _) in _validators)
+        {
+            try
+            {
+                if (!isValid(Target, value))
+                {
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Options.Report(FormFailureKind.Validation, Target, Name, ex);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Applies this field's staged value when it passes validation.</summary>
+    [PublicAPI]
+    public bool Commit()
+    {
+        if (_sources is { } sources)
+        {
+            return CommitSources(sources);
+        }
+
+        if (HasPendingCollectionEntries()) { return CommitCollectionEntries(); }
+
+        if (!_hasPendingValue)
+        {
+            return false;
+        }
+
+        if (HasInvalidCandidate(_pendingValue))
+        {
+            return false;
+        }
+
+        var pending = _pendingValue;
+        if (!_write(pending))
+        {
+            return false;
+        }
+
+        _pendingValue = null;
+        _hasPendingValue = false;
+        return true;
+    }
+
+    bool CommitSources(IReadOnlyList<FormField> sources)
+    {
+        var staged = sources.SelectMany(static source => source.PendingChanges()).ToArray();
+        if (!TryApplyStaged(staged)) { return false; }
+        foreach (var source in sources) { source.ClearPendingChanges(); }
+        return true;
+    }
+
+    IEnumerable<(FormField Field, object? Value)> PendingChanges()
+    {
+        if (_hasPendingValue) { yield return (this, _pendingValue); }
+        foreach (var entry in _pendingCollectionEntries.Values) { yield return entry; }
+    }
+
+    void ClearPendingChanges()
+    {
+        _pendingValue = null;
+        _hasPendingValue = false;
+        _pendingCollectionEntries.Clear();
+    }
+
+    bool HasPendingCollectionEntries() => Options.ValidationPolicy == FormValidationPolicy.StageUntilCommit
+        && _pendingCollectionEntries.Count > 0;
+
+    bool CommitCollectionEntries()
+    {
+        var stagedEntries = _pendingCollectionEntries.Values.ToArray();
+        if (!TryApplyStaged(stagedEntries)) { return false; }
+        _pendingCollectionEntries.Clear();
+        return true;
+    }
+
+    static bool TryApplyStaged(IReadOnlyList<(FormField Field, object? Value)> staged)
+    {
+        if (staged.Count == 0 || staged.Any(static entry => entry.Field.HasInvalidCandidate(entry.Value)))
+        {
+            return false;
+        }
+
+        var originals = staged.Select(static entry => entry.Field._read()).ToArray();
+        for (var index = 0; index < staged.Count; index++)
+        {
+            if (staged[index].Field._write(staged[index].Value))
+            {
+                continue;
+            }
+
+            for (var rollback = index; rollback >= 0; rollback--)
+            {
+                staged[rollback].Field._write(originals[rollback]);
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    internal void StageCollectionEntry(FormField field, bool dictionary, object? key, object? value) =>
+        _pendingCollectionEntries[new CollectionEntryKey(dictionary, key)] = (field, value);
+
+    internal void ClearStagedCollectionEntries() => _pendingCollectionEntries.Clear();
+
+    readonly record struct CollectionEntryKey(bool IsDictionary, object? Key);
+
+    static void InvokeValueChanged(Action<object, object?, object?> callback, object target, FormOptions options,
+        string member, object? oldValue, object? newValue)
     {
         try
         {
-            callback(target);
+            callback(target, oldValue, newValue);
         }
         catch (Exception exception)
         {
@@ -191,23 +453,26 @@ public sealed partial class FormField
     /// </summary>
     public void Touch() => _mutationNotifier?.Invoke(Target);
 
+    internal void NotifyCollectionChanged(CollectionChange change) => _collectionChanged?.Invoke(Target, change);
+
     /// <summary>Whether the value refuses writes, from <c>[ReadOnly]</c>, a missing setter or a read-only form.</summary>
-    public bool IsReadOnly => _forcedReadOnly || _metadata?.IsReadOnly == true || _minimumFailure is not null
-        || Options.ReadOnly || IsReadOnlyByCondition()
-        || _enabledCondition is not null && !EvaluateCondition(_enabledCondition)
-        || _sources?.Any(static source => source.IsReadOnly) == true;
+    public bool IsReadOnly => IsLocallyReadOnly() || IsDisabledByCondition() || HasReadOnlySource();
+
+    bool IsLocallyReadOnly() => _forcedReadOnly || _metadata?.IsReadOnly == true || _minimumFailure is not null
+        || _maximumFailure is not null || Options.ReadOnly || IsReadOnlyByCondition();
+
+    bool IsDisabledByCondition() => _enabledCondition is not null && !EvaluateCondition(_enabledCondition);
+
+    bool HasReadOnlySource() => _sources?.Any(static source => source.IsReadOnly) == true;
 
     bool IsReadOnlyByCondition()
     {
-        if (Options.ReadOnlyCondition is null)
-        {
-            return false;
-        }
+        return Options.ReadOnlyCondition is { } condition && EvaluateReadOnlyCondition(condition);
+    }
 
-        try
-        {
-            return Options.ReadOnlyCondition();
-        }
+    bool EvaluateReadOnlyCondition(Func<bool> condition)
+    {
+        try { return condition(); }
         catch (Exception ex)
         {
             Options.Report(FormFailureKind.Condition, Target, Name, ex);
@@ -305,20 +570,25 @@ public sealed partial class FormField
                 continue;
             }
 
-            (_validators ??= []).Add((isValid, message));
+            (_validators ??= []).Add((isValid, message, attribute.ValidatorName, ValidationSeverity.Information));
         }
     }
 
-    void AddInvalidCondition(ConditionAttribute attribute)
+    internal void AddValidator(Func<object, object?, bool> validator, string message, string name = "typed rule",
+        ValidationSeverity severity = ValidationSeverity.Information) =>
+        (_validators ??= []).Add((validator, message, name, severity));
+
+    void AddInvalidCondition(ConditionAttribute attribute) =>
+        AddInvalidCondition(attribute is ShowIfAttribute or HideIfAttribute);
+
+    void AddInvalidCondition(bool affectsVisibility)
     {
-        if (attribute is ShowIfAttribute or HideIfAttribute)
+        if (affectsVisibility)
         {
             _visibilityCondition = And(_visibilityCondition, static _ => false);
+            return;
         }
-        else
-        {
-            _enabledCondition = And(_enabledCondition, static _ => false);
-        }
+        _enabledCondition = And(_enabledCondition, static _ => false);
     }
 
     static Func<object, bool> And(Func<object, bool>? first, Func<object, bool> second) =>
@@ -346,40 +616,78 @@ public sealed partial class FormField
         }
     }
 
-    internal IReadOnlyList<string> ValidationMessages()
+    internal IReadOnlyList<string> ValidationMessages() => Validate()
+        .Where(static result => result.Validator != "Required")
+        .Select(static result => result.Message)
+        .Distinct(StringComparer.Ordinal).ToArray();
+
+    /// <summary>Runs the field's validators and returns headless results with member and owner identity.</summary>
+    [PublicAPI]
+    public IReadOnlyList<FormValidationResult> Validate()
     {
         if (_sources is { } sources)
         {
-            return sources.SelectMany(static source => source.ValidationMessages()).Distinct(StringComparer.Ordinal).ToArray();
+            return sources.SelectMany(static source => source.Validate()).ToArray();
         }
 
-        if (_validators is null && _validatorFailures is null)
+        if (!HasValidationRules())
         {
             return [];
         }
 
-        List<string> messages = _validatorFailures is null ? [] : [.. _validatorFailures];
-        if (_validators is not null)
+        var value = GetValue();
+        var results = GetResolutionFailures();
+        AddRequiredFailure(results, value);
+        AddValidatorFailures(results, value);
+        return results;
+    }
+
+    bool HasValidationRules() => _validators is not null || _validatorFailures is not null || _required is not null;
+
+    List<FormValidationResult> GetResolutionFailures() => _validatorFailures is null ? [] :
+        [.. _validatorFailures.Select(message => new FormValidationResult(Target, Name, "validator resolution",
+            ValidationSeverity.Error, message))];
+
+    void AddRequiredFailure(List<FormValidationResult> results, object? value)
+    {
+        if (_required is not null && IsRequiredMissing(value))
         {
-            foreach (var (isValid, message) in _validators)
+            results.Add(new FormValidationResult(Target, Name, "Required", ValidationSeverity.Error,
+                _required.Message ?? $"{Label} is required"));
+        }
+    }
+
+    void AddValidatorFailures(List<FormValidationResult> results, object? value)
+    {
+        if (_validators is null)
+        {
+            return;
+        }
+        foreach (var (isValid, message, name, severity) in _validators)
+        {
+            try
             {
-                try
+                if (!isValid(Target, value))
                 {
-                    if (!isValid(Target, GetValue()))
-                    {
-                        messages.Add(message);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Options.Report(FormFailureKind.Validation, Target, Name, ex);
-                    messages.Add($"Validation failed for {Label}: {ExceptionMessage(ex)}");
+                    results.Add(new FormValidationResult(Target, Name, name, severity, message));
                 }
             }
+            catch (Exception ex)
+            {
+                Options.Report(FormFailureKind.Validation, Target, Name, ex);
+                results.Add(new FormValidationResult(Target, Name, name, ValidationSeverity.Error,
+                    $"Validation failed for {Label}: {ExceptionMessage(ex)}"));
+            }
         }
-
-        return messages.Distinct(StringComparer.Ordinal).ToArray();
     }
+
+    static bool IsRequiredMissing(object? value) => value switch
+    {
+        null => true,
+        string text => string.IsNullOrWhiteSpace(text),
+        ICollection collection => collection.Count == 0,
+        _ => false,
+    };
 
     static string ExceptionMessage(Exception exception) =>
         exception is TargetInvocationException { InnerException: { } inner } ? inner.Message : exception.Message;
@@ -390,6 +698,10 @@ public sealed partial class FormField
 
     /// <summary>The inclusive minimum from <c>[MinValue]</c>, or null when no minimum is configured.</summary>
     public double? Minimum => _minimum?.Minimum;
+
+    /// <summary>The inclusive maximum from <c>[MaxValue]</c>, or null when no maximum is configured.</summary>
+    [PublicAPI]
+    public double? Maximum => _maximum?.Maximum;
 
     /// <summary>Looks up an attribute on the member, for drawers that honour ranges, tooltips and such.</summary>
     /// <typeparam name="TAttribute">The attribute to find.</typeparam>

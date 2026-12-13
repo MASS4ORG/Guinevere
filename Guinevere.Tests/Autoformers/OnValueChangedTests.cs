@@ -18,6 +18,17 @@ public sealed class OnValueChangedTests
     }
 
     [Fact]
+    public void CallbackReceivesOldAndNewValues()
+    {
+        var target = new ValuePairSettings { Value = 3 };
+        var field = Field(target, nameof(ValuePairSettings.Value));
+
+        Assert.True(field.SetValue(9));
+
+        Assert.Equal((3, 9), target.Change);
+    }
+
+    [Fact]
     public void ClampedWriteThatLeavesTheValueUnchangedDoesNotRunTheCallback()
     {
         var target = new MinimumSettings();
@@ -55,6 +66,21 @@ public sealed class OnValueChangedTests
         Assert.True(field.SetValue(3));
         Assert.Equal(3, target.Value);
         Assert.Equal(FormFailureKind.Callback, Assert.Single(failures).Kind);
+    }
+
+    [Fact]
+    public void IncompatibleValueParametersAreReportedBeforeAnyWrite()
+    {
+        List<FormFailure> failures = [];
+        var target = new IncompatibleCallback();
+        var field = Field(target, nameof(IncompatibleCallback.Value), new FormOptions { FailureReporter = failures.Add });
+
+        Assert.True(field.SetValue(3));
+        Assert.Equal(3, target.Value);
+        var failure = Assert.Single(failures);
+        Assert.Equal(FormFailureKind.Callback, failure.Kind);
+        Assert.IsType<InvalidOperationException>(failure.Exception);
+        Assert.DoesNotContain("incorrect callback", failure.Exception.ToString());
     }
 
     [Fact]
@@ -125,10 +151,28 @@ public sealed class OnValueChangedTests
         void OnChanged() => throw new InvalidOperationException("callback failure");
     }
 
+    sealed class ValuePairSettings
+    {
+        public (int Old, int New) Change { get; private set; }
+
+        [OnValueChanged(nameof(OnChanged))]
+        public int Value { get; set; }
+
+        void OnChanged(int oldValue, int newValue) => Change = (oldValue, newValue);
+    }
+
     sealed class InvalidCallback
     {
         [OnValueChanged("Missing")]
         public int Value { get; set; }
+    }
+
+    sealed class IncompatibleCallback
+    {
+        [OnValueChanged(nameof(OnChanged))]
+        public int Value { get; set; }
+
+        void OnChanged(string oldValue, string newValue) => throw new InvalidOperationException("incorrect callback");
     }
 
     sealed class MinimumSettings

@@ -21,21 +21,31 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | `[ValidateInput(nameof(IsValid), "Message")]` | Display localized feedback while a named bool field/property, parameterless method or one-parameter method receiving the current value returns false. It never blocks writes; lookup/signature and invocation failures show diagnostics and go to the form failure reporter. |
 | `[OnValueChanged(nameof(OnChanged))]` | Invoke a parameterless instance method after a successful value change. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
-| `[FoldoutGroup("Name")]`, `[BoxGroup("Name")]` | Collect members with the same group name under a collapsible heading or inside a titled box. |
+| `[FoldoutGroup("Name")]`, `[BoxGroup("Name")]` | Collect members with the same group name under a collapsible heading or inside a titled box. Apply multiple group attributes to nest a member in ordered groups. |
+| `[TabGroup("Set/Tab")]` | Assign a member to a named tab. The renderer keeps one selected tab per set in its render context. |
+| `[HorizontalGroup("Name")]`, `[VerticalGroup("Name")]`, `[ColumnGroup("Name")]` | Place members in ordered horizontal, vertical or column layout groups. |
+| `[TitleGroup("Name")]`, `[ToggleGroup("BooleanMember")]`, `[ButtonGroup("Name")]` | Place members in titled, boolean-controlled or action-styled groups. Toggle controllers must be bool fields or properties on the same object. |
 | `[InfoBox("Message", InfoBoxType.Warning)]` | Show a localized info, warning or error callout above a field. |
 | `[PropertySpace(before, after)]` | Add vertical space before or after a field. Both values are nonnegative pixel distances. |
+| `[Indent(amount)]` | Indent a field row by the supplied pixel amount. |
+| `[Decorator("Text")]` | Show localized helper text above a field. |
+| `[Delayed]` | Mark a text editor for commit-on-confirm behavior. |
+| `[MinMaxSlider(min, max)]` | Present a bounded numeric interval with slider controls. |
 | `[Tooltip("Help")]` | Add hover help. |
 | `[LabelText("Label")]` | Override a field or property's display label. |
 | `[SuffixLabel("unit")]` | Show a short unit or qualifier after a value. |
 | `[ProgressBar(min, max)]` | Show a numeric value as a bar scaled between the supplied bounds. |
 | `[HideLabel]` | Give the editor the full row width. |
 | `[GuiColor("#RRGGBB")]` | Tint the controls and nested content; float channel constructors are also available. |
-| `[Button]` | Expose a public parameterless method as a form action. |
+| `[Button]`, `[ButtonGroup("Name")]` | Expose a public method as a form action and optionally place it in a named action group. |
 | `[TextArea(minLines, maxLines)]` | Edit text in a growing multiline box, then scroll. |
 | `[ListDrawerSettings(...)]` | Configure collection paging, drag reordering and index labels. |
 | `[EnumLabel("Label")]` | Override an enum member's display name. |
 | `[EnumButtons]` | Display an enum field/property as one horizontal button group; flags toggle independently. |
 | `[EnumPaging]` | Add previous/next controls to the searchable enum dropdown. |
+| `[ValueDropdown(nameof(Options))]` | Populate a typed value dropdown from an owner method or property returning `IEnumerable<ValueOption<T>>`; the provider runs at each frame build and its compiled accessor is cached by owner type. |
+| `[TypeFilter(typeof(T))]` | Limit the runtime types shown as nested inline forms. |
+| `[InlineEditor(false)]` | Keep a reference field out of the nested inline form renderer. |
 | `[FilePath(".png", ".jpg")]` | Add a file picker filtered to the listed simple extensions; the path text remains editable. `[FilePath]` accepts any file. |
 | `[FolderPath]` | Add a folder picker beside an editable path. |
 

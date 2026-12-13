@@ -106,6 +106,14 @@ public class FormFieldTests
     }
 
     [Fact]
+    public void MetadataIncludesMaximumValueAsAValidationRule()
+    {
+        var metadata = MemberMetadata.For(typeof(Model).GetProperty(nameof(Model.Capped))!);
+
+        Assert.IsType<MaxValueAttribute>(Assert.Single(metadata.Validation));
+    }
+
+    [Fact]
     public void MetadataRejectsMembersOtherThanFieldsAndProperties()
     {
         var method = typeof(Model).GetMethod(nameof(ToString))!;
@@ -201,6 +209,36 @@ public class FormFieldTests
     }
 
     [Fact]
+    public void ReadOnlyConditionReportsFailureAndFailsClosed()
+    {
+        List<FormFailure> failures = [];
+        var field = Field(new Model(), nameof(Model.Name), new FormOptions
+        {
+            ReadOnlyCondition = static () => throw new InvalidOperationException("condition failed"),
+            FailureReporter = failures.Add,
+        });
+
+        Assert.True(field.IsReadOnly);
+        var failure = Assert.Single(failures);
+        Assert.Equal(FormFailureKind.Condition, failure.Kind);
+        Assert.Equal("condition failed", failure.Exception.Message);
+    }
+
+    [Fact]
+    public void InvalidMetadataConditionsHideOrDisableTheirField()
+    {
+        List<FormFailure> failures = [];
+        var model = new InvalidConditionModel();
+        var options = new FormOptions { FailureReporter = failures.Add };
+        var hidden = Field(model, nameof(InvalidConditionModel.Hidden), options);
+        var disabled = Field(model, nameof(InvalidConditionModel.Disabled), options);
+
+        Assert.False(hidden.IsVisible);
+        Assert.True(disabled.IsReadOnly);
+        Assert.Equal(2, failures.Count(static failure => failure.Kind == FormFailureKind.Condition));
+    }
+
+    [Fact]
     public void CombinedEnableRuleRequiresEveryOwnerToBeEnabled()
     {
         var first = new Model { Visible = true };
@@ -280,6 +318,18 @@ public class FormFieldTests
     public void NullIsRejectedForValueTypesByDefault()
     {
         Assert.False(Field(new Model(), nameof(Model.Count)).SetValue(null));
+    }
+
+    [Fact]
+    public void NumericBoundAcceptsConvertibleCandidatesAndLeavesUnconvertibleValuesUntouched()
+    {
+        var target = new Model();
+        var field = Field(target, nameof(Model.Capped));
+
+        Assert.True(field.SetValue("7"));
+        Assert.Equal(7, target.Capped);
+        Assert.False(field.SetValue("not a number"));
+        Assert.Equal(7, target.Capped);
     }
 
     [Fact]
@@ -375,6 +425,7 @@ public class FormFieldTests
         public int Computed => 2;
         [Show] public readonly int Frozen = 1;
         [Range(0, 10), Tooltip("Loudness")] public float Volume { get; set; }
+        [MaxValue(10)] public int Capped { get; set; }
         [Show, SetOrder(3), Expand, ReadOnly, NumericUpDown] public int Grouped = 0;
         public bool Broken;
         public bool Visible;
@@ -390,5 +441,11 @@ public class FormFieldTests
             get => Broken ? throw new InvalidOperationException() : 1;
             set => _ = value;
         }
+    }
+
+    sealed class InvalidConditionModel
+    {
+        [ShowIf("MissingCondition")] public string Hidden { get; set; } = "hidden";
+        [EnableIf("MissingCondition")] public string Disabled { get; set; } = "disabled";
     }
 }

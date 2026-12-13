@@ -100,4 +100,15 @@ public class AttributeTests
         Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(-1));
         Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(float.NaN));
     }
+
+    [Fact]
+    public void PresentationAttributesKeepValidatedValues()
+    {
+        Assert.Equal(8f, new IndentAttribute(8f).Amount);
+        Assert.Equal((1f, 10f), (new MinMaxSliderAttribute(1f, 10f).Min,
+            new MinMaxSliderAttribute(1f, 10f).Max));
+        Assert.Equal("Hint", new DecoratorAttribute("Hint").Text);
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new IndentAttribute(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => new MinMaxSliderAttribute(2f, 2f));
+    }
 }

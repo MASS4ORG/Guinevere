@@ -1,0 +1,83 @@
+using Autoformers;
+using MASS4.Attributes;
+
+namespace Guinevere.Tests.Autoformers;
+
+public sealed class CollectionChangeTests
+{
+    [Fact]
+    public void AddRemoveMoveAndItemEditReportUsefulContextOnce()
+    {
+        var target = new Owner { Values = [10, 20, 30] };
+        var collection = Collection(target);
+
+        Assert.True(collection.Add());
+        Assert.Equal(new CollectionChange(CollectionChangeKind.Add, -1, 3, null, null, 0),
+            target.Changes[^1]);
+        Assert.True(collection.RemoveAt(1));
+        Assert.Equal(new CollectionChange(CollectionChangeKind.Remove, 1, -1, null, 20, null),
+            target.Changes[^1]);
+        Assert.True(collection.Move(0, 1));
+        Assert.Equal(new CollectionChange(CollectionChangeKind.Move, 0, 1, null, 10, 10),
+            target.Changes[^1]);
+        Assert.True(collection.Entries()[0].SetValue(42));
+        Assert.Equal(new CollectionChange(CollectionChangeKind.ItemEdit, 0, 0, null, 30, 42),
+            target.Changes[^1]);
+        Assert.False(collection.Entries()[0].SetValue(42));
+        Assert.Equal(4, target.Changes.Count);
+    }
+
+    [Fact]
+    public void SharedCollectionEditNotifiesOnlyOwnersWhoseMutationSucceeded()
+    {
+        var first = new Owner { Values = [1] };
+        var second = new Owner { Values = [2] };
+        var combined = FormField.Combine([Field(first), Field(second)]);
+        var collection = CollectionField.TryCreate(combined)!;
+
+        Assert.True(collection.Add());
+
+        Assert.Single(first.Changes);
+        Assert.Single(second.Changes);
+        Assert.Equal(2, first.Values.Count);
+        Assert.Equal(2, second.Values.Count);
+    }
+
+    [Fact]
+    public void ReadOnlyAndFailedMutationsDoNotNotify()
+    {
+        var readOnly = new Owner { Values = [1] };
+        var readOnlyCollection = CollectionField.TryCreate(Field(readOnly,
+            new FormOptions { ReadOnly = true }))!;
+        Assert.False(readOnlyCollection.Add());
+        Assert.Empty(readOnly.Changes);
+
+        var arrayOwner = new ArrayOwner { Values = [1] };
+        var failed = CollectionField.TryCreate(FormField.ForMember(
+            typeof(ArrayOwner).GetProperty(nameof(ArrayOwner.Values))!, arrayOwner))!;
+        Assert.False(failed.Add());
+        Assert.Empty(arrayOwner.Changes);
+    }
+
+    static FormField Field(Owner owner, FormOptions? options = null) =>
+        FormField.ForMember(typeof(Owner).GetProperty(nameof(Owner.Values))!, owner, options);
+
+    static CollectionField Collection(Owner owner) => CollectionField.TryCreate(Field(owner))!;
+
+    sealed class Owner
+    {
+        [OnCollectionChanged(nameof(OnChanged))]
+        public List<int> Values { get; set; } = [];
+        public List<CollectionChange> Changes { get; } = [];
+
+        void OnChanged(CollectionChange change) => Changes.Add(change);
+    }
+
+    sealed class ArrayOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))]
+        public int[] Values { get; set; } = [];
+        public List<CollectionChange> Changes { get; } = [];
+        void OnChanged(CollectionChange change) => Changes.Add(change);
+    }
+}

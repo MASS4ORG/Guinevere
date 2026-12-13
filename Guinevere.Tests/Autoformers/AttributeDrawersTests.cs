@@ -150,6 +150,47 @@ public class AttributeDrawersTests
     }
 
     [Fact]
+    public void DecoratorDrawsTranslatedHelperTextAndContinuesToTheEditor()
+    {
+        var translated = new List<string>();
+        var gui = Render(new FormRenderContext
+        {
+            Translate = text =>
+            {
+                translated.Add(text);
+                return $"translated:{text}";
+            }
+        }, Field(new Model(), nameof(Model.Decorated)));
+
+        Assert.Contains("Helper text", translated);
+        Assert.NotNull(Find(gui, "f0/decorator"));
+        Assert.NotNull(Find(gui, "f0/decorator/text"));
+        Assert.NotNull(Find(gui, "f0/editor"));
+    }
+
+    [Fact]
+    public void IndentWrapsTheFieldAndPreservesItsDecorator()
+    {
+        var gui = Render(new FormRenderContext(), Field(new Model(), nameof(Model.Indented)));
+
+        var wrapper = Find(gui, "f0/indent");
+        var decorator = Find(gui, "f0/decorator");
+        var editor = Find(gui, "f0/editor");
+        Assert.NotNull(wrapper);
+        Assert.NotNull(decorator);
+        Assert.NotNull(editor);
+        Assert.Contains(decorator, Walk(wrapper!));
+        Assert.Contains(editor, Walk(wrapper!));
+        Assert.True(editor!.Rect.X > Find(gui, "root")!.Rect.X);
+    }
+
+    [Fact]
+    public void IndentAndDecoratorOrdersKeepIndentOutsideTheHelperText()
+    {
+        Assert.True(IndentDrawer.Instance.Order < DecoratorDrawer.Instance.Order);
+    }
+
+    [Fact]
     public void ReadOnlyTextAreaIsASummaryRow()
     {
         var gui = Render(new FormRenderContext(), Field(new Model { Notes = "a\nb\nc\nd" }, nameof(Model.Notes),
@@ -209,6 +250,8 @@ public class AttributeDrawersTests
         [HideLabel] public int Unlabelled { get; set; }
         [TextArea] public string Notes { get; set; } = "";
         [TextArea()] public string Long { get; set; } = "";
+        [Decorator("Helper text")] public int Decorated { get; set; }
+        [Indent(18f), Decorator("Nested helper text")] public int Indented { get; set; }
         public Inner Inner { get; set; } = new();
     }
 

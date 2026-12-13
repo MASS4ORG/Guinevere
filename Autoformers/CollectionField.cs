@@ -127,11 +127,22 @@ public sealed class CollectionField
         if (_dictionary is { } map)
         {
             var keys = Keys();
-            return [.. keys.Select(key => new FormField(
-                key?.ToString() ?? "null", ElementType, _source.Target,
-                () => map.Contains(key!) ? map[key!] : null,
-                value => Mutate($"{_source.Name}[{key}]", () => map[key!] = value),
-                _ => _source.Touch(), IsReadOnly) { Options = _source.Options })];
+            return [.. keys.Select(key =>
+            {
+                var entry = new FormField(
+                    key?.ToString() ?? "null", ElementType, _source.Target,
+                    () => map.Contains(key!) ? map[key!] : null,
+                    value =>
+                    {
+                        var oldValue = map.Contains(key!) ? map[key!] : null;
+                        if (Equals(oldValue, value)) { return false; }
+                        return Mutate($"{_source.Name}[{key}]", () => map[key!] = value,
+                            new CollectionChange(CollectionChangeKind.ItemEdit, -1, -1, key, oldValue, value));
+                    },
+                    _ => _source.Touch(), IsReadOnly) { Options = _source.Options };
+                entry.StageWriter = value => _source.StageCollectionEntry(entry, true, key, value);
+                return entry;
+            })];
         }
 
         if (_list is not { } entries)
@@ -139,15 +150,27 @@ public sealed class CollectionField
             return [];
         }
 
-        return [.. Enumerable.Range(0, entries.Count).Select(index => new FormField(
-            $"[{index}]", ElementType, _source.Target,
-            () => index < entries.Count ? entries[index] : null,
-            value => index < entries.Count && Mutate($"{_source.Name}[{index}]", () => entries[index] = value),
-            _ => _source.Touch(), IsReadOnly)
+        return [.. Enumerable.Range(0, entries.Count).Select(index =>
         {
-            Options = _source.Options,
-            CollectionMember = _source.Name,
-            CollectionIndex = index,
+            var entry = new FormField(
+                $"[{index}]", ElementType, _source.Target,
+                () => index < entries.Count ? entries[index] : null,
+                value =>
+                {
+                    if (index >= entries.Count) { return false; }
+                    var oldValue = entries[index];
+                    if (Equals(oldValue, value)) { return false; }
+                    return Mutate($"{_source.Name}[{index}]", () => entries[index] = value,
+                        new CollectionChange(CollectionChangeKind.ItemEdit, index, index, null, oldValue, value));
+                },
+                _ => _source.Touch(), IsReadOnly)
+            {
+                Options = _source.Options,
+                CollectionMember = _source.Name,
+                CollectionIndex = index,
+            };
+            entry.StageWriter = value => _source.StageCollectionEntry(entry, false, index, value);
+            return entry;
         })];
     }
 
@@ -162,15 +185,35 @@ public sealed class CollectionField
 
         if (_collections is not null)
         {
-            return ApplyAll(_collections, collection => collection.Add());
+            return ApplyAll(_collections, static collection => collection.Add());
         }
 
-        if (_dictionary is not { } map)
+        return _dictionary is { } map ? AddDictionaryEntry(map) : AddListEntry();
+    }
+
+    bool AddDictionaryEntry(IDictionary map)
+    {
+        if (InventKey() is not { } key)
         {
-            return Mutate(_source.Name, () => _list!.Add(Default(ElementType)));
+            return false;
         }
 
-        return InventKey() is { } key && Mutate(_source.Name, () => map[key] = Default(ElementType));
+        if (!TryDefault(out var newValue))
+        {
+            return false;
+        }
+        return Mutate(_source.Name, () => map[key] = newValue,
+            new CollectionChange(CollectionChangeKind.Add, -1, -1, key, null, newValue));
+    }
+
+    bool AddListEntry()
+    {
+        if (!TryDefault(out var value))
+        {
+            return false;
+        }
+        return Mutate(_source.Name, () => _list!.Add(value),
+            new CollectionChange(CollectionChangeKind.Add, -1, _list!.Count, null, null, value));
     }
 
     /// <summary>Removes the entry at <paramref name="index"/> in enumeration order.</summary>
@@ -192,11 +235,15 @@ public sealed class CollectionField
 
         if (_dictionary is not { } map)
         {
-            return Mutate($"{_source.Name}[{index}]", () => _list!.RemoveAt(index));
+            var oldValue = _list![index];
+            return Mutate($"{_source.Name}[{index}]", () => _list.RemoveAt(index),
+                new CollectionChange(CollectionChangeKind.Remove, index, -1, null, oldValue, null));
         }
 
         var key = Keys()[index]!;
-        return Mutate($"{_source.Name}[{key}]", () => map.Remove(key));
+        var removedValue = map[key];
+        return Mutate($"{_source.Name}[{key}]", () => map.Remove(key),
+            new CollectionChange(CollectionChangeKind.Remove, index, -1, key, removedValue, null));
     }
 
     /// <summary>
@@ -218,6 +265,7 @@ public sealed class CollectionField
             return ApplyAll(_collections, collection => collection.Move(from, to));
         }
 
+        var movedValue = _list![from];
         return Mutate($"{_source.Name}[{from}]", () =>
         {
             var entries = _list!;
@@ -229,7 +277,7 @@ public sealed class CollectionField
             }
 
             entries[to] = moved;
-        });
+        }, new CollectionChange(CollectionChangeKind.Move, from, to, null, movedValue, movedValue));
     }
 
     /// <summary>
@@ -238,8 +286,9 @@ public sealed class CollectionField
     /// </summary>
     /// <param name="member">The collection member and entry, for the failure report.</param>
     /// <param name="change">The mutation.</param>
+    /// <param name="context">The change details passed to the owner callback, when one is bound.</param>
     /// <returns>True when the change was applied.</returns>
-    bool Mutate(string member, Action change)
+    bool Mutate(string member, Action change, CollectionChange? context = null)
     {
         if (IsLiveReadOnly)
         {
@@ -254,6 +303,16 @@ public sealed class CollectionField
         {
             _source.Options.Report(FormFailureKind.Write, _source.Target, member, ex);
             return false;
+        }
+
+        if (context?.Kind is CollectionChangeKind.Add or CollectionChangeKind.Remove or CollectionChangeKind.Move)
+        {
+            _source.ClearStagedCollectionEntries();
+        }
+
+        if (context is not null)
+        {
+            _source.NotifyCollectionChanged(context);
         }
 
         _source.Touch();
@@ -339,5 +398,20 @@ public sealed class CollectionField
         }
 
         return Activator.CreateInstance(type);
+    }
+
+    bool TryDefault(out object? value)
+    {
+        try
+        {
+            value = Default(ElementType);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name, exception);
+            value = null;
+            return false;
+        }
     }
 }

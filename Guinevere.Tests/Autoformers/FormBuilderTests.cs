@@ -251,13 +251,46 @@ public class FormBuilderTests
     }
 
     [Fact]
-    public void ButtonsListOnlyPublicParameterlessButtonMethods()
+    public void ButtonsIncludeParameterlessAndTypedParameterActions()
     {
         var section = FormBuilder.Section(new Actions(), "S");
 
-        var button = Assert.Single(section.Buttons);
+        var button = Assert.Single(section.Buttons, static button => button.Label == "Reset To Defaults");
         Assert.Equal("Reset To Defaults", button.Label);
         Assert.True(button.IsEnabled);
+    }
+
+    [Fact]
+    public void ParameterButtonEditsTypedArgumentsAndInvokesOnce()
+    {
+        var target = new Actions();
+        var notified = new List<object>();
+        var section = FormBuilder.Section(target, "S", new FormOptions { MutationNotifier = notified.Add });
+        var button = Assert.Single(section.Buttons, static button => button.Label == "Apply Count");
+
+        Assert.Equal(typeof(int), Assert.Single(button.Arguments).ValueType);
+        Assert.Equal("✓", button.Icon);
+        Assert.Equal(ButtonSize.Small, button.Size);
+        Assert.True(button.Arguments[0].SetValue(42));
+        button.Invoke();
+
+        Assert.Equal(42, target.Resets);
+        Assert.Equal([target], notified);
+    }
+
+    [Fact]
+    public void LayoutIncludesButtonGroupsAndKeepsActionArgumentsAcrossBuilds()
+    {
+        var target = new Actions();
+        var first = FormBuilder.Section(target, "S");
+        var actionGroup = Assert.Single(first.Layout, item => item.Group?.Kind == FormGroupKind.Button).Group!;
+        var action = Assert.Single(actionGroup.Items, item => item.Button is not null).Button!;
+        Assert.True(action.Arguments[0].SetValue(73));
+
+        var next = FormBuilder.Section(target, "S");
+        var rebuiltGroup = Assert.Single(next.Layout, item => item.Group?.Kind == FormGroupKind.Button).Group!;
+        var rebuilt = Assert.Single(rebuiltGroup.Items, item => item.Button?.Identity == action.Identity).Button!;
+        Assert.Equal(73, rebuilt.Arguments[0].GetValue());
     }
 
     [Fact]
@@ -474,6 +507,9 @@ public class FormBuilderTests
         }
 
         [Button] public void WithArgument(int value) => Resets = value;
+
+        [Button("Apply Count", Icon = "✓", Size = ButtonSize.Small), ButtonGroup("Actions")]
+        public void SetCount(int value) => Resets = value;
 
         public void NotAButton() => Resets = 0;
     }

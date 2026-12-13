@@ -11,8 +11,12 @@ public sealed record FormSection(
     IReadOnlyList<FormField> Fields,
     bool Removable = false)
 {
-    /// <summary>The <c>[Button]</c> methods to draw after the fields, in declaration order.</summary>
+    /// <summary>The <c>[Button]</c> methods to draw in the section layout, in declaration order.</summary>
     public IReadOnlyList<Button> Buttons { get; init; } = [];
+
+    /// <summary>The ordered presentation tree for the body fields and their nested groups.</summary>
+    [PublicAPI]
+    public IReadOnlyList<FormLayoutItem> Layout => FormLayout.Build(BodyFields, Buttons);
 
     /// <summary>
     /// The target's own on/off switch, chosen by the consumer, so a shell can draw it as a checkbox in the

@@ -1,7 +1,7 @@
 namespace MASS4.Attributes;
 
 /// <summary>Invokes a named instance method after a successful write to this member.</summary>
-/// <param name="methodName">A parameterless instance method on the same object.</param>
+/// <param name="methodName">An instance method on the same object, with no parameters or old/new value parameters.</param>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = true)]
 public sealed class OnValueChangedAttribute(string methodName) : Attribute

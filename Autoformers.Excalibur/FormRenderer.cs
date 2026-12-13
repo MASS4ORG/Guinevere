@@ -105,55 +105,112 @@ public static class FormRenderer
                 effects: FormControls.Emphasis(true, style.Ink));
         }
 
-        DrawFields(gui, section.BodyFields, id, context);
-
-        for (var i = 0; i < section.Buttons.Count; i++)
-        {
-            var button = section.Buttons[i];
-            if (FormControls.TextButton(gui, button.Label, $"{id}/b{i}", button.IsEnabled))
-            {
-                button.Invoke();
-            }
-        }
+        DrawLayout(gui, FormLayout.Build(section.BodyFields, section.Buttons), section.BodyFields, id, context);
     }
 
     internal static void DrawFields(Gui gui, IReadOnlyList<FormField> fields, string id, FormRenderContext context)
     {
-        var drawn = new bool[fields.Count];
+        DrawLayout(gui, FormLayout.Build(fields), fields, id, context);
+    }
+
+    static void DrawLayout(Gui gui, IReadOnlyList<FormLayoutItem> items, IReadOnlyList<FormField> identityFields,
+        string id, FormRenderContext context)
+    {
+        foreach (var item in items)
+        {
+            if (item.Field is { } field)
+            {
+                var index = IndexOf(identityFields, field);
+                gui.FormField(field, $"{id}/f{index}", context);
+                continue;
+            }
+
+            if (item.Button is { } button)
+            {
+                DrawAction(gui, button, id, context);
+                continue;
+            }
+
+            if (item.Group is not { } group)
+            {
+                continue;
+            }
+
+            var members = Flatten(group.Items);
+            var groupId = $"{id}/group{group.FirstFieldIndex}";
+            if (group.Kind == FormGroupKind.Column)
+            {
+                using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
+                {
+                    for (var column = 0; column < group.Items.Count; column++)
+                    {
+                        using (gui.Node(-1, -1, $"{groupId}/c{column}").ExpandWidth().Direction(Axis.Vertical)
+                                   .Gap(2f).Enter())
+                        {
+                            DrawLayout(gui, [group.Items[column]], identityFields, groupId, context);
+                        }
+                    }
+                }
+                continue;
+            }
+            if (group.Kind == FormGroupKind.Button)
+            {
+                using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
+                {
+                    DrawLayout(gui, group.Items, identityFields, groupId, context);
+                }
+                continue;
+            }
+            FormGroups.DrawAttributeGroup(gui, group.Name, groupId, group.Kind,
+                group.Expanded, members, context,
+                () => DrawLayout(gui, group.Items, members, groupId, context));
+        }
+    }
+
+    static void DrawAction(Gui gui, Button button, string id, FormRenderContext context)
+    {
+        var buttonIndex = button.Identity ?? button.Label;
+        for (var argument = 0; argument < button.Arguments.Count; argument++)
+        {
+            gui.FormField(button.Arguments[argument], $"{id}/b{buttonIndex}/a{argument}", context);
+        }
+
+        if (FormControls.TextButton(gui, button.Label, $"{id}/b{buttonIndex}", button.IsEnabled,
+                button.Icon, button.Size))
+        {
+            button.Invoke();
+        }
+    }
+
+    static IReadOnlyList<FormField> Flatten(IReadOnlyList<FormLayoutItem> items)
+    {
+        var fields = new List<FormField>();
+        foreach (var item in items)
+        {
+            if (item.Field is { } field)
+            {
+                fields.Add(field);
+            }
+            else if (item.Group is { } group)
+            {
+                fields.AddRange(Flatten(group.Items));
+            }
+        }
+
+        return fields;
+    }
+
+    static int IndexOf(IReadOnlyList<FormField> fields, FormField field)
+    {
         for (var i = 0; i < fields.Count; i++)
         {
-            if (drawn[i])
+            if (ReferenceEquals(fields[i], field))
             {
-                continue;
+                return i;
             }
-
-            var foldout = fields[i].Attribute<FoldoutGroupAttribute>();
-            var box = fields[i].Attribute<BoxGroupAttribute>();
-            var name = foldout?.Name ?? box?.Name;
-            if (name is null)
-            {
-                gui.FormField(fields[i], $"{id}/f{i}", context);
-                drawn[i] = true;
-                continue;
-            }
-
-            var isFoldout = foldout is not null;
-            var members = new List<FormField>();
-            for (var candidate = i; candidate < fields.Count; candidate++)
-            {
-                var candidateFoldout = fields[candidate].Attribute<FoldoutGroupAttribute>();
-                var candidateName = isFoldout ? candidateFoldout?.Name
-                    : candidateFoldout is null ? fields[candidate].Attribute<BoxGroupAttribute>()?.Name : null;
-                if (!drawn[candidate] && string.Equals(candidateName, name, StringComparison.Ordinal))
-                {
-                    drawn[candidate] = true;
-                    members.Add(fields[candidate]);
-                }
-            }
-
-            var expanded = fields[i].Attribute<FoldoutGroupAttribute>()?.Expanded ?? true;
-            FormGroups.DrawAttributeGroup(gui, name, $"{id}/group{i}", isFoldout, expanded, members, context);
         }
+
+        return -1;
     }
 
     /// <summary>Wraps <paramref name="inner"/> in the decorators registered for the field's attributes.</summary>
@@ -212,7 +269,9 @@ public static class FormRenderer
 
     /// <summary>The type drawer when the field is writable, else the first matching predicate drawer.</summary>
     static IPropertyDrawer? RegisteredDrawer(FormField field, FormDrawers drawers, bool readOnly) =>
-        (readOnly ? null : drawers.TypeDrawer(field.ValueType)) ?? drawers.PredicateDrawer(field);
+        (readOnly ? null : drawers.TypeDrawer(field.ValueType))
+        ?? drawers.PredicateDrawer(field)
+        ?? (!readOnly && field.HasValueDropdown ? ValueDropdownDrawer.Instance : null);
 
     static bool HidesLabel(FormField field) => field.Metadata?.GetAttribute<HideLabelAttribute>() is not null;
 
@@ -259,7 +318,8 @@ public static class FormRenderer
         }
 
         var builtin = BuiltinDrawers.For(field.ValueType);
-        var drawer = context.Drawers.TypeDrawer(field.ValueType) ?? builtin;
+        var drawer = context.Drawers.TypeDrawer(field.ValueType)
+            ?? (field.HasValueDropdown ? ValueDropdownDrawer.Instance : null) ?? builtin;
         if (!drawer.DrawValue(gui, field, id, context))
         {
             builtin.DrawValue(gui, field, id, context);
@@ -279,7 +339,13 @@ public static class FormRenderer
             return null;
         }
 
-        return FormBuilder.EditableMembers(type).Count == 0 ? null : field.GetValue();
+        var target = field.GetValue();
+        if (target is null || !field.AllowsInlineType(target.GetType()))
+        {
+            return null;
+        }
+
+        return FormBuilder.EditableMembers(target.GetType()).Count == 0 ? null : target;
     }
 
     /// <summary>A primitive, enum, string, decimal or System type: a value with an editor, never a nested form.</summary>

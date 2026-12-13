@@ -437,6 +437,17 @@ form {
     base-background = $base-background; border-radius = $radius;
     axis-x-color = #d04a47; axis-y-color = #5aa83f; axis-z-color = #3f7fd0;
 }
+form-group-title {
+    color = $text;
+    font-size = 14;
+}
+form-button { height = 24; font-size = 12; background-color = $field; }
+form-button.small { height = 22; font-size = 11; }
+form-button.large { height = 34; font-size = 15; }
+form-button.icon { padding = 4; }
+form-group-values {
+    color = $text;
+}
 object-field {
     background-color = $surface; border-color = $border; border-width = 1; border-radius = 3; color = $text;
     :hover { background-color = $surface-hover; }

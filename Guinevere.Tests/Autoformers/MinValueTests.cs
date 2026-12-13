@@ -24,6 +24,64 @@ public sealed class MinValueTests
     }
 
     [Fact]
+    public void MaximumClampsNumericValuesAndCombinesWithMinimum()
+    {
+        var model = new MaximumModel();
+        var field = FormField.ForMember(typeof(MaximumModel).GetProperty(nameof(MaximumModel.Value))!, model);
+        Assert.True(field.SetValue(99));
+        Assert.Equal(10, model.Value);
+        Assert.Equal(10d, field.Maximum);
+        Assert.Equal(10d, BuiltinDrawers.NumberBounds(field).Max);
+    }
+
+    [Fact]
+    public void MaximumClampsSignedUnsignedFloatingAndDecimalEdges()
+    {
+        var model = new MaximumEdgesModel();
+
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Signed)).SetValue(long.MaxValue));
+        Assert.Equal(long.MaxValue, model.Signed);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Unsigned)).SetValue(ulong.MaxValue));
+        Assert.Equal(ulong.MaxValue, model.Unsigned);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Fractional)).SetValue(4.9));
+        Assert.Equal(4, model.Fractional);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Float)).SetValue(float.PositiveInfinity));
+        Assert.Equal(float.MaxValue, model.Float);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Double)).SetValue(double.PositiveInfinity));
+        Assert.Equal(double.MaxValue, model.Double);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Decimal)).SetValue(decimal.MaxValue));
+        Assert.Equal(decimal.MaxValue, model.Decimal);
+        Assert.True(Field(model, nameof(MaximumEdgesModel.Nullable)).SetValue(9));
+        Assert.Equal(3, model.Nullable);
+    }
+
+    [Fact]
+    public void MaximumCombinesRangeAndPreservesExactAndFloatingLimits()
+    {
+        var model = new MaximumRangeModel();
+
+        Assert.True(Field(model, nameof(MaximumRangeModel.Ranged)).SetValue(99));
+        Assert.Equal(7, model.Ranged);
+        Assert.True(Field(model, nameof(MaximumRangeModel.Fractional)).SetValue(99));
+        Assert.Equal(4, model.Fractional);
+        Assert.True(Field(model, nameof(MaximumRangeModel.ExactLong)).SetValue(long.MaxValue));
+        Assert.Equal(long.MaxValue - 1, model.ExactLong);
+        Assert.True(Field(model, nameof(MaximumRangeModel.Decimal)).SetValue(decimal.MaxValue));
+        Assert.Equal(decimal.MaxValue, model.Decimal);
+        Assert.True(Field(model, nameof(MaximumRangeModel.Float)).SetValue(float.PositiveInfinity));
+        Assert.Equal(0.1f, model.Float);
+
+        var incompatible = Field(model, nameof(MaximumRangeModel.NoInteger));
+        Assert.True(incompatible.IsReadOnly);
+        Assert.True(Field(model, nameof(MaximumRangeModel.FloatBelowMinimum)).IsReadOnly);
+        Assert.True(Field(model, nameof(MaximumRangeModel.DecimalBelowMinimum)).IsReadOnly);
+        Assert.True(Field(model, nameof(MaximumRangeModel.IntBelowMinimum)).IsReadOnly);
+        Assert.True(Field(model, nameof(MaximumRangeModel.Text)).IsReadOnly);
+        Assert.True(Field(model, nameof(MaximumRangeModel.FloatExactLimit)).SetValue(float.PositiveInfinity));
+        Assert.Equal(MathF.BitDecrement(0.1f), model.FloatExactLimit);
+    }
+
+    [Fact]
     public void IntegralMinimumKeepsExactLongPrecisionAndCombinesWithRange()
     {
         var model = new NumericModel();
@@ -112,16 +170,19 @@ public sealed class MinValueTests
         var decimalOverflow = Field(model, nameof(NumericModel.OutOfRangeDecimal), options);
         var rangeConflict = Field(model, nameof(NumericModel.ConflictingRange), options);
         var noInteger = Field(model, nameof(NumericModel.NoIntegerInRange), options);
+        var floatOverflow = Field(model, nameof(NumericModel.UnrepresentableFloat), options);
 
         Assert.True(tooLarge.IsReadOnly);
         Assert.True(decimalOverflow.IsReadOnly);
         Assert.True(rangeConflict.IsReadOnly);
         Assert.True(noInteger.IsReadOnly);
+        Assert.True(floatOverflow.IsReadOnly);
         Assert.False(tooLarge.SetValue(0L));
         Assert.False(decimalOverflow.SetValue(0m));
         Assert.False(rangeConflict.SetValue(0));
         Assert.False(noInteger.SetValue(0));
-        Assert.Equal(4, failures.Count(static failure => failure.Kind == FormFailureKind.Validation));
+        Assert.False(floatOverflow.SetValue(0f));
+        Assert.Equal(5, failures.Count(static failure => failure.Kind == FormFailureKind.Validation));
     }
 
     static void AssertClamps<T>(NumericModel model, string name, T input, T expected)
@@ -133,6 +194,12 @@ public sealed class MinValueTests
 
     static FormField Field(NumericModel model, string name, FormOptions? options = null) =>
         FormField.ForMember(typeof(NumericModel).GetProperty(name)!, model, options);
+
+    static FormField Field(MaximumEdgesModel model, string name, FormOptions? options = null) =>
+        FormField.ForMember(typeof(MaximumEdgesModel).GetProperty(name)!, model, options);
+
+    static FormField Field(MaximumRangeModel model, string name, FormOptions? options = null) =>
+        FormField.ForMember(typeof(MaximumRangeModel).GetProperty(name)!, model, options);
 
     sealed class NumericModel
     {
@@ -158,6 +225,35 @@ public sealed class MinValueTests
         [MinValue(double.MaxValue)] public decimal OutOfRangeDecimal { get; set; }
         [Range(0, 10), MinValue(11)] public int ConflictingRange { get; set; }
         [Range(0, 0.75f), MinValue(0.5)] public int NoIntegerInRange { get; set; }
+        [MinValue(double.MaxValue)] public float UnrepresentableFloat { get; set; }
         [MinValue(0)] public string Text { get; set; } = "original";
+    }
+
+    sealed class MaximumModel { [MaxValue(10)] public int Value { get; set; } }
+
+    sealed class MaximumEdgesModel
+    {
+        [MaxValue(long.MaxValue)] public long Signed { get; set; }
+        [MaxValue(ulong.MaxValue)] public ulong Unsigned { get; set; }
+        [MaxValue(4.5)] public int Fractional { get; set; }
+        [MaxValue(float.MaxValue)] public float Float { get; set; }
+        [MaxValue(double.MaxValue)] public double Double { get; set; }
+        [MaxValue(double.MaxValue)] public decimal Decimal { get; set; }
+        [MaxValue(3)] public int? Nullable { get; set; }
+    }
+
+    sealed class MaximumRangeModel
+    {
+        [Range(0, 7), MaxValue(10)] public int Ranged { get; set; }
+        [MaxValue(4.9)] public int Fractional { get; set; }
+        [MaxValue(long.MaxValue - 1)] public long ExactLong { get; set; }
+        [MaxValue(double.MaxValue)] public decimal Decimal { get; set; }
+        [Range(-1, 0.1f), MaxValue(10)] public float Float { get; set; }
+        [Range(5.1f, 6), MaxValue(5.9)] public int NoInteger { get; set; }
+        [MaxValue(-double.MaxValue)] public float FloatBelowMinimum { get; set; }
+        [MaxValue(-1e100)] public decimal DecimalBelowMinimum { get; set; }
+        [MaxValue((double)int.MinValue - 1)] public int IntBelowMinimum { get; set; }
+        [MaxValue(1)] public string Text { get; set; } = "value";
+        [MaxValue(0.1)] public float FloatExactLimit { get; set; }
     }
 }

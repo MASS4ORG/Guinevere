@@ -9,23 +9,67 @@ static class CallbackResolver
 
     static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, Resolution>> Cache = new();
 
-    internal static bool TryBind(Type ownerType, string methodName, out Action<object> callback,
+    internal static bool TryBind(Type ownerType, Type valueType, string methodName,
+        out Action<object, object?, object?> callback,
         out Exception? failure)
     {
         var cache = Cache.GetValue(ownerType, static _ => new ConcurrentDictionary<string, Resolution>());
-        var resolution = cache.GetOrAdd(methodName, static (name, type) => Resolve(type, name), ownerType);
+        var key = $"{methodName}|{valueType.AssemblyQualifiedName}";
+        var resolution = cache.GetOrAdd(key, static (_, state) => Resolve(state.OwnerType, state.ValueType,
+            state.MethodName), (OwnerType: ownerType, ValueType: valueType, MethodName: methodName));
         failure = resolution.Failure;
         if (resolution.Method is not { } method)
         {
-            callback = static _ => { };
+            callback = static (_, _, _) => { };
             return false;
         }
 
-        callback = owner => method.Invoke(owner, null);
+        callback = (owner, oldValue, newValue) => method.Invoke(owner,
+            method.GetParameters().Length == 0 ? null : [oldValue, newValue]);
         return true;
     }
 
-    static Resolution Resolve(Type ownerType, string methodName)
+    internal static bool TryBindCollection(Type ownerType, string methodName,
+        out Action<object, CollectionChange> callback, out Exception? failure)
+    {
+        var candidates = FindCollectionCandidates(ownerType, methodName);
+        failure = candidates.Length == 1 ? null : new InvalidOperationException(
+            $"OnCollectionChanged callback '{methodName}' on '{ownerType}' "
+            + (candidates.Length > 1 ? "is ambiguous" : "must take no parameters or one CollectionChange parameter"));
+        callback = candidates.Length == 1
+            ? (owner, change) => candidates[0].Invoke(owner,
+                candidates[0].GetParameters().Length == 0 ? null : [change])
+            : static (_, _) => { };
+        return candidates.Length == 1;
+    }
+
+    static MethodInfo[] FindCollectionCandidates(Type ownerType, string methodName)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+            | BindingFlags.FlattenHierarchy;
+        var methods = new List<MethodInfo>();
+        for (var current = ownerType; current is not null; current = current.BaseType)
+        {
+            methods.AddRange(current.GetMethods(flags | BindingFlags.DeclaredOnly)
+                .Where(method => method.Name == methodName));
+        }
+
+        return [.. methods.DistinctBy(static method => method.GetBaseDefinition()).Where(IsCollectionCallback)];
+    }
+
+    static bool IsCollectionCallback(MethodInfo method)
+    {
+        if (method.IsStatic || method.IsGenericMethodDefinition || method.ReturnType != typeof(void))
+        {
+            return false;
+        }
+
+        var parameters = method.GetParameters();
+        return parameters.Length == 0 || parameters.Length == 1
+            && parameters[0].ParameterType == typeof(CollectionChange);
+    }
+
+    static Resolution Resolve(Type ownerType, Type valueType, string methodName)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
             | BindingFlags.FlattenHierarchy;
@@ -37,16 +81,33 @@ static class CallbackResolver
         }
 
         var candidates = methods.DistinctBy(static method => method.GetBaseDefinition())
-            .Where(static method => !method.IsStatic && !method.IsGenericMethodDefinition
-            && method.ReturnType == typeof(void) && method.GetParameters().Length == 0).ToArray();
+            .Where(method => !method.IsStatic && !method.IsGenericMethodDefinition
+            && method.ReturnType == typeof(void) && ValidParameters(method, valueType)).ToArray();
         if (candidates.Length == 1)
         {
             return new Resolution(candidates[0], null);
         }
 
         var reason = candidates.Length > 1 ? "is ambiguous"
-            : "must name a parameterless instance method returning void";
+            : "must name an instance method returning void with no parameters or two compatible value parameters";
         return new Resolution(null, new InvalidOperationException(
             $"OnValueChanged callback '{methodName}' on '{ownerType}' {reason}."));
+    }
+
+    static bool ValidParameters(MethodInfo method, Type valueType)
+    {
+        var parameters = method.GetParameters();
+        if (parameters.Length == 0)
+        {
+            return true;
+        }
+
+        if (parameters.Length != 2)
+        {
+            return false;
+        }
+
+        return parameters.All(parameter => !parameter.ParameterType.IsByRef
+            && parameter.ParameterType.IsAssignableFrom(valueType));
     }
 }

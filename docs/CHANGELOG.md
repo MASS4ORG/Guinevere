@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: explicit form validation and commit policies #183
+- Added: typed value dropdowns and inline editor policies #181
+- Added: nested form layout groups #180
 - Added: conditional form attributes #178
 - Added: several new visual organization attributes #182
 - Added: localized text layout #49

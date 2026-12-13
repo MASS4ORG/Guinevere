@@ -156,26 +156,59 @@ public static class FormControls
     /// through to what is behind it.
     /// </summary>
     /// <returns>True on the render pass the button was clicked.</returns>
-    public static bool TextButton(Gui gui, string label, string id, bool enabled = true)
+    public static bool TextButton(Gui gui, string label, string id, bool enabled = true) =>
+        TextButton(gui, label, id, enabled, null, ButtonSize.Regular);
+
+    /// <summary>Draws a text button with optional icon glyph and PSS presentation size.</summary>
+    /// <param name="gui">The GUI for this frame.</param>
+    /// <param name="label">The visible label; empty draws only the glyph.</param>
+    /// <param name="id">Stable control identity.</param>
+    /// <param name="enabled">Whether the button accepts input.</param>
+    /// <param name="icon">An optional glyph displayed before the label.</param>
+    /// <param name="size">The PSS modifier that controls button height and font size.</param>
+    /// <returns>True on the render pass the button was clicked.</returns>
+    public static bool TextButton(Gui gui, string label, string id, bool enabled, string? icon,
+        ButtonSize size)
     {
         ArgumentNullException.ThrowIfNull(gui);
         var style = new FormStyle(gui);
+        var presentation = ResolveTextButtonPresentation(gui, style, icon, size);
 
-        using (gui.Node(-1, style.RowHeight, id).ExpandWidth().BlockInput().AlignContentX(0.5f).AlignContentY(0.5f)
-                   .Enter())
+        using (gui.StyledNode("form-button", presentation.Classes, id).ExpandWidth().Height(presentation.Height)
+                   .BlockInput().AlignContentX(0.5f).AlignContentY(0.5f).Enter())
         {
+            gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(presentation.FontSize));
             var interactable = gui.GetInteractable();
             var hot = enabled && interactable.OnHover();
 
-            if (gui.Pass == Pass.Pass2Render)
-            {
-                gui.DrawBackgroundRect(hot ? style.Border : style.Field, 3f);
-            }
-
-            gui.DrawText(label, style.FontSize, enabled ? style.Ink : style.InkDim);
+            DrawTextButtonContents(gui, style, presentation.Background, label, icon, enabled, hot,
+                presentation.FontSize);
 
             return gui.Pass == Pass.Pass2Render && hot && interactable.OnClick();
         }
+    }
+
+    static (string[] Classes, float Height, float FontSize, Color Background) ResolveTextButtonPresentation(
+        Gui gui, FormStyle style, string? icon, ButtonSize size)
+    {
+        var sizeClass = size.ToString().ToLowerInvariant();
+        var classes = string.IsNullOrEmpty(icon) ? new[] { sizeClass } : [sizeClass, "icon"];
+        var buttonStyle = gui.ResolvePart("form-button", modifiers: classes);
+        return (classes, buttonStyle.GetLength("height") ?? style.RowHeight,
+            buttonStyle.GetLength("font-size") ?? style.FontSize,
+            buttonStyle.GetColor("background") ?? style.Field);
+    }
+
+    static void DrawTextButtonContents(Gui gui, FormStyle style, Color background, string label, string? icon,
+        bool enabled, bool hot, float fontSize)
+    {
+        if (gui.Pass == Pass.Pass2Render)
+        {
+            gui.DrawBackgroundRect(hot ? style.Border : background, 3f);
+        }
+
+        var text = string.IsNullOrEmpty(label) ? icon ?? "" : string.IsNullOrEmpty(icon) ? label : $"{icon} {label}";
+        gui.DrawText(text, fontSize, enabled ? style.Ink : style.InkDim);
     }
 
     /// <summary>A square glyph button the size of a row. Blocks input so a click never reaches the row behind it.</summary>

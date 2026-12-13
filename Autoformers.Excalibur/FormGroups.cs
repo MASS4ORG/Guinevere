@@ -229,16 +229,21 @@ static class FormGroups
     }
 
     /// <summary>Draws fields in an attribute group with a stable heading and optional box background.</summary>
-    internal static void DrawAttributeGroup(Gui gui, string title, string id, bool foldout, bool expanded,
+    internal static void DrawAttributeGroup(Gui gui, string title, string id, FormGroupKind kind, bool expanded,
         IReadOnlyList<FormField> fields, FormRenderContext context)
-    {
-        var anyVisible = false;
-        for (var i = 0; i < fields.Count; i++)
-        {
-            anyVisible |= context.IsVisible($"{id}/f{i}", fields[i], gui.Pass);
-        }
+        => DrawAttributeGroup(gui, title, id, kind, expanded, fields, context,
+            () =>
+            {
+                for (var i = 0; i < fields.Count; i++)
+                {
+                    gui.FormField(fields[i], $"{id}/f{i}", context);
+                }
+            });
 
-        if (!anyVisible)
+    internal static void DrawAttributeGroup(Gui gui, string title, string id, FormGroupKind kind, bool expanded,
+        IReadOnlyList<FormField> fields, FormRenderContext context, Action drawContents)
+    {
+        if (!AnyGroupFieldVisible(gui, id, fields, context))
         {
             return;
         }
@@ -261,24 +266,157 @@ static class FormGroups
             }
 
             title = GroupTitle(gui, context, title, id, fields[0]);
-            var isOpen = foldout
-                ? Heading(gui, title, id, context.Collapsed, false, null)
-                : DrawBoxHeading(gui, title, id, style);
-            if (!isOpen)
+            if (!DrawGroupHeading(gui, title, id, kind, fields, context, style))
             {
                 return;
             }
 
-            using (gui.StyledNode("form-group-values", id: $"{id}/body").ExpandWidth()
-                       .Direction(Axis.Vertical).Gap(2f).Enter())
+            DrawGroupContents(gui, id, kind, depth, drawContents);
+        }
+    }
+
+    static bool AnyGroupFieldVisible(Gui gui, string id, IReadOnlyList<FormField> fields,
+        FormRenderContext context)
+    {
+        for (var i = 0; i < fields.Count; i++)
+        {
+            if (context.IsVisible($"{id}/f{i}", fields[i], gui.Pass))
             {
-                gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
-                for (var i = 0; i < fields.Count; i++)
-                {
-                    gui.FormField(fields[i], $"{id}/f{i}", context);
-                }
+                return true;
             }
         }
+
+        return false;
+    }
+
+    static bool DrawGroupHeading(Gui gui, string title, string id, FormGroupKind kind,
+        IReadOnlyList<FormField> fields, FormRenderContext context, FormStyle style)
+    {
+        var isOpen = kind switch
+        {
+            FormGroupKind.Tab => DrawTabHeading(gui, title, id, context),
+            FormGroupKind.Toggle => DrawToggleHeading(gui, title, id, fields, context),
+            FormGroupKind.Foldout => Heading(gui, title, id, context.Collapsed, false, null),
+            _ => DrawBoxHeading(gui, title, id, style)
+        };
+        return isOpen;
+    }
+
+    static void DrawGroupContents(Gui gui, string id, FormGroupKind kind, int depth, Action drawContents)
+    {
+        using (gui.StyledNode("form-group-values", id: $"{id}/body").ExpandWidth()
+                   .Direction(kind == FormGroupKind.Horizontal ? Axis.Horizontal : Axis.Vertical).Gap(2f).Enter())
+        {
+            gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
+            drawContents();
+        }
+    }
+
+    static bool DrawTabHeading(Gui gui, string title, string id, FormRenderContext context)
+    {
+        var separator = title.IndexOf('/');
+        var set = separator < 0 ? title : title[..separator];
+        var tab = separator < 0 ? title : title[(separator + 1)..];
+        var parent = id[..id.LastIndexOf("/group", StringComparison.Ordinal)];
+        var stateId = $"{parent}/tabs/{set}";
+        var active = context.TabSelected(stateId, tab, gui.Pass);
+        var style = new FormStyle(gui);
+        using (gui.StyledNode("form-group-title", id: $"{id}/head").ExpandWidth().Height(style.RowHeight)
+                   .AlignContentY(0.5f).Enter())
+        {
+            var interactable = gui.GetInteractable();
+            var hot = interactable.OnHover();
+            if (gui.Pass == Pass.Pass2Render && hot && interactable.OnClick())
+            {
+                context.SelectedTabs[stateId] = tab;
+            }
+
+            var titleStyle = gui.ResolvePart("form-group-title");
+            gui.DrawText($"{set}: {tab}", titleStyle.GetLength("font-size") ?? style.FontSize,
+                hot || active ? style.Accent : titleStyle.GetColor("color") ?? style.Ink, centerInRect: false);
+        }
+
+        return active;
+    }
+
+    static bool DrawToggleHeading(Gui gui, string memberName, string id, IReadOnlyList<FormField> fields,
+        FormRenderContext context)
+    {
+        if (gui.Pass == Pass.Pass2Render && context.ToggleGroupValues.TryGetValue(id, out var snapshot))
+        {
+            DrawToggleControl(gui, memberName, id, snapshot.Value, snapshot.Controller);
+            return snapshot.Value;
+        }
+
+        var ownerField = fields.FirstOrDefault();
+        if (ownerField is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var controllers = ownerField.Sources.Select(source =>
+            {
+                var member = FindToggleController(source.Target.GetType(), memberName);
+                return member switch
+                {
+                    PropertyInfo property when property.PropertyType == typeof(bool) =>
+                        FormField.ForMember(property, source.Target, source.Options),
+                    FieldInfo field when field.FieldType == typeof(bool) =>
+                        FormField.ForMember(field, source.Target, source.Options),
+                    _ => throw new InvalidOperationException(
+                        $"Toggle group controller '{memberName}' must be a boolean field or property.")
+                };
+            }).ToArray();
+            var controller = FormField.Combine(controllers);
+            var value = !controller.HasMixedValue && controller.GetValue() is true;
+            DrawToggleControl(gui, memberName, id, value, controller);
+            context.ToggleGroupValues[id] = (value, controller);
+            return value;
+        }
+        catch (Exception exception)
+        {
+            ownerField.Options.Report(FormFailureKind.Condition, ownerField.Target, memberName, exception);
+            context.ToggleGroupValues[id] = (false, null);
+            return false;
+        }
+    }
+
+    static void DrawToggleControl(Gui gui, string memberName, string id, bool value, FormField? controller)
+    {
+        using (gui.Node(-1, new FormStyle(gui).RowHeight, $"{id}/head").ExpandWidth().Enter())
+        {
+            if (gui.Checkbox(ref value, memberName, mixed: controller?.HasMixedValue == true,
+                    enabled: controller is not null && !controller.IsReadOnly, id: $"{id}/enabled")
+                && controller is not null)
+            {
+                controller.SetValue(value);
+            }
+        }
+    }
+
+    static MemberInfo FindToggleController(Type type, string memberName)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+            | BindingFlags.DeclaredOnly;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            var candidates = current.GetMember(memberName, flags)
+                .Where(static member => member is PropertyInfo or FieldInfo).ToArray();
+            if (candidates.Length > 1)
+            {
+                throw new InvalidOperationException($"Toggle group controller '{memberName}' is ambiguous.");
+            }
+
+            if (candidates.Length == 1)
+            {
+                return candidates[0];
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Toggle group controller '{memberName}' must be a boolean field or property.");
     }
 
     static bool DrawBoxHeading(Gui gui, string title, string id, FormStyle style)

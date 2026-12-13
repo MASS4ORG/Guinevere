@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using Autoformers;
 using Guinevere.Tests.Mocks;
 using JetBrains.Annotations;
@@ -7,6 +9,73 @@ namespace Guinevere.Tests.Autoformers;
 
 public class FormGroupsTests
 {
+    [Fact]
+    public void FormModelDescribesNestedGroupOrderingAndMembership()
+    {
+        var layout = FormBuilder.Build(new NestedLayout()).Sections[0].Layout;
+        var outer = Assert.Single(layout).Group!;
+        var inner = Assert.Single(outer.Items).Group!;
+
+        Assert.Equal(FormGroupKind.Box, outer.Kind);
+        Assert.Equal("Settings", outer.Name);
+        Assert.Equal(FormGroupKind.Foldout, inner.Kind);
+        Assert.Equal("Advanced", inner.Name);
+        Assert.Equal(nameof(NestedLayout.Value), Assert.Single(inner.Items).Field!.Name);
+    }
+
+    [Fact]
+    public void LayoutDescribesAllAddedGroupKindsInMemberOrder()
+    {
+        var layout = FormBuilder.Build(new VarietySettings()).Sections[0].Layout;
+        var kinds = layout.Where(static item => item.Group is not null)
+            .Select(static item => item.Group!.Kind).ToArray();
+
+        Assert.Equal([FormGroupKind.Tab, FormGroupKind.Horizontal, FormGroupKind.Vertical, FormGroupKind.Column,
+            FormGroupKind.Title, FormGroupKind.Toggle, FormGroupKind.Button], kinds);
+    }
+
+    [Fact]
+    public void DisplayFieldsWithoutMetadataRemainAtTheLayoutRoot()
+    {
+        var target = new object();
+        var field = FormField.Display("Computed", target, static () => 1);
+
+        var item = Assert.Single(FormLayout.Build([field]));
+
+        Assert.Same(field, item.Field);
+        Assert.Null(item.Group);
+    }
+
+    [Fact]
+    public void HorizontalGroupLaysOutItsMembersSideBySide()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalSettings()), "horizontal",
+            new FormRenderContext()));
+
+        var first = Find(harness.Gui, "horizontal/s0/group0/f0")!.Rect;
+        var second = Find(harness.Gui, "horizontal/s0/group0/f1")!.Rect;
+        Assert.True(second.X >= first.X + first.W);
+    }
+
+    [Fact]
+    public void NestedGroupRendersAndRetainsFoldStateAcrossFrames()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(new NestedLayout()), "nested", context);
+
+        harness.Frame(Draw);
+        var innerId = "nested/s0/group0/group0";
+        Assert.NotNull(Find(harness.Gui, $"{innerId}/head/label"));
+        Assert.NotNull(Find(harness.Gui, $"{innerId}/f0"));
+
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, $"{innerId}/head/label")!));
+        harness.Frame(Draw);
+        Assert.Contains(innerId, context.Collapsed);
+        Assert.Null(Find(harness.Gui, $"{innerId}/body"));
+    }
+
     [Fact]
     public void NestedObjectsDrawInACompartmentHoldingHeadingAndBody()
     {
@@ -79,6 +148,113 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void TabSelectionShowsOnlyTheSelectedPageAndPersistsAcrossFrames()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(new TabSettings()), "tabs", context);
+
+        harness.Frame(Draw);
+        Assert.NotNull(Find(harness.Gui, "tabs/s0/group0/f0"));
+        Assert.Null(Find(harness.Gui, "tabs/s0/group1/f0"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "tabs/s0/group1/head")!));
+        harness.Frame(Draw);
+        Assert.Null(Find(harness.Gui, "tabs/s0/group0/f0"));
+        Assert.NotNull(Find(harness.Gui, "tabs/s0/group1/f0"));
+    }
+
+    [Fact]
+    public void ToggleGroupUsesItsBooleanControllerToShowAndHideMembers()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var target = new VarietySettings();
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "toggle", context);
+
+        harness.Frame(Draw);
+        Assert.Null(Find(harness.Gui, "toggle/s0/group5/body"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "toggle/s0/group5/enabled")!));
+        harness.Frame(Draw);
+        Assert.True(target.Enabled);
+        Assert.NotNull(Find(harness.Gui, "toggle/s0/group5/body"));
+    }
+
+    [Fact]
+    public void NonBooleanToggleControllerReportsConditionFailureAndHidesGroup()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var failures = new List<FormFailure>();
+        var target = new NonBooleanToggleSettings();
+        var options = new FormOptions { FailureReporter = failures.Add };
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target, options), "invalid-toggle", context);
+
+        harness.Frame(Draw);
+
+        Assert.Null(Find(harness.Gui, "invalid-toggle/s0/group0/body"));
+        var failure = Assert.Single(failures);
+        Assert.Equal(FormFailureKind.Condition, failure.Kind);
+        Assert.Equal(nameof(NonBooleanToggleSettings.Number), failure.Member);
+        Assert.Contains("boolean", failure.Exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A missing toggle controller reports a condition failure and keeps the group hidden.</summary>
+    [Fact]
+    public void MissingToggleControllerReportsConditionFailureAndHidesGroup()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var failures = new List<FormFailure>();
+        var target = new MissingToggleSettings();
+        var options = new FormOptions { FailureReporter = failures.Add };
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target, options), "missing-toggle", context);
+
+        harness.Frame(Draw);
+
+        Assert.Null(Find(harness.Gui, "missing-toggle/s0/group0/body"));
+        var failure = Assert.Single(failures);
+        Assert.Equal(FormFailureKind.Condition, failure.Kind);
+        Assert.Equal("Missing", failure.Member);
+        Assert.Contains("boolean", failure.Exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AmbiguousToggleControllerIsRejected()
+    {
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("ToggleControllerTests"),
+            AssemblyBuilderAccess.Run);
+        var module = assembly.DefineDynamicModule("main");
+        var type = module.DefineType("AmbiguousController", TypeAttributes.Public);
+        type.DefineField("Enabled", typeof(bool), FieldAttributes.Public);
+        var property = type.DefineProperty("Enabled", PropertyAttributes.None, typeof(bool), Type.EmptyTypes);
+        var getter = type.DefineMethod("get_Enabled", MethodAttributes.Public | MethodAttributes.SpecialName
+            | MethodAttributes.HideBySig, typeof(bool), Type.EmptyTypes);
+        getter.GetILGenerator().Emit(OpCodes.Ldc_I4_0);
+        getter.GetILGenerator().Emit(OpCodes.Ret);
+        property.SetGetMethod(getter);
+
+        var finder = typeof(FormGroups).GetMethod("FindToggleController", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var exception = Assert.Throws<TargetInvocationException>(() => finder.Invoke(null, [type.CreateType()!, "Enabled"]));
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Contains("ambiguous", exception.InnerException.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ToggleControllerCanBeInheritedAndIsWrittenOnClick()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var target = new InheritedToggleSettings();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "inherited-toggle", new FormRenderContext());
+
+        harness.Frame(Draw);
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "inherited-toggle/s0/group0/enabled")!));
+
+        Assert.True(target.IsEnabled);
+        Assert.NotNull(Find(harness.Gui, "inherited-toggle/s0/group0/body"));
+    }
+
+    [Fact]
     public void FoldoutCanStartCollapsedAndUsesItsDynamicOwnerTitle()
     {
         using var harness = new FrameHarness(800, 1200);
@@ -98,6 +274,25 @@ public class FormGroupsTests
         Assert.DoesNotContain("dynamic/s0/group1", context.Collapsed);
         harness.Frame(Draw);
         Assert.NotNull(Find(harness.Gui, "dynamic/s0/group1/body"));
+    }
+
+    [Fact]
+    public void MissingDynamicGroupTitleReportsReadFailureAndUsesFallback()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var failures = new List<FormFailure>();
+        var target = new MissingDynamicTitleSettings();
+        var options = new FormOptions { FailureReporter = failures.Add };
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target, options), "missing-title", context);
+
+        harness.Frame(Draw);
+
+        Assert.NotNull(Find(harness.Gui, "missing-title/s0/group0/head/label"));
+        var failure = Assert.Single(failures);
+        Assert.Equal(FormFailureKind.Read, failure.Kind);
+        Assert.Equal("Absent", failure.Member);
+        Assert.IsType<MissingMemberException>(failure.Exception);
     }
 
     [Fact]
@@ -134,6 +329,27 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void AttributeGroupDrawsItsFieldsWhenCalledDirectly()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var field = Field(new GroupOptions(), nameof(GroupOptions.VSync));
+        var context = new FormRenderContext();
+        void Draw(Gui gui)
+        {
+            using (gui.Node(-1, -1, "root").ExpandWidth().Direction(Axis.Vertical).Enter())
+            {
+                FormGroups.DrawAttributeGroup(gui, "Direct", "direct", FormGroupKind.Box, true, [field], context);
+            }
+        }
+
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+
+        Assert.NotNull(Find(harness.Gui, "direct/head"));
+        Assert.NotNull(Find(harness.Gui, "direct/f0"));
+    }
+
+    [Fact]
     public void HiddenGroupHasNoHeadingAndKeepsItsFoldState()
     {
         using var harness = new FrameHarness(800, 1200);
@@ -162,7 +378,8 @@ public class FormGroupsTests
 
         Assert.NotNull(Find(harness.Gui, "settings/s0/group0/f0"));
         Assert.Null(Find(harness.Gui, "settings/s0/group0/f1"));
-        Assert.NotNull(Find(harness.Gui, "settings/s0/group1/head/label"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/group1/head/label"));
+        Assert.NotNull(Find(harness.Gui, "settings/s0/group0/group1/f0"));
     }
 
     [Fact]
@@ -360,11 +577,67 @@ public class FormGroupsTests
         [BoxGroup("Display")] public int Width { get; set; } = 1280;
     }
 
+    sealed class NestedLayout
+    {
+        [BoxGroup("Settings"), FoldoutGroup("Advanced")]
+        public int Value { get; set; }
+    }
+
+    sealed class VarietySettings
+    {
+        [TabGroup("Pages/General")] public int Tab { get; set; }
+        [HorizontalGroup("Row")] public int Horizontal { get; set; }
+        [VerticalGroup("Stack")] public int Vertical { get; set; }
+        [ColumnGroup("Column A")] public int Column { get; set; }
+        [TitleGroup("Details")] public int Title { get; set; }
+        [ToggleGroup(nameof(Enabled))] public int Toggle { get; set; }
+        public bool Enabled { get; set; }
+        [ButtonGroup("Actions")] public int Action { get; set; }
+    }
+
+    sealed class NonBooleanToggleSettings
+    {
+        [ToggleGroup(nameof(Number))] public int NumberGroup { get; set; }
+        public int Number { get; set; }
+    }
+
+    sealed class MissingToggleSettings
+    {
+        [ToggleGroup("Missing")] public int Value { get; set; }
+    }
+
+    class ToggleBaseSettings
+    {
+        public bool IsEnabled { get; set; }
+    }
+
+    sealed class InheritedToggleSettings : ToggleBaseSettings
+    {
+        [ToggleGroup(nameof(IsEnabled))] public int Value { get; set; }
+    }
+
+    sealed class HorizontalSettings
+    {
+        [HorizontalGroup("Row")] public int First { get; set; }
+        [HorizontalGroup("Row")] public int Second { get; set; }
+    }
+
+    sealed class TabSettings
+    {
+        [TabGroup("Pages/General")] public int General { get; set; }
+        [TabGroup("Pages/Audio")] public int Audio { get; set; }
+    }
+
     sealed class DynamicGroupSettings
     {
         public string GroupTitle { get; set; } = "Initial title";
         [FoldoutGroup("$GroupTitle", expanded: false)] public int First { get; set; }
         [FoldoutGroup("$GroupTitle", expanded: false)] public int Second { get; set; }
+    }
+
+    sealed class MissingDynamicTitleSettings
+    {
+        [FoldoutGroup("$Absent")] public int Value { get; set; }
     }
 
     sealed class VectorSettings

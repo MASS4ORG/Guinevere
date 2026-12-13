@@ -9,7 +9,7 @@ static class MemberWriter
     /// </summary>
     /// <returns>True when the member now holds the new value.</returns>
     internal static bool TrySet(MemberMetadata metadata, object target, object? value, FormOptions options,
-        Action? valueChanged = null)
+        Action<object?, object?>? valueChanged = null)
     {
         var name = metadata.Member.Name;
         if (value is null && !options.CanAssignNull(metadata.ValueType))
@@ -30,16 +30,28 @@ static class MemberWriter
             return false;
         }
 
+        if (!TryWrite(metadata.Member, target, value, options, name))
+        {
+            return false;
+        }
+
+        NotifyValueChanged(valueChanged, current, value, options, target, name);
+        options.MutationNotifier?.Invoke(target);
+        return true;
+    }
+
+    static bool TryWrite(MemberInfo member, object target, object? value, FormOptions options, string name)
+    {
         try
         {
-            switch (metadata.Member)
+            switch (member)
             {
                 case FieldInfo field:
                     field.SetValue(target, value);
-                    break;
+                    return true;
                 case PropertyInfo { CanWrite: true } property:
                     property.SetValue(target, value);
-                    break;
+                    return true;
                 default:
                     return false;
             }
@@ -49,17 +61,12 @@ static class MemberWriter
             options.Report(FormFailureKind.Write, target, name, ex);
             return false;
         }
+    }
 
-        try
-        {
-            valueChanged?.Invoke();
-        }
-        catch (Exception ex)
-        {
-            options.Report(FormFailureKind.Callback, target, name, ex);
-        }
-
-        options.MutationNotifier?.Invoke(target);
-        return true;
+    static void NotifyValueChanged(Action<object?, object?>? valueChanged, object? current, object? value,
+        FormOptions options, object target, string name)
+    {
+        try { valueChanged?.Invoke(current, value); }
+        catch (Exception ex) { options.Report(FormFailureKind.Callback, target, name, ex); }
     }
 }

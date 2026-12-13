@@ -25,6 +25,20 @@ public enum FormFailureKind
     Callback,
 }
 
+/// <summary>Importance assigned to a validation result.</summary>
+[PublicAPI]
+public enum ValidationSeverity
+{ /// <inheritdoc/>
+    Information, /// <inheritdoc/>
+    Warning, /// <inheritdoc/>
+    Error
+}
+
+/// <summary>A headless validation result with stable owner, member and validator identity.</summary>
+[PublicAPI]
+public sealed record FormValidationResult(object Target, string Member, string Validator,
+    ValidationSeverity Severity, string Message);
+
 /// <summary>An exception the form caught instead of letting it escape into the GUI frame.</summary>
 /// <param name="Kind">What the form was doing.</param>
 /// <param name="Target">The object whose member failed.</param>

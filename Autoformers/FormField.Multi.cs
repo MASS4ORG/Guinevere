@@ -9,8 +9,11 @@ public sealed partial class FormField
         : this(source.Name, valueType, source.Target, read, write, null, readOnly ?? source.IsReadOnly)
     {
         _metadata = source.Metadata;
+        Options = source.Options;
         _minimum = source._minimum;
         _minimumFailure = source._minimumFailure;
+        _maximum = source._maximum;
+        _maximumFailure = source._maximumFailure;
         Label = label;
         Options = source.Options;
         CollectionMember = source.CollectionMember;
@@ -38,6 +41,11 @@ public sealed partial class FormField
         if (all.Any(field => field.ValueType != first.ValueType || field.Name != first.Name))
         {
             throw new ArgumentException("Fields must have the same name and value type.", nameof(fields));
+        }
+
+        if (all.Any(field => field.Options.ValidationPolicy != first.Options.ValidationPolicy))
+        {
+            throw new ArgumentException("Fields must use the same validation policy.", nameof(fields));
         }
 
         if (all.Length == 1)
