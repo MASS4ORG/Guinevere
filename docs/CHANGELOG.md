@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.5.0] - 2026-12-13
+
 - Added: localized text layout #49
 
 ## [7.4.0] - 2026-12-09
@@ -306,7 +308,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.4.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.5.0...HEAD
+[7.5.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.4.0...v7.5.0
 [7.4.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.1...v7.4.0
 [7.3.1]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...v7.3.1
 [7.3.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.2.0...v7.3.0
