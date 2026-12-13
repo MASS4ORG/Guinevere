@@ -32,8 +32,9 @@ public static class FormControls
     /// <param name="modified">Draws the label bold with an accent margin bar, for values that differ from a source.</param>
     /// <param name="labelInteraction">Runs in the render pass inside the label node, for label drags; highlights the label on hover.</param>
     /// <param name="height">The row's height for a taller editor; the style's row height when null. The label stays on the first line.</param>
+    /// <param name="suffix">Optional text displayed after the editor.</param>
     public static void Row(Gui gui, string label, string id, Action editor, bool modified = false,
-        Action? labelInteraction = null, float? height = null)
+        Action? labelInteraction = null, float? height = null, string? suffix = null)
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(editor);
@@ -59,7 +60,26 @@ public static class FormControls
             using (gui.Node(-1, rowHeight, $"{id}/editor").Expand().Direction(Axis.Horizontal).Gap(4f).Enter())
             {
                 editor();
+                DrawSuffix(gui, id, suffix);
             }
+        }
+    }
+
+    /// <summary>Draws the PSS-aware suffix after a value editor.</summary>
+    internal static void DrawSuffix(Gui gui, string id, string? suffix)
+    {
+        if (string.IsNullOrEmpty(suffix))
+        {
+            return;
+        }
+
+        var style = new FormStyle(gui);
+        using (gui.StyledNode("form-suffix", id: $"{id}/suffix").Height(style.RowHeight)
+                   .Padding(4f, 0f).AlignContentY(0.5f).Enter())
+        {
+            var suffixStyle = gui.ResolvePart("form-suffix");
+            gui.DrawText(suffix, suffixStyle.GetLength("font-size") ?? style.FontSize,
+                suffixStyle.GetColor("color") ?? style.InkDim, centerInRect: false);
         }
     }
 
@@ -217,7 +237,7 @@ public static class FormControls
     {
         var style = new FormStyle(gui);
         var original = value;
-        using (gui.Node(style.FontSize, style.RowHeight, $"{id}/axis").Enter())
+        using (gui.Node(style.FontSize, style.RowHeight, $"{id}/axis").AlignContentY(0.5f).Enter())
         {
             var render = gui.Pass == Pass.Pass2Render;
             var hot = render && gui.GetInteractable().OnHover();

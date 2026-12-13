@@ -1,3 +1,5 @@
+using MASS4.Attributes;
+
 namespace Example11ExcaliburAttributes;
 
 /// <summary>Difficulty levels used by the primitive field editor example.</summary>
@@ -22,12 +24,17 @@ public sealed class PrimitivesDemo
     public Difficulty Difficulty { get; set; } = Difficulty.Normal;
     /// <summary>Number of remaining lives.</summary>
     public int Lives { get; set; } = 3;
-    /// <summary>Movement speed used by the example.</summary>
+    /// <summary>Movement speed shown with its unit suffix and change callback.</summary>
+    [SuffixLabel("m/s"), OnValueChanged(nameof(OnSpeedChanged))]
     public float Speed { get; set; } = 4.5f;
+    /// <summary>Number of times the speed value changed.</summary>
+    public int SpeedChanges { get; private set; }
     /// <summary>Gravity value used by the example.</summary>
     public double Gravity { get; set; } = 9.81;
     /// <summary>Opacity value represented as a byte.</summary>
     public byte Opacity { get; set; } = 255;
     /// <summary>Accumulated example score.</summary>
     public long Score { get; set; } = 1_000_000;
+
+    void OnSpeedChanged() => SpeedChanges++;
 }

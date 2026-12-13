@@ -20,6 +20,9 @@ public enum FormFailureKind
 
     /// <summary>A presentation hint could not represent a field's declared value.</summary>
     Presentation,
+
+    /// <summary>A named value-change callback could not be resolved or threw while running.</summary>
+    Callback,
 }
 
 /// <summary>An exception the form caught instead of letting it escape into the GUI frame.</summary>

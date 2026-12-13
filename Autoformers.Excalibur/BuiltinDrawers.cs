@@ -179,7 +179,7 @@ static class BuiltinDrawers
             var readOnly = context.IsReadOnly(id, field, gui.Pass);
             FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
                 numeric && !readOnly ? () => FormControls.ScrubLabel(gui, field, type) : null,
-                RowHeightFor(gui, field, readOnly));
+                RowHeightFor(gui, field, readOnly), field.Attribute<SuffixLabelAttribute>()?.Text);
         }
 
         public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
@@ -201,7 +201,8 @@ sealed class VectorDrawer : IPropertyDrawer
     internal static readonly VectorDrawer Instance = new();
 
     public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field));
+        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
+            suffix: field.Attribute<SuffixLabelAttribute>()?.Text);
 
     public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
     {
@@ -245,7 +246,8 @@ sealed class ColorDrawer : IPropertyDrawer
     internal static readonly ColorDrawer Instance = new();
 
     public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field));
+        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
+            suffix: field.Attribute<SuffixLabelAttribute>()?.Text);
 
     public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
     {

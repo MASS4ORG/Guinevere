@@ -24,7 +24,7 @@ public sealed record FormOptions
     /// </summary>
     public Func<Type, bool>? AcceptsNull { get; init; }
 
-    /// <summary>Receives exceptions caught from getters, setters and actions; when unset they are discarded.</summary>
+    /// <summary>Receives exceptions caught from getters, setters, actions and callbacks; unset failures are discarded.</summary>
     public Action<FormFailure>? FailureReporter { get; init; }
 
     internal bool CanAssignNull(Type type) =>

@@ -8,7 +8,8 @@ static class MemberWriter
     /// then notifies the consumer. A throwing getter or setter is reported, not propagated.
     /// </summary>
     /// <returns>True when the member now holds the new value.</returns>
-    internal static bool TrySet(MemberMetadata metadata, object target, object? value, FormOptions options)
+    internal static bool TrySet(MemberMetadata metadata, object target, object? value, FormOptions options,
+        Action? valueChanged = null)
     {
         var name = metadata.Member.Name;
         if (value is null && !options.CanAssignNull(metadata.ValueType))
@@ -47,6 +48,15 @@ static class MemberWriter
         {
             options.Report(FormFailureKind.Write, target, name, ex);
             return false;
+        }
+
+        try
+        {
+            valueChanged?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            options.Report(FormFailureKind.Callback, target, name, ex);
         }
 
         options.MutationNotifier?.Invoke(target);

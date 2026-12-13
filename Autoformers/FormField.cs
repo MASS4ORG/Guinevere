@@ -15,6 +15,7 @@ public sealed partial class FormField
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
+    readonly Action? _valueChanged;
     readonly bool _forcedReadOnly;
     Func<object, bool>? _visibilityCondition;
     Func<object, bool>? _enabledCondition;
@@ -49,7 +50,21 @@ public sealed partial class FormField
                 return null;
             }
         };
-        _write = value => MemberWriter.TrySet(metadata, target, value, options);
+        if (metadata.GetAttribute<OnValueChangedAttribute>() is { } callbackAttribute)
+        {
+            if (CallbackResolver.TryBind(target.GetType(), callbackAttribute.MethodName, out var callback,
+                    out var failure))
+            {
+                _valueChanged = () => InvokeValueChanged(callback, target, options, Name);
+            }
+            else
+            {
+                options.Report(FormFailureKind.Callback, target, Name, failure!);
+            }
+        }
+
+        _write = value => MemberWriter.TrySet(metadata, target, value, options, _valueChanged);
+
         BindConditions(metadata, target, options);
     }
 
@@ -155,6 +170,18 @@ public sealed partial class FormField
         {
             Options.Report(FormFailureKind.Validation, Target, Name, ex);
             return false;
+        }
+    }
+
+    static void InvokeValueChanged(Action<object> callback, object target, FormOptions options, string member)
+    {
+        try
+        {
+            callback(target);
+        }
+        catch (Exception exception)
+        {
+            options.Report(FormFailureKind.Callback, target, member, exception);
         }
     }
 

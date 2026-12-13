@@ -52,14 +52,14 @@ public static class DemoPages
         new("Numbers", "ProgressBar", "Displays numeric values against configured bounds.", typeof(ProgressBarDemo)),
         new("Essentials", "Groups", "Collects fields under foldable headings or inside titled boxes.",
             typeof(GroupsDemo)),
+        new("Essentials", "OnValueChanged", "Calls a method when an edited value changes.", typeof(PrimitivesDemo)),
+        new("Essentials", "SuffixLabel", "Adds a unit after a member's editor.", typeof(PrimitivesDemo)),
 
-        new("Coming Soon", "OnValueChanged", "Calls a method whenever a member changes."),
         new("Coming Soon", "ValueDropdown", "Picks a value from a list the object supplies."),
         new("Coming Soon", "TabGroup", "Splits members across tabs."),
         new("Coming Soon", "HorizontalGroup", "Lays members out side by side."),
         new("Coming Soon", "InlineProperty", "Draws a nested object's members without a compartment."),
         new("Coming Soon", "MinMaxSlider", "Edits a range with one two-handled slider."),
-        new("Coming Soon", "SuffixLabel", "Adds a unit after a member's editor."),
         new("Coming Soon", "TableList", "Draws a list of objects as a table."),
         new("Coming Soon", "Searchable", "Filters a long form or list by text."),
     ];

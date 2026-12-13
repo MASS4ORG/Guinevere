@@ -79,6 +79,50 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void FoldoutCanStartCollapsedAndUsesItsDynamicOwnerTitle()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        var target = new DynamicGroupSettings();
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "dynamic", context);
+
+        harness.Frame(Draw);
+        Assert.Contains("dynamic/s0/group1", context.Collapsed);
+        Assert.NotNull(Find(harness.Gui, "dynamic/s0/group1/head/label"));
+        Assert.Null(Find(harness.Gui, "dynamic/s0/group1/body"));
+
+        target.GroupTitle = "Updated title";
+        harness.Frame(Draw);
+        Assert.NotNull(Find(harness.Gui, "dynamic/s0/group1/head/label"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "dynamic/s0/group1/head/label")!));
+        Assert.DoesNotContain("dynamic/s0/group1", context.Collapsed);
+        harness.Frame(Draw);
+        Assert.NotNull(Find(harness.Gui, "dynamic/s0/group1/body"));
+    }
+
+    [Fact]
+    public void VectorAxisLabelsAlignWithTheirNumberEditors()
+    {
+        var target = new VectorSettings();
+        var gui = Render(new FormRenderContext(), Field(target, nameof(VectorSettings.Offset)));
+        var axis = Assert.Single(Find(gui, "f0/a0/axis")!.Children).Rect;
+        var editor = Find(gui, "f0/a0")!.Rect;
+
+        Assert.Equal(editor.Y + editor.H / 2f, axis.Y + axis.H / 2f, 0.5f);
+    }
+
+    [Fact]
+    public void SuffixLabelAddsAStyledValueSuffix()
+    {
+        var gui = Render(new FormRenderContext(), Field(new SuffixSettings(), nameof(SuffixSettings.Speed)));
+        var suffix = Find(gui, "f0/suffix");
+
+        Assert.NotNull(suffix);
+        Assert.Equal("form-suffix", suffix.StyleTarget?.Type);
+        Assert.True(suffix.Rect.W > 0f);
+    }
+
+    [Fact]
     public void AttributeGroupsAlsoRenderInsideNestedForms()
     {
         var gui = Render(new FormRenderContext(), Field(new NestedGroups(), nameof(NestedGroups.Options)));
@@ -314,6 +358,23 @@ public class FormGroupsTests
         public bool Unrelated { get; set; }
         [FoldoutGroup("Audio")] public bool Muted { get; set; }
         [BoxGroup("Display")] public int Width { get; set; } = 1280;
+    }
+
+    sealed class DynamicGroupSettings
+    {
+        public string GroupTitle { get; set; } = "Initial title";
+        [FoldoutGroup("$GroupTitle", expanded: false)] public int First { get; set; }
+        [FoldoutGroup("$GroupTitle", expanded: false)] public int Second { get; set; }
+    }
+
+    sealed class VectorSettings
+    {
+        public Vector2 Offset { get; set; } = new(1, 2);
+    }
+
+    sealed class SuffixSettings
+    {
+        [SuffixLabel("m/s")] public float Speed { get; set; } = 4.5f;
     }
 
     sealed class NestedGroups

@@ -6,6 +6,8 @@ namespace Autoformers;
 /// </summary>
 public sealed class FormRenderContext
 {
+    internal HashSet<string> InitializedGroups { get; } = [];
+    internal Dictionary<string, string> GroupTitles { get; } = [];
     readonly Dictionary<string, FieldPassState> _fieldPassStates = new(StringComparer.Ordinal);
     Pass? _lastPass;
     /// <summary>The drawer scope fields are dispatched through.</summary>

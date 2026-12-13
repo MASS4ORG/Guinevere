@@ -151,7 +151,8 @@ public static class FormRenderer
                 }
             }
 
-            FormGroups.DrawAttributeGroup(gui, name, $"{id}/group{i}", isFoldout, members, context);
+            var expanded = fields[i].Attribute<FoldoutGroupAttribute>()?.Expanded ?? true;
+            FormGroups.DrawAttributeGroup(gui, name, $"{id}/group{i}", isFoldout, expanded, members, context);
         }
     }
 
@@ -239,7 +240,13 @@ public static class FormRenderer
     {
         using (gui.Node(-1, -1, $"{id}/value").ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
         {
-            return drawer.DrawValue(gui, field, id, context);
+            var drawn = drawer.DrawValue(gui, field, id, context);
+            if (drawn)
+            {
+                FormControls.DrawSuffix(gui, id, field.Attribute<SuffixLabelAttribute>()?.Text);
+            }
+
+            return drawn;
         }
     }
 

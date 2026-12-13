@@ -9,6 +9,17 @@ public sealed class GroupsDemo
     [FoldoutGroup("Audio")]
     public float Volume { get; set; } = 0.8f;
 
+    /// <summary>A foldout can start closed and use an owner member for its current title.</summary>
+    [FoldoutGroup("$GroupTitle", expanded: false)]
+    public int First { get; set; }
+
+    /// <summary>Members with the same dynamic group token share one foldout.</summary>
+    [FoldoutGroup("$GroupTitle", expanded: false)]
+    public int Second { get; set; }
+
+    /// <summary>The title displayed by the dynamic foldout.</summary>
+    public string GroupTitle { get; set; } = "Collapsed group";
+
     /// <summary>Non-adjacent members with the same group name join the same group.</summary>
     public bool Subtitles { get; set; } = true;
 
