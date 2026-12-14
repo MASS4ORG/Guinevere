@@ -84,6 +84,14 @@ public sealed class FormMemberRuleBuilder<T, TValue> where T : class
         return this;
     }
 
+    /// <summary>Disables editing when the owner condition returns true.</summary>
+    public FormMemberRuleBuilder<T, TValue> DisableIf(Func<T, bool> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        AddCondition(field => field.EnableIf<T>(owner => !condition(owner)));
+        return this;
+    }
+
     void AddCondition(Action<FormField> condition) => _parent.Add(_member, condition);
 
     /// <summary>Supplies live typed choices from every owner represented by the selected field.</summary>

@@ -12,6 +12,9 @@ public sealed record FormOptions
     /// <summary>Controls whether invalid edits are reported, rejected, or held until explicitly committed.</summary>
     public FormValidationPolicy ValidationPolicy { get; init; }
 
+    /// <summary>Checks whether a path exists. The second argument is true for folders and false for files.</summary>
+    public Func<string, bool, bool>? PathExists { get; init; }
+
     /// <summary>Called with the mutated object after any field is written or action run.</summary>
     public Action<object>? MutationNotifier { get; init; }
 

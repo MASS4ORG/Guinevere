@@ -25,6 +25,12 @@ public class AttributeTests
         Assert.True(settings.DraggableItems);
         Assert.False(settings.ShowIndexLabels);
         Assert.True(settings.ShowPaging);
+        Assert.True(settings.ShowFoldout);
+        Assert.False(settings.IsReadOnly);
+        Assert.False(settings.HideAddButton);
+        Assert.False(settings.HideRemoveButton);
+        Assert.True(settings.ShowItemCount);
+        Assert.Null(settings.ListElementLabelName);
     }
 
     [Theory]
@@ -46,6 +52,16 @@ public class AttributeTests
         var color = new GuiColorAttribute(0.1f, 0.2f, 0.3f);
 
         Assert.Equal((0.1f, 0.2f, 0.3f, 1f), (color.R, color.G, color.B, color.A));
+    }
+
+    [Fact]
+    public void GuiColorAcceptsNamedAndRgbColors()
+    {
+        var orange = new GuiColorAttribute("orange");
+        var rgba = new GuiColorAttribute("RGBA(0, 1, 0, 0.5)");
+
+        Assert.Equal((1f, 165f / 255f, 0f, 1f), (orange.R, orange.G, orange.B, orange.A));
+        Assert.Equal((0f, 1f, 0f, 0.5f), (rgba.R, rgba.G, rgba.B, rgba.A));
     }
 
     [Fact]
@@ -95,9 +111,9 @@ public class AttributeTests
         var defaults = new PropertySpaceAttribute();
         var custom = new PropertySpaceAttribute(8, 12);
 
-        Assert.Equal((0f, 0f), (defaults.SpaceBefore, defaults.SpaceAfter));
+        Assert.Equal((8f, 0f), (defaults.SpaceBefore, defaults.SpaceAfter));
         Assert.Equal((8f, 12f), (custom.SpaceBefore, custom.SpaceAfter));
-        Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(-1));
+        Assert.Equal(-1, new PropertySpaceAttribute(-1).SpaceBefore);
         Assert.Throws<ArgumentOutOfRangeException>(static () => new PropertySpaceAttribute(float.NaN));
     }
 

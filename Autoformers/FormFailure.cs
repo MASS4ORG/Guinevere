@@ -28,16 +28,22 @@ public enum FormFailureKind
 /// <summary>Importance assigned to a validation result.</summary>
 [PublicAPI]
 public enum ValidationSeverity
-{ /// <inheritdoc/>
-    Information, /// <inheritdoc/>
-    Warning, /// <inheritdoc/>
+{
+    /// <summary>Provides information without indicating an error.</summary>
+    Information,
+    /// <summary>Reports a condition that may need attention.</summary>
+    Warning,
+    /// <summary>Reports an invalid value or validation failure.</summary>
     Error
 }
 
 /// <summary>A headless validation result with stable owner, member and validator identity.</summary>
 [PublicAPI]
 public sealed record FormValidationResult(object Target, string Member, string Validator,
-    ValidationSeverity Severity, string Message);
+    ValidationSeverity Severity, string Message)
+{
+    internal bool IsRequired { get; init; }
+}
 
 /// <summary>An exception the form caught instead of letting it escape into the GUI frame.</summary>
 /// <param name="Kind">What the form was doing.</param>

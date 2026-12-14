@@ -10,13 +10,14 @@ sealed class PropertySpaceDrawer : IAttributeDrawer
     public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
     {
         var space = (PropertySpaceAttribute)attribute;
-        if (space.SpaceBefore <= 0f && space.SpaceAfter <= 0f)
+        if (Math.Abs(space.SpaceBefore) < 0.001f && Math.Abs(space.SpaceAfter) < 0.001f)
         {
             next();
             return;
         }
 
-        using (gui.Node(-1, -1, $"{id}/space").ExpandWidth().Direction(Axis.Vertical).Enter())
+        using (gui.Node(-1, -1, $"{id}/space").ExpandWidth().Direction(Axis.Vertical)
+                   .Margin(Math.Min(0f, space.SpaceBefore), 0f, Math.Min(0f, space.SpaceAfter), 0f).Enter())
         {
             if (space.SpaceBefore > 0f)
             {

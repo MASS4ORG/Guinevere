@@ -114,8 +114,9 @@ public static class FormBuilder
     {
         var methods = ButtonMethodsByType.GetValue(target.GetType(), static t =>
             new Lazy<MethodInfo[]>(() => [.. t
-                .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                .Where(method => method.GetCustomAttribute<ButtonAttribute>() is not null)
+                .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Where(method => method.GetCustomAttribute<ButtonAttribute>() is not null
+                    || method.GetCustomAttribute<ButtonGroupAttribute>() is not null)
                 .Where(method => method.GetParameters().All(parameter => !parameter.ParameterType.IsByRef
                     && !parameter.ParameterType.IsByRefLike))])).Value;
         return [.. methods.Select(method => CreateButton(target, options, method))];
@@ -123,7 +124,7 @@ public static class FormBuilder
 
     static Button CreateButton(object target, FormOptions options, MethodInfo method)
     {
-        var attribute = method.GetCustomAttribute<ButtonAttribute>()!;
+        var attribute = method.GetCustomAttribute<ButtonAttribute>() ?? new ButtonAttribute();
         var parameters = method.GetParameters();
         var state = ActionStates.GetValue(target, static _ => new ConcurrentDictionary<MethodInfo, ActionState>())
             .GetOrAdd(method, _ => new ActionState([.. parameters.Select(parameter => parameter.HasDefaultValue
@@ -178,6 +179,8 @@ public static class FormBuilder
             Icon = attribute.Icon,
             Size = attribute.Size,
             GroupName = method.GetCustomAttribute<ButtonGroupAttribute>()?.Name,
+            GroupAttributes = [.. method.GetCustomAttributes<Attribute>()
+                .Where(attribute => FormLayout.IsGroup(attribute))],
             Identity = method.Name
         };
     }

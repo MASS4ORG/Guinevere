@@ -8,10 +8,21 @@ public sealed class GuiColorAttribute : Attribute
     public GuiColorAttribute(float r, float g, float b, float a = 1f) => (R, G, B, A) = (r, g, b, a);
 
     /// <summary>
-    /// A tint from <c>#RRGGBB</c> or <c>#RRGGBBAA</c>. Malformed text gives magenta, so the mistake shows on
-    /// screen instead of breaking the form at reflection time.
+    /// A tint from hex, a named color, an RGB/RGBA value, or a color member name.
     /// </summary>
-    public GuiColorAttribute(string hex) => (R, G, B, A) = Parse(hex) ?? (1f, 0f, 1f, 1f);
+    public GuiColorAttribute(string hex)
+    {
+        var color = Parse(hex);
+        if (color is null && !string.IsNullOrWhiteSpace(hex) && !hex.StartsWith('#')
+            && !hex.StartsWith("RGB", StringComparison.OrdinalIgnoreCase))
+        {
+            Reference = hex;
+        }
+        (R, G, B, A) = color ?? (1f, 0f, 1f, 1f);
+    }
+
+    /// <summary>The name of a member that supplies a dynamic color, when present.</summary>
+    public string? Reference { get; }
 
     /// <summary>Red, 0–1.</summary>
     public float R { get; }
@@ -25,7 +36,22 @@ public sealed class GuiColorAttribute : Attribute
     /// <summary>Alpha, 0–1.</summary>
     public float A { get; }
 
-    static (float, float, float, float)? Parse(string? hex)
+    static (float, float, float, float)? Parse(string? hex) => ParseNamedOrRgb(hex) ?? ParseHex(hex);
+
+    static (float, float, float, float)? ParseNamedOrRgb(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        if (TryNamedColor(text, out var named))
+        {
+            return named;
+        }
+        return TryRgbColor(text, out var rgb) ? rgb : null;
+    }
+
+    static (float, float, float, float)? ParseHex(string? hex)
     {
         var digits = hex?.TrimStart('#') ?? "";
         if (digits.Length is not (6 or 8) || !uint.TryParse(digits, System.Globalization.NumberStyles.HexNumber,
@@ -41,5 +67,40 @@ public sealed class GuiColorAttribute : Attribute
 
         return ((value >> 24) / 255f, ((value >> 16) & 0xFF) / 255f, ((value >> 8) & 0xFF) / 255f,
             (value & 0xFF) / 255f);
+    }
+
+    static bool TryNamedColor(string text, out (float, float, float, float) result)
+    {
+        var named = System.Drawing.Color.FromName(text);
+        result = (named.R / 255f, named.G / 255f, named.B / 255f, named.A / 255f);
+        return named.IsKnownColor;
+    }
+
+    static bool TryRgbColor(string text, out (float, float, float, float) result)
+    {
+        result = default;
+        var start = text.IndexOf('(');
+        if (start < 0 || !text.EndsWith(')'))
+        {
+            return false;
+        }
+        var name = text[..start].Trim();
+        var parts = text[(start + 1)..^1].Split(',');
+        if (!(name.Equals("RGB", StringComparison.OrdinalIgnoreCase) && parts.Length == 3
+              || name.Equals("RGBA", StringComparison.OrdinalIgnoreCase) && parts.Length == 4))
+        {
+            return false;
+        }
+        var channels = new float[4] { 0, 0, 0, 1 };
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (!float.TryParse(parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out channels[index]) || !float.IsFinite(channels[index]))
+            {
+                return false;
+            }
+        }
+        result = (channels[0], channels[1], channels[2], channels[3]);
+        return true;
     }
 }

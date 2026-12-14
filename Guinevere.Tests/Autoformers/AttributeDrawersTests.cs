@@ -88,6 +88,18 @@ public class AttributeDrawersTests
     }
 
     [Fact]
+    public void GuiColorCanReadAnOwnerMethod()
+    {
+        var seen = new List<(Color Text, Color Surface)>();
+        var drawers = new FormDrawers();
+        using var registration = drawers.Add(static field => field.Name == nameof(Model.DynamicTint), new Probe(seen));
+
+        Render(new FormRenderContext { Drawers = drawers }, Field(new Model(), nameof(Model.DynamicTint)));
+
+        Assert.Equal(Color.FromArgb(255, 0, 255, 0), seen[^1].Text);
+    }
+
+    [Fact]
     public void HideLabelDrawsTheValueAcrossTheRow()
     {
         var gui = Render(new FormRenderContext(), Field(new Model(), nameof(Model.Unlabelled)));
@@ -247,6 +259,8 @@ public class AttributeDrawersTests
         [Required] public string? Present { get; set; }
         [Required] public Inner? Missing { get; set; }
         [GuiColor("#FF0000")] public int Tinted { get; set; }
+        [GuiColor(nameof(DynamicColor))] public int DynamicTint { get; set; }
+        Color DynamicColor() => Color.FromArgb(255, 0, 255, 0);
         [HideLabel] public int Unlabelled { get; set; }
         [TextArea] public string Notes { get; set; } = "";
         [TextArea()] public string Long { get; set; } = "";

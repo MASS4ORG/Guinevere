@@ -2,26 +2,60 @@ using System.Collections.Concurrent;
 
 namespace Autoformers;
 
-/// <summary>Resolves attribute conditions to boolean instance accessors once per owner type and member name.</summary>
+/// <summary>Resolves condition member accessors once per owner type and member name.</summary>
 static class ConditionResolver
 {
-    sealed record Resolution(Func<object, bool>? Read, Exception? Failure);
+    sealed record Resolution(Func<object, object?>? Read, Type? ValueType, Exception? Failure);
 
     static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, Resolution>> Cache = new();
 
-    public static bool TryBind(Type ownerType, string memberName, out Func<object, bool> read, out Exception? failure)
+    public static bool TryBind(Type ownerType, string memberName, bool hasExpectedValue, object? expectedValue,
+        out Func<object, bool> read, out Exception? failure)
     {
         var cache = Cache.GetValue(ownerType, static _ => new ConcurrentDictionary<string, Resolution>());
         var resolution = cache.GetOrAdd(memberName, name => Resolve(ownerType, name));
-        read = resolution.Read ?? (static _ => false);
+        read = static _ => false;
         failure = resolution.Failure;
-        return resolution.Read is not null;
+        if (resolution.Read is null)
+        {
+            return false;
+        }
+
+        failure = BindingFailure(ownerType, memberName, resolution.ValueType!, hasExpectedValue, expectedValue);
+        if (failure is not null)
+        {
+            return false;
+        }
+
+        read = owner => Matches(resolution.Read(owner), hasExpectedValue, expectedValue);
+        return true;
     }
+
+    static Exception? BindingFailure(Type ownerType, string memberName, Type type, bool hasExpectedValue,
+        object? expectedValue)
+    {
+        if (!hasExpectedValue && type.IsValueType && type != typeof(bool) && Nullable.GetUnderlyingType(type) is null)
+        {
+            return new InvalidOperationException($"Condition '{memberName}' on '{ownerType}' must name a bool "
+                + "or reference member, or supply a comparison value.");
+        }
+
+        if (hasExpectedValue && expectedValue is not null && !type.IsInstanceOfType(expectedValue))
+        {
+            return new InvalidOperationException($"Condition '{memberName}' on '{ownerType}' cannot compare "
+                + $"'{type}' with '{expectedValue.GetType()}'.");
+        }
+
+        return null;
+    }
+
+    static bool Matches(object? value, bool hasExpectedValue, object? expectedValue) =>
+        hasExpectedValue ? Equals(value, expectedValue) : value is bool result ? result : value is not null;
 
     static Resolution Resolve(Type ownerType, string memberName)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-            | BindingFlags.FlattenHierarchy;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
         var named = new List<MemberInfo>();
         for (var current = ownerType; current is not null; current = current.BaseType)
         {
@@ -29,24 +63,25 @@ static class ConditionResolver
         }
         var candidates = named.Select(member => member switch
         {
-            FieldInfo { FieldType: var type, IsStatic: false } field when type == typeof(bool) =>
-                new Func<object, bool>(owner => field.GetValue(owner) is true),
-            PropertyInfo { PropertyType: var type, GetMethod: { IsStatic: false } getter } property
-                when type == typeof(bool) && property.GetIndexParameters().Length == 0 =>
-                new Func<object, bool>(owner => property.GetValue(owner) is true),
-            MethodInfo { ReturnType: var type, IsStatic: false, IsGenericMethodDefinition: false } method
-                when type == typeof(bool) && method.GetParameters().Length == 0 =>
-                new Func<object, bool>(owner => method.Invoke(owner, null) is true),
+            FieldInfo field =>
+                new Resolution(owner => field.GetValue(owner), field.FieldType, null),
+            PropertyInfo { GetMethod: not null } property when property.GetIndexParameters().Length == 0 =>
+                new Resolution(owner => property.GetValue(owner), property.PropertyType, null),
+            MethodInfo { IsGenericMethodDefinition: false } method
+                when method.ReturnType != typeof(void) && method.GetParameters().Length == 0 =>
+                new Resolution(owner => method.Invoke(owner, null), method.ReturnType, null),
             _ => null,
-        }).OfType<Func<object, bool>>().ToArray();
+        }).OfType<Resolution>().ToArray();
 
         if (candidates.Length == 1)
         {
-            return new Resolution(candidates[0], null);
+            return candidates[0];
         }
 
-        var reason = candidates.Length > 1 ? "is ambiguous" : "must name a bool field, bool property, or parameterless bool method";
-        return new Resolution(null, new InvalidOperationException(
+        var reason = candidates.Length > 1
+            ? "is ambiguous"
+            : "must name a field, property, or parameterless value-returning method";
+        return new Resolution(null, null, new InvalidOperationException(
             $"Condition '{memberName}' on '{ownerType}' {reason}."));
     }
 }

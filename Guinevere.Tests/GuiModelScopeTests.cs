@@ -42,9 +42,34 @@ public sealed class GuiModelScopeTests
         scope.Dispose();
         collection.Add(2);
 
-        Assert.Equal(1, redraws);
+        Assert.Equal(3, redraws);
         Assert.Equal(GuiModelScopeEventKind.StateUpdated, events[1].Kind);
         Assert.Same(collection, events[1].Source);
+    }
+
+    [Fact]
+    public void ObservesOtherPropertyChangesOnObservableCollections()
+    {
+        var collection = new NamedCollection();
+        var redraws = 0;
+        using var scope = new GuiModelScope([collection], () => redraws++);
+
+        collection.Rename();
+        Assert.Equal(1, redraws);
+        scope.Dispose();
+        collection.Rename();
+        Assert.Equal(1, redraws);
+    }
+
+    [Fact]
+    public void ObservesCollectionPropertyChangesWithoutCollectionChangeEvents()
+    {
+        var collection = new NamedCollection();
+        var redraws = 0;
+        using var scope = new GuiModelScope([collection], () => redraws++);
+
+        collection.NotifyCountChanged();
+        Assert.Equal(1, redraws);
     }
 
     [Fact]
@@ -111,6 +136,12 @@ public sealed class GuiModelScopeTests
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
             }
         }
+    }
+
+    sealed class NamedCollection : ObservableCollection<int>
+    {
+        public void Rename() => OnPropertyChanged(new PropertyChangedEventArgs("Name"));
+        public void NotifyCountChanged() => OnPropertyChanged(new PropertyChangedEventArgs("Count"));
     }
 
     sealed class EqualModel : INotifyPropertyChanged

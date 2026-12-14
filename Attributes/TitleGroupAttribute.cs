@@ -2,7 +2,7 @@ namespace MASS4.Attributes;
 
 /// <summary>Places a member in a named titled region.</summary>
 [PublicAPI]
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true)]
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = true)]
 public sealed class TitleGroupAttribute(string name) : Attribute
 {
     /// <summary>The heading text or a member reference prefixed with <c>$</c>.</summary>

@@ -9,6 +9,7 @@ sealed class ValueDropdownDrawer : IPropertyDrawer
     public void Draw(Gui gui, FormField field, string id, FormRenderContext context)
     {
         FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
+            inlineField: field, context: context,
             suffix: field.Attribute<SuffixLabelAttribute>()?.Text);
     }
 

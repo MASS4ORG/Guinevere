@@ -10,8 +10,13 @@ public static class FormRenderer
 
     static readonly ConditionalWeakTable<Type, SummaryMetadata> SummaryMetadataByType = [];
 
-    /// <summary>The context used when a caller passes none. Its fold state is shared by every such caller.</summary>
-    static readonly FormRenderContext Fallback = new();
+    /// <summary>
+    /// The context for callers that pass none: one per GUI, so fold and tab state persists across its frames
+    /// and never leaks into another GUI.
+    /// </summary>
+    static readonly ConditionalWeakTable<Gui, FormRenderContext> Fallbacks = [];
+
+    static FormRenderContext FallbackFor(Gui gui) => Fallbacks.GetValue(gui, static _ => new FormRenderContext());
 
     /// <summary>
     /// Draws every section of a model: a heading (with the section's enabled switch, if any), its body fields and
@@ -28,7 +33,7 @@ public static class FormRenderer
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(model);
-        context ??= Fallback;
+        context ??= FallbackFor(gui);
         context.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
 
@@ -53,9 +58,11 @@ public static class FormRenderer
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(field);
-        var resolved = context ?? Fallback;
+        var resolved = context ?? FallbackFor(gui);
         resolved.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
+
+        ResolveLabel(gui, field, id, resolved);
 
         if (!resolved.IsVisible(id, field, gui.Pass))
         {
@@ -63,6 +70,16 @@ public static class FormRenderer
         }
 
         Decorate(gui, field, id, resolved, () => DrawProperty(gui, field, id, resolved));
+    }
+
+    static void ResolveLabel(Gui gui, FormField field, string id, FormRenderContext context)
+    {
+        if (field.Attribute<LabelTextAttribute>() is not { } attribute)
+        {
+            return;
+        }
+        var text = context.Presented($"{id}/label", gui.Pass, () => PresentationMember.Text(field, attribute.Text));
+        field.Label = attribute.NicifyText ? Autoformers.FormField.Humanize(text) : text;
     }
 
     /// <summary>Draws only a field's editor, for a caller that lays out the label itself.</summary>
@@ -78,7 +95,7 @@ public static class FormRenderer
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(field);
-        var resolved = context ?? Fallback;
+        var resolved = context ?? FallbackFor(gui);
         resolved.TrackPass(gui.Pass);
         id ??= gui.AutomaticId(filePath, lineNumber);
 
@@ -163,9 +180,12 @@ public static class FormRenderer
             }
             FormGroups.DrawAttributeGroup(gui, group.Name, groupId, group.Kind,
                 group.Expanded, members, context,
-                () => DrawLayout(gui, group.Items, members, groupId, context));
+                () => DrawLayout(gui, group.Items, members, groupId, context), HasActions(group.Items), group.Style);
         }
     }
+
+    static bool HasActions(IReadOnlyList<FormLayoutItem> items) => items.Any(static item => item.Button is not null
+        || item.Group is { } group && HasActions(group.Items));
 
     static void DrawAction(Gui gui, Button button, string id, FormRenderContext context)
     {
@@ -216,21 +236,9 @@ public static class FormRenderer
     /// <summary>Wraps <paramref name="inner"/> in the decorators registered for the field's attributes.</summary>
     static void Decorate(Gui gui, FormField field, string id, FormRenderContext context, Action inner)
     {
-        if (field.Metadata?.Attributes is not { Count: > 0 } attributes)
-        {
-            inner();
-            return;
-        }
-
+        var attributes = field.Metadata?.Attributes ?? [];
         var firstValidation = attributes.OfType<ValidateInputAttribute>().FirstOrDefault();
-        var chain = attributes
-            .Select((attribute, index) => (attribute, index, drawer: context.Drawers.AttributeDrawer(attribute.GetType())))
-            .Where(entry => entry.attribute is not ValidateInputAttribute
-                || ReferenceEquals(entry.attribute, firstValidation))
-            .Where(entry => entry.drawer is not null)
-            .OrderBy(entry => entry.drawer!.Order)
-            .ThenBy(entry => entry.index)
-            .ToArray();
+        var chain = DecoratorChain(attributes, firstValidation, context);
 
         var next = inner;
         for (var i = chain.Length - 1; i >= 0; i--)
@@ -240,7 +248,28 @@ public static class FormRenderer
             next = () => drawer!.Draw(gui, field, attribute, id, context, continuation);
         }
 
-        next();
+        if (firstValidation is null && context.ValidationResults(id, field, gui.Pass).Count > 0)
+        {
+            ValidateInputDrawer.DrawResults(gui, field, id, context, next);
+        }
+        else
+        {
+            next();
+        }
+    }
+
+    static (Attribute attribute, int index, IAttributeDrawer? drawer)[] DecoratorChain(
+        IReadOnlyList<Attribute> attributes, ValidateInputAttribute? firstValidation, FormRenderContext context)
+    {
+        var chain = attributes
+            .Select((attribute, index) => (attribute, index, drawer: context.Drawers.AttributeDrawer(attribute.GetType())))
+            .Where(entry => entry.attribute is not ValidateInputAttribute
+                || ReferenceEquals(entry.attribute, firstValidation))
+            .Where(entry => entry.drawer is not null)
+            .OrderBy(entry => entry.drawer!.Order)
+            .ThenBy(entry => entry.index)
+            .ToArray();
+        return chain;
     }
 
     /// <summary>
@@ -264,8 +293,18 @@ public static class FormRenderer
     }
 
     /// <summary>Draws a collection entry like <see cref="FormField"/>, optionally without its label.</summary>
-    internal static void FormEntry(Gui gui, FormField field, string id, FormRenderContext context, bool hideLabel) =>
-        Decorate(gui, field, id, context, () => DrawProperty(gui, field, id, context, hideLabel));
+    internal static void FormEntry(Gui gui, FormField field, string id, FormRenderContext context, bool hideLabel)
+    {
+        void Draw() => Decorate(gui, field, id, context, () => DrawProperty(gui, field, id, context, hideLabel));
+        if (field.CollectionPathAttribute is { } attribute)
+        {
+            PathDrawer.Instance.Draw(gui, field, attribute, id, context, Draw);
+        }
+        else
+        {
+            Draw();
+        }
+    }
 
     /// <summary>The type drawer when the field is writable, else the first matching predicate drawer.</summary>
     static IPropertyDrawer? RegisteredDrawer(FormField field, FormDrawers drawers, bool readOnly) =>
@@ -278,9 +317,18 @@ public static class FormRenderer
     /// <summary>Draws a collection or an inlined nested object; false when the field is neither.</summary>
     static bool TryDrawGroup(Gui gui, FormField field, string id, FormRenderContext context, bool readOnly)
     {
-        if (CollectionField.TryCreate(field, readOnly) is { } collection)
+        var listSettings = field.Attribute<ListDrawerSettingsAttribute>();
+        if (CollectionField.TryCreate(field, readOnly || listSettings?.IsReadOnly == true) is { } collection)
         {
             FormGroups.DrawCollection(gui, field, collection, id, context);
+        }
+        else if (field.HasTypeFilter)
+        {
+            TypeFilterDrawer.Draw(gui, field, id, context);
+            if (Inline(field, context) is { } target)
+            {
+                FormGroups.DrawNested(gui, field, target, id, context);
+            }
         }
         else if (Inline(field, context) is { } target)
         {
@@ -302,7 +350,9 @@ public static class FormRenderer
             var drawn = drawer.DrawValue(gui, field, id, context);
             if (drawn)
             {
-                FormControls.DrawSuffix(gui, id, field.Attribute<SuffixLabelAttribute>()?.Text);
+                FormControls.DrawInlineButtons(gui, field, id, context);
+                FormControls.DrawSuffix(gui, id, FormControls.PresentedSuffix(gui, field, id, context),
+                    field.Attribute<SuffixLabelAttribute>()?.Overlay == true);
             }
 
             return drawn;

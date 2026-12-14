@@ -11,43 +11,46 @@ Use `using MASS4.Attributes;`. Presentation is implemented by [Autoformers.Excal
 | Attribute | Purpose |
 |---|---|
 | `[Show]`, `[Hide]` | Include a nonpublic field/property or exclude a member from the form. |
-| `[ShowIf(nameof(Member))]`, `[HideIf(nameof(Member))]` | Show or hide a member when a bool field, property or parameterless bool method on the same object returns true. |
-| `[EnableIf(nameof(Member))]`, `[DisableIf(nameof(Member))]` | Allow or disable edits when a bool field, property or parameterless bool method on the same object returns true. |
+| `[ShowIf(nameof(Member))]`, `[HideIf(nameof(Member))]` | Show or hide a member when a named bool or reference field, property or parameterless method is true or non-null. Supply a second argument to compare with a specific value. |
+| `[EnableIf(nameof(Member))]`, `[DisableIf(nameof(Member))]` | Allow or disable edits using the same condition and optional value comparison. |
 | `[SetOrder(priority)]` | Order members; lower priorities appear first. |
 | `[ReadOnly]` | Display a member without allowing edits. |
 | `[Range(min, max)]` | Constrain the numeric editor. |
 | `[MinValue(minimum)]` | Clamp writes to an inclusive minimum for numeric fields; integer fields round fractional minima up. If the effective minimum and `[Range]` leave no representable value, or the minimum exceeds the field type, the field fails closed and reports a validation failure. |
+| `[MaxValue(maximum)]` | Clamp numeric writes to an inclusive maximum. Integer fields round fractional maxima down. `MinValue` and `MaxValue` also apply to each component of `Vector2`, `Vector3` and `Vector4`. |
 | `[Required]`, `[Required("Message")]` | Display a missing-value message without blocking writes. |
-| `[ValidateInput(nameof(IsValid), "Message")]` | Display localized feedback while a named bool field/property, parameterless method or one-parameter method receiving the current value returns false. It never blocks writes; lookup/signature and invocation failures show diagnostics and go to the form failure reporter. |
-| `[OnValueChanged(nameof(OnChanged))]` | Invoke a parameterless instance method after a successful value change. |
+| `[ValidateInput(nameof(IsValid), "Message")]` | Display localized feedback while a named bool field/property, parameterless method or one-parameter method receiving the current value returns false. Validation is informational by default; form options can reject invalid values. Lookup, signature and invocation failures go to the form failure reporter. |
+| `[OnValueChanged(nameof(OnChanged))]` | Invoke an instance method after a successful value change. The callback accepts no arguments or the old and new values. |
+| `[OnCollectionChanged(nameof(OnChanged))]` | Invoke an instance method after a collection edit. Pass two method names to receive callbacks before and after the edit. A callback can accept a `CollectionChange` and the collection, the change alone, or no arguments. |
 | `[Title("Heading", "Subtitle")]` | Add a heading above a field. |
-| `[FoldoutGroup("Name")]`, `[BoxGroup("Name")]` | Collect members with the same group name under a collapsible heading or inside a titled box. Apply multiple group attributes to nest a member in ordered groups. |
-| `[TabGroup("Set/Tab")]` | Assign a member to a named tab. The renderer keeps one selected tab per set in its render context. |
+| `[FoldoutGroup("Name")]`, `[BoxGroup("Name")]` | Collect members with the same group name under a collapsible heading or inside a titled box; `showLabel: false` hides a box title and `centerLabel: true` centers it. Unnamed `[BoxGroup]` members share one box. Apply multiple group attributes to nest a member in ordered groups. |
+| `[TabGroup("Tab")]`, `[TabGroup("Set", "Tab")]` | Assign a member to a tab in the default or a named set. `[TabGroup("Set/Tab")]` also names a set and tab. The renderer keeps one selected tab per set in its render context. |
 | `[HorizontalGroup("Name")]`, `[VerticalGroup("Name")]`, `[ColumnGroup("Name")]` | Place members in ordered horizontal, vertical or column layout groups. |
 | `[TitleGroup("Name")]`, `[ToggleGroup("BooleanMember")]`, `[ButtonGroup("Name")]` | Place members in titled, boolean-controlled or action-styled groups. Toggle controllers must be bool fields or properties on the same object. |
 | `[InfoBox("Message", InfoBoxType.Warning)]` | Show a localized info, warning or error callout above a field. |
-| `[PropertySpace(before, after)]` | Add vertical space before or after a field. Both values are nonnegative pixel distances. |
+| `[PropertySpace(before, after)]` | Adjust vertical space before or after a field in pixels. Negative values reduce the surrounding space. |
 | `[Indent(amount)]` | Indent a field row by the supplied pixel amount. |
 | `[Decorator("Text")]` | Show localized helper text above a field. |
 | `[Delayed]` | Mark a text editor for commit-on-confirm behavior. |
-| `[MinMaxSlider(min, max)]` | Present a bounded numeric interval with slider controls. |
+| `[MinMaxSlider(min, max)]` | Present a bounded `NumericRange<T>` or `Vector2` interval with slider controls. Optional fields edit each endpoint. |
 | `[Tooltip("Help")]` | Add hover help. |
 | `[LabelText("Label")]` | Override a field or property's display label. |
 | `[SuffixLabel("unit")]` | Show a short unit or qualifier after a value. |
 | `[ProgressBar(min, max)]` | Show a numeric value as a bar scaled between the supplied bounds. |
 | `[HideLabel]` | Give the editor the full row width. |
-| `[GuiColor("#RRGGBB")]` | Tint the controls and nested content; float channel constructors are also available. |
-| `[Button]`, `[ButtonGroup("Name")]` | Expose a public method as a form action and optionally place it in a named action group. |
+| `[GuiColor("#RRGGBB")]` | Tint controls and nested content. Named colors, RGB/RGBA values, float channels and named color members are also supported. |
+| `[Button]`, `[ButtonGroup("Name")]` | Expose a public or nonpublic method as a form action and optionally place it in an action group. `[ButtonGroup]` also exposes the method and uses the default group. |
+| `[InlineButton(nameof(Action), "Label")]` | Place an action beside a field, with an optional icon. Parameterless instance methods can be public or nonpublic. |
 | `[TextArea(minLines, maxLines)]` | Edit text in a growing multiline box, then scroll. |
-| `[ListDrawerSettings(...)]` | Configure collection paging, drag reordering and index labels. |
+| `[ListDrawerSettings(...)]` | Configure collection paging, foldout, dragging, read-only state, add/remove controls, item counts and element labels. |
 | `[EnumLabel("Label")]` | Override an enum member's display name. |
 | `[EnumButtons]` | Display an enum field/property as one horizontal button group; flags toggle independently. |
 | `[EnumPaging]` | Add previous/next controls to the searchable enum dropdown. |
-| `[ValueDropdown(nameof(Options))]` | Populate a typed value dropdown from an owner method or property returning `IEnumerable<ValueOption<T>>`; the provider runs at each frame build and its compiled accessor is cached by owner type. |
-| `[TypeFilter(typeof(T))]` | Limit the runtime types shown as nested inline forms. |
+| `[ValueDropdown(nameof(Options))]` | Populate a typed value dropdown from a field, property or parameterless method returning `IEnumerable<T>`, `IEnumerable<ValueOption<T>>` or non-generic `IEnumerable`. The provider runs at each frame build and its compiled accessor is cached by owner type. On a list each element gets a dropdown; `IsUniqueList` and `ExcludeExistingValuesInList` set the duplicate policy. |
+| `[TypeFilter(typeof(T))]`, `[TypeFilter(nameof(Types))]` | Offer constructible runtime types from a fixed list or a named provider. The host can restrict inline rendering. |
 | `[InlineEditor(false)]` | Keep a reference field out of the nested inline form renderer. |
-| `[FilePath(".png", ".jpg")]` | Add a file picker filtered to the listed simple extensions; the path text remains editable. `[FilePath]` accepts any file. |
-| `[FolderPath]` | Add a folder picker beside an editable path. |
+| `[FilePath(".png", ".jpg")]` | Add a file picker filtered to the listed simple extensions; the path text remains editable. Configure parent folder, relative or absolute storage, slash style and optional existence validation. |
+| `[FolderPath]` | Add a folder picker beside an editable path with the same path options. |
 
 Enum fields use searchable dropdowns by default; `[Flags]` is the standard .NET attribute that enables multiple selection. Selecting zero clears a flag value, while paging replaces its full value. `[EnumButtons]` takes precedence over `[EnumPaging]` if both are present. Labels use member names unless overridden; enum aliases share one numeric choice. Enum member visibility, icons and obsolete diagnostics are not currently implemented. See the [enum examples](../Autoformers.Excalibur/README.md#enum-fields).
 

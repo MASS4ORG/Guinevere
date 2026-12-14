@@ -13,6 +13,7 @@ public sealed class FormRenderContext
     internal Dictionary<string, string> SelectedTabs { get; } = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> _tabPassSelections = new(StringComparer.Ordinal);
     readonly Dictionary<string, FieldPassState> _fieldPassStates = new(StringComparer.Ordinal);
+    readonly Dictionary<string, object?> _presented = new(StringComparer.Ordinal);
     readonly Dictionary<string, IReadOnlyList<FormValueOption>> _valueOptionSnapshots = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> _delayedText = new(StringComparer.Ordinal);
     Pass? _lastPass;
@@ -63,7 +64,7 @@ public sealed class FormRenderContext
         return _fieldPassStates.TryGetValue(id, out var state) ? state.Visible : field.IsVisible;
     }
 
-    internal IReadOnlyList<string> ValidationMessages(string id, FormField field, Pass pass)
+    internal IReadOnlyList<FormValidationResult> ValidationResults(string id, FormField field, Pass pass)
     {
         TrackPass(pass);
         if (pass == Pass.Pass1Build)
@@ -71,12 +72,30 @@ public sealed class FormRenderContext
             CapturePassOne(id, field);
         }
 
-        return _fieldPassStates.TryGetValue(id, out var state) ? state.ValidationMessages : [];
+        return _fieldPassStates.TryGetValue(id, out var state) ? state.ValidationResults : [];
+    }
+
+    internal bool RequiredMissing(string id, FormField field, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build)
+        {
+            CapturePassOne(id, field);
+        }
+
+        return _fieldPassStates.TryGetValue(id, out var state) && state.RequiredMissing;
     }
 
     internal bool IsReadOnly(string id, FormField field, Pass pass)
     {
         TrackPass(pass);
+        if (ToggleGroupValues.Any(entry => !entry.Value.Value
+            && id.StartsWith(entry.Key + "/", StringComparison.Ordinal)
+            && field.Name != entry.Value.Controller?.Name))
+        {
+            return true;
+        }
+
         if (pass == Pass.Pass1Build)
         {
             CapturePassOne(id, field);
@@ -91,12 +110,30 @@ public sealed class FormRenderContext
         if (pass == Pass.Pass1Build && _lastPass != pass)
         {
             _fieldPassStates.Clear();
+            _presented.Clear();
             _valueOptionSnapshots.Clear();
             _tabPassSelections.Clear();
             ToggleGroupValues.Clear();
         }
 
         _lastPass = pass;
+    }
+
+    internal bool PresentationCondition(string id, Pass pass, Func<bool> evaluate) => Presented(id, pass, evaluate);
+
+    /// <summary>
+    /// A presentation value read once per frame: the build pass evaluates it and the render pass reuses that result,
+    /// so anything that changes a node's shape is the same in both passes even if the owner changes between them.
+    /// </summary>
+    internal T Presented<T>(string key, Pass pass, Func<T> evaluate)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build && !_presented.ContainsKey(key))
+        {
+            _presented[key] = evaluate();
+        }
+
+        return _presented.TryGetValue(key, out var value) ? (T)value! : evaluate();
     }
 
     internal bool TabSelected(string id, string tab, Pass pass)
@@ -139,10 +176,13 @@ public sealed class FormRenderContext
         if (!_fieldPassStates.ContainsKey(id))
         {
             var visible = field.IsVisible;
-            _fieldPassStates[id] = new FieldPassState(visible, field.IsReadOnly,
-                visible ? field.ValidationMessages().ToArray() : []);
+            var validation = visible ? field.Validate() : Array.Empty<FormValidationResult>();
+            var results = validation.Where(static result => !result.IsRequired).ToArray();
+            _fieldPassStates[id] = new FieldPassState(visible, field.IsReadOnly, results,
+                validation.Any(static result => result.IsRequired));
         }
     }
 
-    readonly record struct FieldPassState(bool Visible, bool ReadOnly, IReadOnlyList<string> ValidationMessages);
+    readonly record struct FieldPassState(bool Visible, bool ReadOnly,
+        IReadOnlyList<FormValidationResult> ValidationResults, bool RequiredMissing);
 }

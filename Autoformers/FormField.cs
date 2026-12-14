@@ -20,6 +20,7 @@ public sealed partial class FormField
     readonly Action<object>? _mutationNotifier;
     readonly Action<object?, object?>? _valueChanged;
     readonly Action<object, CollectionChange>? _collectionChanged;
+    readonly Action<object, CollectionChange>? _collectionChanging;
     readonly bool _forcedReadOnly;
     Func<object, bool>? _visibilityCondition;
     Func<object, bool>? _enabledCondition;
@@ -40,6 +41,7 @@ public sealed partial class FormField
         Name = metadata.Member.Name;
         Label = metadata.Label;
         ValueType = metadata.ValueType;
+        BindInlineButtons(metadata, target, options);
         _minimum = metadata.GetAttribute<MinValueAttribute>();
         _minimumFailure = _minimum is null ? null : NumericMinimum.Incompatibility(ValueType, _minimum,
             metadata.GetAttribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null);
@@ -47,12 +49,7 @@ public sealed partial class FormField
         _required = metadata.GetAttribute<RequiredAttribute>();
         _maximumFailure = _maximum is null ? null : NumericMinimum.MaximumIncompatibility(ValueType, _maximum,
             metadata.GetAttribute<RangeAttribute>() is { } maximumRange ? (maximumRange.Min, maximumRange.Max) : null);
-        if (_minimum is not null && _maximum is not null && _maximum.Maximum < _minimum.Minimum
-            && _maximumFailure is null)
-        {
-            _maximumFailure = new InvalidOperationException(
-                $"MaxValue {_maximum.Maximum} is below MinValue {_minimum.Minimum}.");
-        }
+        _maximumFailure ??= BoundsOrderFailure(_minimum, _maximum);
         if (_minimumFailure is { } minimumFailure)
         {
             options.Report(FormFailureKind.Validation, target, Name, minimumFailure);
@@ -73,12 +70,91 @@ public sealed partial class FormField
         };
         _valueChanged = BindValueChanged(metadata, target, options);
         _collectionChanged = BindCollectionChanged(metadata, target, options);
+        _collectionChanging = BindCollectionChanged(metadata, target, options, before: true);
 
         _write = value => MemberWriter.TrySet(metadata, target, value, options, _valueChanged);
 
         BindValueDropdown(metadata, target, options);
-
+        _typeProvider = BindTypeProvider(metadata, target, options);
         BindConditions(metadata, target, options);
+        BindPathValidation(metadata, target, options);
+    }
+
+    static Exception? BoundsOrderFailure(MinValueAttribute? minimum, MaxValueAttribute? maximum) =>
+        minimum is not null && maximum is not null && maximum.Maximum < minimum.Minimum
+            ? new InvalidOperationException($"MaxValue {maximum.Maximum} is below MinValue {minimum.Minimum}.")
+            : null;
+
+    static Func<object, IEnumerable<Type>>? BindTypeProvider(MemberMetadata metadata, object target, FormOptions options)
+    {
+        if (metadata.GetAttribute<TypeFilterAttribute>()?.ProviderName is { } typeProviderName)
+        {
+            if (TypeFilterResolver.TryBind(target.GetType(), typeProviderName, out var provider,
+                    out var providerFailure))
+            {
+                return provider;
+            }
+            else
+            {
+                options.Report(FormFailureKind.Read, target, typeProviderName, providerFailure!);
+            }
+        }
+        return null;
+    }
+
+    void BindPathValidation(MemberMetadata metadata, object target, FormOptions options)
+    {
+        BindPathValidation(metadata.GetAttribute<FilePathAttribute>(), metadata.GetAttribute<FolderPathAttribute>());
+    }
+
+    internal void BindPathValidation(FilePathAttribute? file, FolderPathAttribute? folder)
+    {
+        var target = Target;
+        var options = Options;
+        if (!RequiresExistingPath(file, folder))
+        {
+            return;
+        }
+
+        var parent = file?.ParentFolder ?? folder?.ParentFolder;
+        var isFolder = folder?.RequireExistingPath == true;
+        AddValidator((_, value) => ExistingPath(value, target, parent, isFolder, options),
+            $"{Label} must exist", "RequireExistingPath", ValidationSeverity.Error);
+    }
+
+    static bool RequiresExistingPath(FilePathAttribute? file, FolderPathAttribute? folder) =>
+        file?.RequireExistingPath == true || folder?.RequireExistingPath == true;
+
+    static bool ExistingPath(object? value, object target, string? parent, bool isFolder, FormOptions options)
+    {
+        if (value is not string { Length: > 0 } path)
+        {
+            return false;
+        }
+        var current = ResolvePathParent(target, parent) ?? Environment.CurrentDirectory;
+        var candidate = Path.IsPathRooted(path) ? path : Path.Combine(current, path);
+        return options.PathExists?.Invoke(candidate, isFolder)
+            ?? (isFolder ? Directory.Exists(candidate) : File.Exists(candidate));
+    }
+
+    static string? ResolvePathParent(object target, string? parent)
+    {
+        if (string.IsNullOrWhiteSpace(parent))
+        {
+            return null;
+        }
+        if (parent[0] != '$')
+        {
+            return parent;
+        }
+        var member = target.GetType().GetMember(parent[1..], BindingFlags.Instance | BindingFlags.Public
+            | BindingFlags.NonPublic).FirstOrDefault(static item => item is FieldInfo or PropertyInfo);
+        return member switch
+        {
+            FieldInfo field => field.GetValue(target) as string,
+            PropertyInfo property when property.GetIndexParameters().Length == 0 => property.GetValue(target) as string,
+            _ => null,
+        };
     }
 
     Action<object?, object?>? BindValueChanged(MemberMetadata metadata, object target, FormOptions options)
@@ -99,19 +175,24 @@ public sealed partial class FormField
     }
 
     Action<object, CollectionChange>? BindCollectionChanged(MemberMetadata metadata, object target,
-        FormOptions options)
+        FormOptions options, bool before = false)
     {
         if (metadata.GetAttribute<OnCollectionChangedAttribute>() is not { } attribute)
         {
             return null;
         }
 
-        if (CallbackResolver.TryBindCollection(target.GetType(), attribute.MethodName, out var callback,
+        var name = before ? attribute.Before : attribute.MethodName;
+        if (name is null)
+        {
+            return null;
+        }
+        if (CallbackResolver.TryBindCollection(target.GetType(), ValueType, name, out var callback,
                 out var failure))
         {
             return (owner, change) =>
             {
-                try { callback(owner, change); }
+                try { callback(owner, change, GetValue()); }
                 catch (Exception ex) { options.Report(FormFailureKind.Callback, target, Name, ex); }
             };
         }
@@ -152,13 +233,18 @@ public sealed partial class FormField
     /// <summary>For a list element, its index in <see cref="CollectionMember"/>; otherwise -1.</summary>
     public int CollectionIndex { get; init; } = -1;
 
+    /// <summary>Why this field refuses a value before any write, or null; a list element uses it to stay unique.</summary>
+    internal Func<object?, string?>? Refusal { get; init; }
+
     internal Action<object?>? StageWriter { get; set; }
+
+    internal Attribute? CollectionPathAttribute { get; set; }
 
     /// <summary>The policy this field was built under; entries of a collection inherit their owner's.</summary>
     public FormOptions Options { get; internal init; } = FormOptions.Default;
 
     /// <summary>The display label from metadata or the field name.</summary>
-    public string Label { get; }
+    public string Label { get; internal set; }
 
     /// <summary>The type the value holds, which selects the drawer.</summary>
     public Type ValueType { get; }
@@ -455,6 +541,8 @@ public sealed partial class FormField
 
     internal void NotifyCollectionChanged(CollectionChange change) => _collectionChanged?.Invoke(Target, change);
 
+    internal void NotifyCollectionChanging(CollectionChange change) => _collectionChanging?.Invoke(Target, change);
+
     /// <summary>Whether the value refuses writes, from <c>[ReadOnly]</c>, a missing setter or a read-only form.</summary>
     public bool IsReadOnly => IsLocallyReadOnly() || IsDisabledByCondition() || HasReadOnlySource();
 
@@ -535,7 +623,8 @@ public sealed partial class FormField
     {
         foreach (var attribute in metadata.GetAttributes<ConditionAttribute>())
         {
-            if (!ConditionResolver.TryBind(target.GetType(), attribute.MemberName, out var read, out var failure))
+            if (!ConditionResolver.TryBind(target.GetType(), attribute.MemberName, attribute.HasExpectedValue,
+                    attribute.ExpectedValue, out var read, out var failure))
             {
                 options.Report(FormFailureKind.Condition, target, metadata.Member.Name, failure!);
                 AddInvalidCondition(attribute);
@@ -617,7 +706,7 @@ public sealed partial class FormField
     }
 
     internal IReadOnlyList<string> ValidationMessages() => Validate()
-        .Where(static result => result.Validator != "Required")
+        .Where(static result => !result.IsRequired)
         .Select(static result => result.Message)
         .Distinct(StringComparer.Ordinal).ToArray();
 
@@ -653,7 +742,8 @@ public sealed partial class FormField
         if (_required is not null && IsRequiredMissing(value))
         {
             results.Add(new FormValidationResult(Target, Name, "Required", ValidationSeverity.Error,
-                _required.Message ?? $"{Label} is required"));
+                _required.Message ?? $"{Label} is required")
+            { IsRequired = true });
         }
     }
 

@@ -56,6 +56,7 @@ public sealed partial class FormField
         return new FormField(first, first.GetValue, value => WriteAll(all, value), first.ValueType, first.Label, readOnly: false)
         {
             _sources = Array.AsReadOnly(all),
+            _inlineButtons = CombineInlineButtons(all),
         };
     }
 
@@ -72,6 +73,16 @@ public sealed partial class FormField
 
     static bool WriteAll(IReadOnlyList<FormField> fields, object? value)
     {
+        // A refusal by any owner stops the whole write, so no owner changes when another one refuses.
+        foreach (var field in fields)
+        {
+            if (!Equals(field.GetValue(), value) && field.Refusal?.Invoke(value) is { } reason)
+            {
+                field.Options.Report(FormFailureKind.Write, field.Target, field.Name, new InvalidOperationException(reason));
+                return false;
+            }
+        }
+
         var success = true;
         var changed = false;
         foreach (var field in fields)

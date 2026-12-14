@@ -44,6 +44,18 @@ public sealed class CollectionChangeTests
     }
 
     [Fact]
+    public void BeforeAndAfterCallbacksObserveTheCollectionAtEachStage()
+    {
+        var target = new BeforeAfterOwner();
+        var field = FormField.ForMember(typeof(BeforeAfterOwner).GetProperty(nameof(BeforeAfterOwner.Values))!, target);
+        var collection = CollectionField.TryCreate(field)!;
+
+        Assert.True(collection.Add());
+
+        Assert.Equal([0, 1], target.Counts);
+    }
+
+    [Fact]
     public void ReadOnlyAndFailedMutationsDoNotNotify()
     {
         var readOnly = new Owner { Values = [1] };
@@ -79,5 +91,13 @@ public sealed class CollectionChangeTests
         public int[] Values { get; set; } = [];
         public List<CollectionChange> Changes { get; } = [];
         void OnChanged(CollectionChange change) => Changes.Add(change);
+    }
+
+    sealed class BeforeAfterOwner
+    {
+        [OnCollectionChanged(nameof(Before), nameof(After))] public List<int> Values { get; set; } = [];
+        public List<int> Counts { get; } = [];
+        void Before(CollectionChange change, List<int> values) => Counts.Add(values.Count);
+        void After(CollectionChange change, object values) => Counts.Add(((List<int>)values).Count);
     }
 }

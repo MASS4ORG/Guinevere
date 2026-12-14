@@ -21,7 +21,7 @@ public class InfoBoxDrawerTests
         var info = new InfoBoxAttribute("Saved locally");
         var context = new FormRenderContext { Translate = static text => $"localized:{text}" };
 
-        Assert.Equal("localized:Saved locally", InfoBoxDrawer.Message(info, context));
+        Assert.Equal("localized:Saved locally", InfoBoxDrawer.Message(info.Message, context));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class InfoBoxDrawerTests
     {
         var info = new InfoBoxAttribute("Check this value");
 
-        Assert.Equal(info.Message, InfoBoxDrawer.Message(info, new FormRenderContext()));
+        Assert.Equal(info.Message, InfoBoxDrawer.Message(info.Message, new FormRenderContext()));
     }
 
     [Fact]

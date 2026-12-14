@@ -35,6 +35,44 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void GroupPathsJoinDeclaredAncestorsForFieldsAndActions()
+    {
+        var layout = FormBuilder.Build(new PathGroups()).Sections[0].Layout;
+        var outer = Assert.Single(layout).Group!;
+        var left = Assert.Single(outer.Items, static item => item.Group?.Name == "Left").Group!;
+        var box = Assert.Single(left.Items).Group!;
+        var right = Assert.Single(outer.Items, static item => item.Group?.Name == "Right").Group!;
+
+        Assert.Equal((FormGroupKind.Horizontal, "Split"), (outer.Kind, outer.Name));
+        Assert.Equal((FormGroupKind.Vertical, "Left"), (left.Kind, left.Name));
+        Assert.Equal("Field", Assert.Single(box.Items).Field!.Name);
+        Assert.Equal((FormGroupKind.Vertical, "Right"), (right.Kind, right.Name));
+        var actionGroup = Assert.Single(right.Items).Group!;
+        Assert.Equal((FormGroupKind.Button, "Actions"), (actionGroup.Kind, actionGroup.Name));
+        Assert.Equal("Run", Assert.Single(actionGroup.Items).Button!.Identity);
+    }
+
+    [Fact]
+    public void GroupWithOnlyAnActionIsVisible()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var settings = new ActionOnlySettings();
+        var context = new FormRenderContext();
+        harness.Frame(gui => gui.Form(FormBuilder.Build(settings), "actions", context));
+
+        Assert.NotNull(Find(harness.Gui, "actions/s0/group0/bRun"));
+    }
+
+    [Fact]
+    public void UnnamedButtonGroupsShareTheDefaultGroup()
+    {
+        var group = Assert.Single(FormBuilder.Build(new DefaultButtonGroups()).Sections[0].Layout).Group!;
+
+        Assert.Equal(FormGroupKind.Button, group.Kind);
+        Assert.Equal(2, group.Items.Count);
+    }
+
+    [Fact]
     public void DisplayFieldsWithoutMetadataRemainAtTheLayoutRoot()
     {
         var target = new object();
@@ -56,6 +94,164 @@ public class FormGroupsTests
         var first = Find(harness.Gui, "horizontal/s0/group0/f0")!.Rect;
         var second = Find(harness.Gui, "horizontal/s0/group0/f1")!.Rect;
         Assert.True(second.X >= first.X + first.W);
+    }
+
+    [Fact]
+    public void UnnamedBoxAndHorizontalMembersEachShareOneGroup()
+    {
+        var layout = FormBuilder.Build(new UnnamedGroups()).Sections[0].Layout;
+        var box = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Box).Group!;
+        var row = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Horizontal).Group!;
+
+        Assert.Equal(["A", "B"], box.Items.Select(static item => item.Field!.Name));
+        Assert.Equal(["C", "D"], row.Items.Select(static item => item.Field!.Name));
+    }
+
+    [Fact]
+    public void UnnamedBoxButtonsShareOneGroup()
+    {
+        var group = Assert.Single(FormBuilder.Build(new UnnamedBoxButtons()).Sections[0].Layout).Group!;
+
+        Assert.Equal(FormGroupKind.Box, group.Kind);
+        Assert.Equal(2, group.Items.Count);
+    }
+
+    [Fact]
+    public void UnnamedHorizontalMembersRenderSideBySideInOneRow()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new UnnamedGroups()), "unnamed", new FormRenderContext()));
+
+        var first = Find(harness.Gui, "unnamed/s0/group2/f0")!.Rect;
+        var second = Find(harness.Gui, "unnamed/s0/group2/f1")!.Rect;
+        Assert.Null(Find(harness.Gui, "unnamed/s0/group3/group"));
+        Assert.True(second.X >= first.X + first.W);
+    }
+
+    [Fact]
+    public void HorizontalGroupIsUnframedWithoutHeadingOrDefaultGap()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalSettings()), "row", new FormRenderContext()));
+
+        var group = Find(harness.Gui, "row/s0/group0/group")!.Rect;
+        var first = Find(harness.Gui, "row/s0/group0/f0")!.Rect;
+        var second = Find(harness.Gui, "row/s0/group0/f1")!.Rect;
+        Assert.Null(Find(harness.Gui, "row/s0/group0/head"));
+        Assert.Equal(group.X, first.X, 0.5f);
+        Assert.Equal(first.X + first.W, second.X, 0.5f);
+    }
+
+    [Fact]
+    public void HorizontalGroupHasNoGapOrTitleByDefault()
+    {
+        var group = Assert.Single(FormBuilder.Build(new HorizontalSettings()).Sections[0].Layout).Group!;
+
+        Assert.Equal(0f, group.Style.Gap);
+        Assert.Null(group.Style.Title);
+    }
+
+    [Fact]
+    public void HorizontalGroupTitleIsItsOnlyHeading()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new TitledRow()), "titled", new FormRenderContext()));
+
+        Assert.NotNull(Find(harness.Gui, "titled/s0/group0/head"));
+        Assert.NotNull(Find(harness.Gui, "titled/s0/group0/f0"));
+    }
+
+    [Fact]
+    public void HorizontalGroupLimitOptionsReachItsLayoutStyle()
+    {
+        var items = FormBuilder.Build(new HorizontalLimits()).Sections[0].Layout;
+        var row = items[0].Group!.Style;
+        var capped = items[1].Group!.Style;
+        var floored = items[2].Group!.Style;
+
+        Assert.Equal((140f, 12f, 0.1f), (row.LabelWidth, row.PaddingLeft, row.PaddingRight));
+        Assert.Equal(300f, capped.MaxWidth);
+        Assert.Equal((50f, 300f), (floored.Width, floored.MinWidth));
+    }
+
+    [Fact]
+    public void HorizontalGroupLimitOptionsDefaultToUnset()
+    {
+        var style = Assert.Single(FormBuilder.Build(new HorizontalSettings()).Sections[0].Layout).Group!.Style;
+
+        Assert.Equal((0f, 0f, 0f, 0f, 0f), (style.LabelWidth, style.PaddingLeft, style.PaddingRight, style.MinWidth,
+            style.MaxWidth));
+    }
+
+    [Fact]
+    public void HorizontalGroupLabelWidthSetsTheLabelColumnOfEveryMember()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "limits",
+            new FormRenderContext()));
+
+        Assert.Equal(140f, Find(harness.Gui, "limits/s0/group0/f0/label")!.Rect.W, 0.5f);
+        Assert.Equal(140f, Find(harness.Gui, "limits/s0/group0/f1/label")!.Rect.W, 0.5f);
+    }
+
+    [Fact]
+    public void HorizontalGroupWithoutLabelWidthKeepsTheFormDefaultLabelColumn()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalSettings()), "defaults",
+            new FormRenderContext()));
+
+        Assert.Equal(FormLabelWidth.Default, Find(harness.Gui, "defaults/s0/group0/f0/label")!.Rect.W, 0.5f);
+    }
+
+    [Fact]
+    public void HorizontalGroupPaddingInsetsItsMembersInPixelsAndFractions()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "padded",
+            new FormRenderContext()));
+
+        var group = Find(harness.Gui, "padded/s0/group0/group")!.Rect;
+        var first = Find(harness.Gui, "padded/s0/group0/f0")!.Rect;
+        var second = Find(harness.Gui, "padded/s0/group0/f1")!.Rect;
+        Assert.Equal(12f, first.X - group.X, 0.5f);
+        Assert.Equal(group.W * 0.1f, group.X + group.W - (second.X + second.W), 0.5f);
+    }
+
+    [Fact]
+    public void HorizontalGroupMaxWidthCapsAGroupThatWouldFill()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "capped",
+            new FormRenderContext()));
+
+        Assert.Equal(300f, Find(harness.Gui, "capped/s0/group2/group")!.Rect.W, 0.5f);
+    }
+
+    [Fact]
+    public void HorizontalGroupMinWidthFloorsAGroupSizedSmallerThanIt()
+    {
+        using var harness = new FrameHarness(800, 1200);
+        harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "floored",
+            new FormRenderContext()));
+
+        Assert.Equal(300f, Find(harness.Gui, "floored/s0/group3/group")!.Rect.W, 0.5f);
+    }
+
+    [Fact]
+    public void NamedGroupArgumentsSetTheirPresentation()
+    {
+        var layout = FormBuilder.Build(new NamedGroupArguments()).Sections[0].Layout;
+        var box = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Box).Group!;
+        var row = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Horizontal).Group!;
+
+        Assert.False(box.Style.ShowLabel);
+        Assert.True(box.Style.CenterLabel);
+        Assert.Equal("Shown", box.Style.Title);
+        Assert.Equal("Heading", row.Style.Title);
+        Assert.Equal(6f, row.Style.Gap);
+        Assert.Equal(10f, row.Style.MarginLeft);
+        Assert.Equal(0.5f, row.Style.Width);
     }
 
     [Fact]
@@ -164,7 +360,7 @@ public class FormGroupsTests
     }
 
     [Fact]
-    public void ToggleGroupUsesItsBooleanControllerToShowAndHideMembers()
+    public void ToggleGroupKeepsMembersVisibleAndDisablesThemUntilEnabled()
     {
         using var harness = new FrameHarness(800, 1200);
         var target = new VarietySettings();
@@ -172,11 +368,55 @@ public class FormGroupsTests
         void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "toggle", context);
 
         harness.Frame(Draw);
-        Assert.Null(Find(harness.Gui, "toggle/s0/group5/body"));
+        Assert.NotNull(Find(harness.Gui, "toggle/s0/group5/body"));
+        Assert.NotNull(Find(harness.Gui, "toggle/s0/group5/head"));
+        Assert.Equal(0, target.Toggle);
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "toggle/s0/group5/f0")!));
+        Assert.Equal(0, target.Toggle);
         harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "toggle/s0/group5/enabled")!));
         harness.Frame(Draw);
         Assert.True(target.Enabled);
         Assert.NotNull(Find(harness.Gui, "toggle/s0/group5/body"));
+    }
+
+    [Fact]
+    public void ToggleControllerCanBeAVisibleMemberOfItsOwnGroup()
+    {
+        using var harness = new FrameHarness(800, 800);
+        var target = new ToggleControllerMemberSettings();
+        var context = new FormRenderContext();
+        void Draw(Gui gui) => gui.Form(FormBuilder.Build(target), "toggle-member", context);
+
+        harness.Frame(Draw);
+
+        Assert.NotNull(Find(harness.Gui, "toggle-member/s0/group0/body"));
+        Assert.NotNull(Find(harness.Gui, "toggle-member/s0/group0/f0"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "toggle-member/s0/group0/enabled")!));
+        Assert.True(target.Enabled);
+    }
+
+    [Fact]
+    public void ToggleGroupSupportsDynamicCustomTitlesAndMultiObjectControllers()
+    {
+        using var harness = new FrameHarness(800, 800);
+        var first = new ToggleTitleSettings { GroupTitle = "Shared title" };
+        var second = new ToggleTitleSettings { GroupTitle = "Shared title" };
+        var fields = FormBuilder.Section(first, "Toggle").Fields.Select(field =>
+        {
+            var other = FormBuilder.Section(second, "Toggle").Fields.Single(candidate => candidate.Name == field.Name);
+            return FormField.Combine([field, other]);
+        }).ToArray();
+        var model = new FormModel(first, [new FormSection("Toggle", first, fields)]);
+        var context = new FormRenderContext();
+
+        harness.Frame(gui => gui.Form(model, "toggle-title", context));
+
+        Assert.NotNull(Find(harness.Gui, "toggle-title/s0/group0/head"));
+        Assert.NotNull(Find(harness.Gui, "toggle-title/s0/group0/body"));
+        harness.Click(gui => gui.Form(model, "toggle-title", context),
+            FrameHarness.Center(Find(harness.Gui, "toggle-title/s0/group0/enabled")!));
+        Assert.True(first.Enabled);
+        Assert.True(second.Enabled);
     }
 
     [Fact]
@@ -583,6 +823,25 @@ public class FormGroupsTests
         public int Value { get; set; }
     }
 
+    sealed class PathGroups
+    {
+        [HorizontalGroup("Split")] public int Anchor { get; set; }
+        [VerticalGroup("Split/Left"), BoxGroup("Split/Left/Options")] public int Field { get; set; }
+        [VerticalGroup("Split/Right"), ButtonGroup("Split/Right/Actions"), Button("Run")]
+        void Run() { }
+    }
+
+    sealed class ActionOnlySettings
+    {
+        [BoxGroup("Actions"), Button] void Run() { }
+    }
+
+    sealed class DefaultButtonGroups
+    {
+        [ButtonGroup] void First() { }
+        [ButtonGroup] void Second() { }
+    }
+
     sealed class VarietySettings
     {
         [TabGroup("Pages/General")] public int Tab { get; set; }
@@ -606,6 +865,20 @@ public class FormGroupsTests
         [ToggleGroup("Missing")] public int Value { get; set; }
     }
 
+    sealed class ToggleControllerMemberSettings
+    {
+        [ToggleGroup(nameof(Enabled), "$GroupTitle")] public bool Enabled { get; set; }
+        public string GroupTitle { get; set; } = "Controller title";
+        [ToggleGroup(nameof(Enabled))] public int Value { get; set; }
+    }
+
+    sealed class ToggleTitleSettings
+    {
+        [ToggleGroup(nameof(Enabled), "$GroupTitle")] public bool Enabled { get; set; }
+        public string GroupTitle { get; set; } = "";
+        [ToggleGroup(nameof(Enabled))] public int Value { get; set; }
+    }
+
     class ToggleBaseSettings
     {
         public bool IsEnabled { get; set; }
@@ -620,6 +893,40 @@ public class FormGroupsTests
     {
         [HorizontalGroup("Row")] public int First { get; set; }
         [HorizontalGroup("Row")] public int Second { get; set; }
+    }
+
+    sealed class UnnamedGroups
+    {
+        [BoxGroup] public int A { get; set; }
+        [BoxGroup] public int B { get; set; }
+        [HorizontalGroup] public int C { get; set; }
+        [HorizontalGroup] public int D { get; set; }
+    }
+
+    sealed class UnnamedBoxButtons
+    {
+        [BoxGroup, Button] void First() { }
+        [BoxGroup, Button] void Second() { }
+    }
+
+    sealed class TitledRow
+    {
+        [HorizontalGroup(Title = "Heading")] public int First { get; set; }
+    }
+
+    sealed class HorizontalLimits
+    {
+        [HorizontalGroup("Row", LabelWidth = 140f, PaddingLeft = 12f, PaddingRight = 0.1f)]
+        public int First { get; set; }
+        [HorizontalGroup("Row")] public int Second { get; set; }
+        [HorizontalGroup("Capped", MaxWidth = 300f)] public int Third { get; set; }
+        [HorizontalGroup("Floored", Width = 50f, MinWidth = 300f)] public int Fourth { get; set; }
+    }
+
+    sealed class NamedGroupArguments
+    {
+        [BoxGroup("Box", ShowLabel = false, CenterLabel = true, LabelText = "Shown")] public int Boxed { get; set; }
+        [HorizontalGroup("Row", Width = 0.5f, MarginLeft = 10f, Gap = 6f, Title = "Heading")] public int Row { get; set; }
     }
 
     sealed class TabSettings

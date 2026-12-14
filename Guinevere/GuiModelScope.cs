@@ -73,7 +73,7 @@ public sealed class GuiModelScope : IDisposable
             foreach (var target in targets)
             {
                 ArgumentNullException.ThrowIfNull(target);
-                if (target is INotifyPropertyChanged model && target is not INotifyCollectionChanged
+                if (target is INotifyPropertyChanged model
                     && !_models.Any(existing => ReferenceEquals(existing, model)))
                 {
                     _models.Add(model);

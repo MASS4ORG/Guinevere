@@ -39,11 +39,81 @@ public sealed class ValidateInputTests
         var context = new FormRenderContext();
 
         Assert.Equal(["Port must be between 1 and 65535."],
-            context.ValidationMessages("field", field, Pass.Pass1Build));
+            [.. context.ValidationResults("field", field, Pass.Pass1Build).Select(static result => result.Message)]);
         target.Port = 10;
 
         Assert.Equal(["Port must be between 1 and 65535."],
-            context.ValidationMessages("field", field, Pass.Pass2Render));
+            [.. context.ValidationResults("field", field, Pass.Pass2Render).Select(static result => result.Message)]);
+    }
+
+    [Fact]
+    public void ValidationSnapshotRetainsSeverityForTheRenderer()
+    {
+        var target = new Model { Port = 0 };
+        var field = FormBuilder.Build(target, static rules => rules.For(static owner => owner.Port)
+            .Validate(static (_, port) => port > 0, "Port must be positive.", ValidationSeverity.Warning))
+            .Sections.Single().Fields.Single();
+        var context = new FormRenderContext();
+
+        var result = Assert.Single(context.ValidationResults("field", field, Pass.Pass1Build),
+            static value => value.Validator == "typed rule");
+
+        Assert.Equal(ValidationSeverity.Warning, result.Severity);
+        Assert.Equal(ValidationSeverity.Warning,
+            Assert.Single(context.ValidationResults("field", field, Pass.Pass2Render),
+                static value => value.Validator == "typed rule").Severity);
+        var gui = Render(context, field);
+        Assert.NotNull(Find(gui, "field/validate-input/error/0"));
+    }
+
+    [Fact]
+    public void TypedValidationWithoutAnAttributeIsRendered()
+    {
+        var field = FormBuilder.Build(new PlainModel(), static rules => rules.For(static owner => owner.Value)
+            .Validate(static (_, value) => value > 0, "Value must be positive.", ValidationSeverity.Warning))
+            .Sections.Single().Fields.Single();
+
+        var gui = Render(new FormRenderContext(), field);
+
+        Assert.NotNull(Find(gui, "field/validate-input/error/0"));
+    }
+
+    [Fact]
+    public void RequiredFeedbackUsesTheSamePassSnapshotAsHeadlessValidation()
+    {
+        var target = new RequiredModel { Value = " " };
+        var field = Field(target, nameof(RequiredModel.Value));
+        var context = new FormRenderContext();
+
+        Assert.Single(field.Validate());
+        Assert.True(context.RequiredMissing("field", field, Pass.Pass1Build));
+        target.Value = "valid";
+        Assert.True(context.RequiredMissing("field", field, Pass.Pass2Render));
+    }
+
+    [Fact]
+    public void ValidatorNamedRequiredIsNotConfusedWithTheRequiredAttribute()
+    {
+        var field = Field(new NamedRequiredModel(), nameof(NamedRequiredModel.Value));
+        var context = new FormRenderContext();
+
+        Assert.Single(context.ValidationResults("field", field, Pass.Pass1Build));
+        Assert.False(context.RequiredMissing("field", field, Pass.Pass1Build));
+    }
+
+    [Fact]
+    public void NamedBooleanFieldsAndPropertiesValidateLiveValues()
+    {
+        var target = new BooleanValidators();
+        var byField = Field(target, nameof(BooleanValidators.FieldValue));
+        var byProperty = Field(target, nameof(BooleanValidators.PropertyValue));
+
+        Assert.Single(byField.Validate());
+        Assert.Single(byProperty.Validate());
+        target.FieldValid = true;
+        target.PropertyValid = true;
+        Assert.Empty(byField.Validate());
+        Assert.Empty(byProperty.Validate());
     }
 
     [Fact]
@@ -62,7 +132,7 @@ public sealed class ValidateInputTests
     {
         var field = Field(new MultipleModel(), nameof(MultipleModel.Value));
         Assert.Equal(2, field.ValidationMessages().Count);
-        Assert.Equal(2, new FormRenderContext().ValidationMessages("field", field, Pass.Pass1Build).Count);
+        Assert.Equal(2, new FormRenderContext().ValidationResults("field", field, Pass.Pass1Build).Count);
         var gui = Render(new FormRenderContext(), field);
         var nodes = Walk(gui.RootNode!).ToArray();
 
@@ -111,7 +181,7 @@ public sealed class ValidateInputTests
         var context = new FormRenderContext();
 
         Assert.False(context.IsVisible("hidden", field, Pass.Pass1Build));
-        Assert.Empty(context.ValidationMessages("hidden", field, Pass.Pass1Build));
+        Assert.Empty(context.ValidationResults("hidden", field, Pass.Pass1Build));
         Assert.Equal(0, target.ValidatorCalls);
     }
 
@@ -123,6 +193,17 @@ public sealed class ValidateInputTests
         Assert.Equal("translated:bad input", ValidateInputDrawer.Message("bad input", context));
         Assert.Same(ValidateInputDrawer.Instance,
             FormDrawers.Default.AttributeDrawer(typeof(ValidateInputAttribute)));
+    }
+
+    [Theory]
+    [InlineData(ValidationSeverity.Information, "text")]
+    [InlineData(ValidationSeverity.Warning, "warning")]
+    [InlineData(ValidationSeverity.Error, "negative")]
+    public void ValidationSeveritySelectsItsPresentationToken(ValidationSeverity severity, string token)
+    {
+        var gui = new Gui();
+
+        Assert.Equal(ExcaliburStyles.TokenColor(gui, token), ValidateInputDrawer.SeverityColor(gui, severity));
     }
 
     static Gui Render(FormRenderContext context, FormField field)
@@ -153,6 +234,30 @@ public sealed class ValidateInputTests
         public int Port { get; set; }
 
         bool PortIsValid(int port) => port is > 0 and <= 65535;
+    }
+
+    sealed class PlainModel
+    {
+        public int Value { get; set; }
+    }
+
+    sealed class RequiredModel
+    {
+        [Required] public string Value { get; set; } = "";
+    }
+
+    sealed class NamedRequiredModel
+    {
+        [ValidateInput(nameof(Required))] public int Value { get; set; }
+        bool Required() => false;
+    }
+
+    sealed class BooleanValidators
+    {
+        public bool FieldValid;
+        public bool PropertyValid { get; set; }
+        [ValidateInput(nameof(FieldValid))] public int FieldValue { get; set; }
+        [ValidateInput(nameof(PropertyValid))] public int PropertyValue { get; set; }
     }
 
     sealed class NullableModel

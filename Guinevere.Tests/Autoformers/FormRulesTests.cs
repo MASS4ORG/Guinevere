@@ -5,6 +5,18 @@ namespace Guinevere.Tests.Autoformers;
 public sealed class FormRulesTests
 {
     [Fact]
+    public void TypedDisableConditionTracksOwnerState()
+    {
+        var model = new Model();
+        var field = FormBuilder.Build(model, static rules => rules.For(static owner => owner.Value)
+            .DisableIf(static owner => owner.Enabled)).Sections[0].Fields
+            .Single(static item => item.Name == nameof(Model.Value));
+
+        Assert.False(field.IsReadOnly);
+        model.Enabled = true;
+        Assert.True(field.IsReadOnly);
+    }
+    [Fact]
     public void TypedBuildAppliesHideAndEnableRulesAndSupportsRuleObjects()
     {
         var model = new Model { Enabled = false, Value = 2 };

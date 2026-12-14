@@ -21,6 +21,8 @@ public sealed record Button(string Label, Action Invoke, Func<bool>? CanInvoke =
     /// <summary>The optional layout group that contains this action.</summary>
     public string? GroupName { get; init; }
 
+    internal IReadOnlyList<Attribute> GroupAttributes { get; init; } = [];
+
     /// <summary>A stable action identity within the target's form.</summary>
     public string? Identity { get; init; }
 

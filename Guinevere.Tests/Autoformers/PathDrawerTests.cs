@@ -17,6 +17,22 @@ public class PathDrawerTests
         Assert.False(PathDrawer.FileFilter(attribute)!.Matches("photo.png.backup"));
     }
 
+    [Fact]
+    public void PathMetadataResolvesDynamicParentAndStoresRelativeForwardSlashes()
+    {
+        var model = new Model { DynamicParent = Path.GetTempPath() };
+        var member = typeof(Model).GetMember(nameof(Model.RelativeFile))[0];
+        var field = FormField.ForMember(member, model);
+        var attribute = (FilePathAttribute)Attribute.GetCustomAttribute(member, typeof(FilePathAttribute))!;
+        var request = PathDrawer.Request(field, FileDialogMode.OpenFile, null, attribute: attribute);
+        var selected = Path.Combine(model.DynamicParent, "nested", "item.png");
+
+        request.OnComplete!(selected);
+
+        Assert.Equal("nested/item.png", model.RelativeFile);
+        Assert.Equal(model.DynamicParent, PathDrawer.ResolveParent(field, attribute));
+    }
+
     [Theory]
     [InlineData(".")]
     [InlineData("*.png")]
@@ -49,6 +65,74 @@ public class PathDrawerTests
         await ControlsExtensions.ConfirmAsync(state);
         Assert.False(state.IsOpen);
         Assert.Equal(fileSystem.P("photo.png"), model.File);
+    }
+
+    [Fact]
+    public void RequireExistingPathValidatesFilesFoldersAndCollectionEntriesThroughHostFileSystem()
+    {
+        var fileSystem = new InMemoryFileDialogFileSystem().AddFile("existing.txt").AddDirectory("folder");
+        var model = new ExistingPaths
+        {
+            File = fileSystem.P("existing.txt"),
+            Folder = fileSystem.P("folder"),
+            Files = [fileSystem.P("missing.txt")]
+        };
+        var options = new FormOptions
+        {
+            PathExists = (path, folder) => path == fileSystem.P(folder ? "folder" : "existing.txt"),
+        };
+
+        var file = FormField.ForMember(typeof(ExistingPaths).GetProperty(nameof(ExistingPaths.File))!, model, options);
+        var folder = FormField.ForMember(typeof(ExistingPaths).GetProperty(nameof(ExistingPaths.Folder))!, model, options);
+        var files = FormField.ForMember(typeof(ExistingPaths).GetProperty(nameof(ExistingPaths.Files))!, model, options);
+        Assert.Empty(file.Validate());
+        Assert.Empty(folder.Validate());
+        Assert.Contains("must exist", Assert.Single(CollectionField.TryCreate(files)!.Entries()[0].Validate()).Message);
+    }
+
+    [Fact]
+    public void RequiredPathsResolveParentFieldsAndProperties()
+    {
+        var model = new ParentPaths
+        {
+            RootField = Path.Combine(Path.GetTempPath(), "field"),
+            RootProperty = Path.Combine(Path.GetTempPath(), "property")
+        };
+        var validField = Path.Combine(model.RootField, "ok");
+        var validProperty = Path.Combine(model.RootProperty, "ok");
+        var options = new FormOptions { PathExists = (path, _) => path == validField || path == validProperty };
+        var field = FormField.ForMember(typeof(ParentPaths).GetProperty(nameof(ParentPaths.FromField))!, model, options);
+        var property = FormField.ForMember(typeof(ParentPaths).GetProperty(nameof(ParentPaths.FromProperty))!, model, options);
+
+        Assert.Empty(field.Validate());
+        Assert.Empty(property.Validate());
+        model.RootField = Path.Combine(Path.GetTempPath(), "other");
+        Assert.Single(field.Validate());
+    }
+
+    [Fact]
+    public void FilePathOnACollectionAddsPickersToItsEntries()
+    {
+        using var harness = new FrameHarness(800, 600);
+        var target = new ExistingPaths { Files = ["one.txt"] };
+        var field = FormField.ForMember(typeof(ExistingPaths).GetProperty(nameof(ExistingPaths.Files))!, target);
+        var context = new FormRenderContext();
+
+        harness.Frame(gui => gui.FormField(field, "files", context));
+
+        Assert.Contains(Walk(harness.Gui.RootNode!), static node => node.Id?.EndsWith("/browse", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void FilePathFilterReadsDynamicExtensionsFromOwner()
+    {
+        var model = new Model { AllowedExtensions = ["json"] };
+        var member = typeof(Model).GetProperty(nameof(Model.DynamicFile))!;
+        var field = FormField.ForMember(member, model);
+        var attribute = (FilePathAttribute)Attribute.GetCustomAttribute(member, typeof(FilePathAttribute))!;
+
+        Assert.True(PathDrawer.FileFilter(attribute, field)!.Matches("data.JSON"));
+        Assert.False(PathDrawer.FileFilter(attribute, field)!.Matches("data.txt"));
     }
 
     [Theory]
@@ -111,7 +195,28 @@ public class PathDrawerTests
 
     sealed class Model
     {
+        public string[] AllowedExtensions { get; set; } = [];
+        public string DynamicParent { get; set; } = "";
         [FilePath] public string File { get; set; } = "original";
         [FolderPath] public string Folder { get; set; } = "original";
+        [FilePath(ParentFolder = "$DynamicParent", AbsolutePath = false)]
+        public string RelativeFile { get; set; } = "";
+        [FilePath(ExtensionsMember = nameof(AllowedExtensions))]
+        public string DynamicFile { get; set; } = "";
+    }
+
+    sealed class ExistingPaths
+    {
+        [FilePath(RequireExistingPath = true)] public string File { get; set; } = "";
+        [FolderPath(RequireExistingPath = true)] public string Folder { get; set; } = "";
+        [FilePath(RequireExistingPath = true)] public List<string> Files { get; set; } = [];
+    }
+
+    sealed class ParentPaths
+    {
+        public string RootField = "";
+        public string RootProperty { get; set; } = "";
+        [FilePath(ParentFolder = "$RootField", RequireExistingPath = true)] public string FromField { get; set; } = "ok";
+        [FilePath(ParentFolder = "$RootProperty", RequireExistingPath = true)] public string FromProperty { get; set; } = "ok";
     }
 }

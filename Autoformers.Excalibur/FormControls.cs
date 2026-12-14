@@ -33,40 +33,80 @@ public static class FormControls
     /// <param name="labelInteraction">Runs in the render pass inside the label node, for label drags; highlights the label on hover.</param>
     /// <param name="height">The row's height for a taller editor; the style's row height when null. The label stays on the first line.</param>
     /// <param name="suffix">Optional text displayed after the editor.</param>
+    /// <param name="inlineField">Optional field whose inline actions follow its editor.</param>
+    /// <param name="context">Optional rendering policy for inline actions.</param>
     public static void Row(Gui gui, string label, string id, Action editor, bool modified = false,
-        Action? labelInteraction = null, float? height = null, string? suffix = null)
+        Action? labelInteraction = null, float? height = null, string? suffix = null, FormField? inlineField = null,
+        FormRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(editor);
         var style = new FormStyle(gui);
         var rowHeight = height ?? style.RowHeight;
+        var overlay = inlineField?.Attribute<SuffixLabelAttribute>()?.Overlay == true;
+        if (inlineField is not null)
+        {
+            suffix = PresentedSuffix(gui, inlineField, id, context);
+        }
 
         using (gui.Node(-1, rowHeight, id).ExpandWidth().Direction(Axis.Horizontal).Gap(6f).Enter())
         {
             MarkModified(gui, modified);
-            using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/label").AlignContentY(0.5f).Enter())
-            {
-                var interactive = labelInteraction is not null && gui.Pass == Pass.Pass2Render;
-                var hot = interactive && gui.GetInteractable().OnHover();
-                if (interactive)
-                {
-                    labelInteraction!();
-                }
+            DrawRowLabel(gui, label, id, modified, labelInteraction, style);
+            DrawRowEditor(gui, id, editor, rowHeight, suffix, overlay, inlineField, context);
+        }
+    }
 
-                var color = hot ? style.Accent : style.Ink;
-                gui.DrawText(label, style.FontSize, color, centerInRect: false, effects: Emphasis(modified, color));
+    static void DrawRowLabel(Gui gui, string label, string id, bool modified, Action? interaction, FormStyle style)
+    {
+        using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/label").AlignContentY(0.5f).Enter())
+        {
+            var interactive = interaction is not null && gui.Pass == Pass.Pass2Render;
+            var hot = interactive && gui.GetInteractable().OnHover();
+            if (interactive)
+            {
+                interaction!();
             }
+            var color = hot ? style.Accent : style.Ink;
+            gui.DrawText(label, style.FontSize, color, centerInRect: false, effects: Emphasis(modified, color));
+        }
+    }
 
-            using (gui.Node(-1, rowHeight, $"{id}/editor").Expand().Direction(Axis.Horizontal).Gap(4f).Enter())
+    static void DrawRowEditor(Gui gui, string id, Action editor, float height, string? suffix, bool overlay,
+        FormField? field, FormRenderContext? context)
+    {
+        using (gui.Node(-1, height, $"{id}/editor").Expand().Direction(Axis.Horizontal).Gap(4f).Enter())
+        {
+            editor();
+            if (field is not null)
             {
-                editor();
-                DrawSuffix(gui, id, suffix);
+                DrawInlineButtons(gui, field, id, context);
+            }
+            DrawSuffix(gui, id, suffix, overlay);
+        }
+    }
+
+    internal static void DrawInlineButtons(Gui gui, FormField field, string id, FormRenderContext? context)
+    {
+        for (var index = 0; index < field.InlineButtons.Count; index++)
+        {
+            var button = field.InlineButtons[index];
+            if (TextButton(gui, button.Label, $"{id}/inline{index}",
+                    button.IsEnabled && !field.IsReadOnly && (context?.IsReadOnly(id, field, gui.Pass) != true),
+                    button.Icon, ButtonSize.Small))
+            {
+                button.Invoke();
             }
         }
     }
 
+    /// <summary>A field's suffix text for this frame, with its <c>$member</c> resolved once so both passes agree.</summary>
+    internal static string? PresentedSuffix(Gui gui, FormField field, string id, FormRenderContext? context) =>
+        context is null ? PresentationMember.Suffix(field)
+            : context.Presented($"{id}/suffix", gui.Pass, () => PresentationMember.Suffix(field));
+
     /// <summary>Draws the PSS-aware suffix after a value editor.</summary>
-    internal static void DrawSuffix(Gui gui, string id, string? suffix)
+    internal static void DrawSuffix(Gui gui, string id, string? suffix, bool overlay = false)
     {
         if (string.IsNullOrEmpty(suffix))
         {
@@ -74,8 +114,14 @@ public static class FormControls
         }
 
         var style = new FormStyle(gui);
-        using (gui.StyledNode("form-suffix", id: $"{id}/suffix").Height(style.RowHeight)
-                   .Padding(4f, 0f).AlignContentY(0.5f).Enter())
+        var suffixWidth = Math.Max(style.FontSize, suffix.Length * style.FontSize * 0.6f + 8f);
+        var suffixNode = gui.StyledNode("form-suffix", id: $"{id}/suffix");
+        if (overlay)
+        {
+            suffixNode.Absolute(Math.Max(0f, gui.CurrentNode.Rect.W - suffixWidth), 0f).Width(suffixWidth);
+        }
+
+        using (suffixNode.Height(style.RowHeight).Padding(4f, 0f).AlignContentY(0.5f).Enter())
         {
             var suffixStyle = gui.ResolvePart("form-suffix");
             gui.DrawText(suffix, suffixStyle.GetLength("font-size") ?? style.FontSize,

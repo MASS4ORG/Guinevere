@@ -52,6 +52,60 @@ public class FormRendererTests
     }
 
     [Fact]
+    public void InlineButtonRunsBesideItsFieldAndNotifiesOnce()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var target = new InlineActionSettings();
+        var notified = new List<object>();
+        var field = Field(target, nameof(InlineActionSettings.Count), new FormOptions { MutationNotifier = notified.Add });
+        void Draw(Gui gui) => gui.FormField(field, "count");
+
+        harness.Frame(Draw);
+        Assert.NotNull(Find(harness.Gui, "count/inline0"));
+        Assert.Equal("+", field.InlineButtons[0].Icon);
+        Assert.NotNull(Find(harness.Gui, "count/inline1"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "count/inline0")!));
+
+        Assert.Equal(1, target.Resets);
+        Assert.Single(notified);
+    }
+
+    [Fact]
+    public void InlineButtonInvokesEachSelectedOwner()
+    {
+        var first = new InlineActionSettings();
+        var second = new InlineActionSettings();
+        var notified = new List<object>();
+        var options = new FormOptions { MutationNotifier = notified.Add };
+        var field = FormField.Combine([
+            Field(first, nameof(InlineActionSettings.Count), options),
+            Field(second, nameof(InlineActionSettings.Count), options),
+        ]);
+
+        field.InlineButtons[0].Invoke();
+
+        Assert.Equal(1, first.Resets);
+        Assert.Equal(1, second.Resets);
+        Assert.Equal([first, second], notified);
+    }
+
+    [Fact]
+    public void ReadOnlyInlineButtonDoesNotInvoke()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var target = new InlineActionSettings();
+        var field = Field(target, nameof(InlineActionSettings.Locked), new FormOptions { ReadOnly = true });
+        void Draw(Gui gui) => gui.FormField(field, "locked");
+
+        harness.Frame(Draw);
+        var button = Find(harness.Gui, "locked/inline0");
+        Assert.NotNull(button);
+        harness.Click(Draw, FrameHarness.Center(button!));
+
+        Assert.Equal(0, target.Resets);
+    }
+
+    [Fact]
     public void WritableTypeDrawerRunsBeforePredicateDrawer()
     {
         var (typed, predicate) = (new Recording(), new Recording());
@@ -215,6 +269,30 @@ public class FormRendererTests
         Assert.Equal(11f, before.Rect.H);
         Assert.Equal(7f, after.Rect.H);
         Assert.True(row.Rect.Y > before.Rect.Y);
+    }
+
+    [Fact]
+    public void NegativePropertySpaceReducesTheOccupiedHeight()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var field = Field(new SpacedSettings(), nameof(SpacedSettings.Overlap));
+
+        harness.Frame(gui => gui.FormField(field, "overlap"));
+
+        var wrapper = Find(harness.Gui, "overlap/space")!;
+        Assert.True(wrapper.OuterRect.H < wrapper.Rect.H);
+    }
+
+    [Fact]
+    public void IndentMovesTheFieldRight()
+    {
+        using var harness = new FrameHarness(600, 400);
+        var field = Field(new SpacedSettings(), nameof(SpacedSettings.Indented));
+
+        harness.Frame(gui => gui.FormField(field, "indented"));
+
+        var wrapper = Find(harness.Gui, "indented/indent")!;
+        Assert.True(wrapper.Rect.X > wrapper.OuterRect.X);
     }
 
     [Fact]
@@ -473,7 +551,23 @@ public class FormRendererTests
     sealed class SpacedSettings
     {
         [PropertySpace(11, 7)] public int First { get; set; }
+        [PropertySpace(-5)] public int Overlap { get; set; }
+        [Indent(12)] public int Indented { get; set; }
         [InfoBox("This callout explains the field.", InfoBoxType.Warning)] public int Advised { get; set; }
+    }
+
+    sealed class InlineActionSettings
+    {
+        [InlineButton(nameof(Reset), "Reset count", Icon = "+")]
+        [InlineButton(nameof(Reset))]
+        public int Count { get; set; }
+
+        [InlineButton(nameof(Reset))]
+        public int Locked { get; set; }
+
+        public int Resets { get; private set; }
+
+        void Reset() => Resets++;
     }
 
     [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]

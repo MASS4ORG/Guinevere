@@ -1,5 +1,13 @@
 namespace MASS4.Attributes;
 
-/// <summary>Shows a form member while the named boolean member or parameterless method returns true.</summary>
+/// <summary>Shows a form member when the named condition matches.</summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = true, Inherited = true)]
-public sealed class ShowIfAttribute(string memberName) : ConditionAttribute(memberName);
+public sealed class ShowIfAttribute(string memberName) : ConditionAttribute(memberName)
+{
+    /// <summary>Shows the member when the named value equals the specified value.</summary>
+    public ShowIfAttribute(string memberName, object? value) : this(memberName)
+    {
+        ExpectedValue = value;
+        HasExpectedValue = true;
+    }
+}

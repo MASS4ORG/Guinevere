@@ -141,6 +141,9 @@ public sealed class CollectionField
                     },
                     _ => _source.Touch(), IsReadOnly) { Options = _source.Options };
                 entry.StageWriter = value => _source.StageCollectionEntry(entry, true, key, value);
+                entry.CollectionPathAttribute = (Attribute?)_source.Attribute<FilePathAttribute>()
+                    ?? _source.Attribute<FolderPathAttribute>();
+                entry.BindPathValidation(_source.Attribute<FilePathAttribute>(), _source.Attribute<FolderPathAttribute>());
                 return entry;
             })];
         }
@@ -160,6 +163,12 @@ public sealed class CollectionField
                     if (index >= entries.Count) { return false; }
                     var oldValue = entries[index];
                     if (Equals(oldValue, value)) { return false; }
+                    if (ElementRefusal(entries, index, value) is { } reason)
+                    {
+                        _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name,
+                            new InvalidOperationException(reason));
+                        return false;
+                    }
                     return Mutate($"{_source.Name}[{index}]", () => entries[index] = value,
                         new CollectionChange(CollectionChangeKind.ItemEdit, index, index, null, oldValue, value));
                 },
@@ -168,8 +177,16 @@ public sealed class CollectionField
                 Options = _source.Options,
                 CollectionMember = _source.Name,
                 CollectionIndex = index,
+                Refusal = value => ElementRefusal(entries, index, value),
             };
             entry.StageWriter = value => _source.StageCollectionEntry(entry, false, index, value);
+            entry.CollectionPathAttribute = (Attribute?)_source.Attribute<FilePathAttribute>()
+                ?? _source.Attribute<FolderPathAttribute>();
+            entry.BindPathValidation(_source.Attribute<FilePathAttribute>(), _source.Attribute<FolderPathAttribute>());
+            if (_source.ElementDropdownPolicy is { } dropdown)
+            {
+                entry.BindElementOptions(() => _source.ElementOptions(index, entries, dropdown));
+            }
             return entry;
         })];
     }
@@ -185,36 +202,77 @@ public sealed class CollectionField
 
         if (_collections is not null)
         {
-            return ApplyAll(_collections, static collection => collection.Add());
+            // Each owner's new entry is chosen once, before any owner is written, so a refused add leaves all owners as they were.
+            var writes = new List<Func<bool>>(_collections.Count);
+            foreach (var collection in _collections)
+            {
+                if (!collection.TryPlanAdd(out var write))
+                {
+                    return false;
+                }
+                writes.Add(write);
+            }
+            return ApplyAll(writes, static write => write());
         }
 
-        return _dictionary is { } map ? AddDictionaryEntry(map) : AddListEntry();
+        return TryPlanAdd(out var single) && single();
     }
 
-    bool AddDictionaryEntry(IDictionary map)
+    /// <summary>Chooses the entry an add would append without writing it; the returned write appends that chosen entry.</summary>
+    bool TryPlanAdd(out Func<bool> write)
     {
-        if (InventKey() is not { } key)
+        write = static () => false;
+        if (_dictionary is { } map)
         {
-            return false;
+            if (InventKey() is not { } key || !TryDefault(out var newValue))
+            {
+                return false;
+            }
+            write = () => Mutate(_source.Name, () => map[key] = newValue,
+                new CollectionChange(CollectionChangeKind.Add, -1, -1, key, null, newValue));
+            return true;
         }
 
-        if (!TryDefault(out var newValue))
+        if (!TryNewListValue(out var value))
         {
             return false;
         }
-        return Mutate(_source.Name, () => map[key] = newValue,
-            new CollectionChange(CollectionChangeKind.Add, -1, -1, key, null, newValue));
-    }
-
-    bool AddListEntry()
-    {
-        if (!TryDefault(out var value))
-        {
-            return false;
-        }
-        return Mutate(_source.Name, () => _list!.Add(value),
+        write = () => Mutate(_source.Name, () => _list!.Add(value),
             new CollectionChange(CollectionChangeKind.Add, -1, _list!.Count, null, null, value));
+        return true;
     }
+
+    /// <summary>
+    /// The value a new list entry starts with. A unique list starts with its first option no entry holds, and
+    /// refuses the add when none is left; any other list starts from the element type's default.
+    /// </summary>
+    bool TryNewListValue(out object? value)
+    {
+        if (_source.ElementDropdownPolicy is not { IsUnique: true } policy)
+        {
+            return TryDefault(out value);
+        }
+
+        foreach (var option in policy.ReadOptions())
+        {
+            if (!FormField.HeldByOther(_list!, -1, option.Value))
+            {
+                value = option.Value;
+                return true;
+            }
+        }
+
+        _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name,
+            new InvalidOperationException("No option is left that the unique list does not already hold."));
+        value = null;
+        return false;
+    }
+
+    /// <summary>Why a list element may not take <paramref name="value"/>, or null when it may.</summary>
+    string? ElementRefusal(IList entries, int index, object? value) =>
+        _source.ElementDropdownPolicy is { IsUnique: true } && FormField.HeldByOther(entries, index, value)
+            ? $"Value '{value}' is already in the list."
+            : null;
 
     /// <summary>Removes the entry at <paramref name="index"/> in enumeration order.</summary>
     /// <param name="index">Zero-based position among <see cref="Entries"/>.</param>
@@ -297,6 +355,10 @@ public sealed class CollectionField
 
         try
         {
+            if (context is not null)
+            {
+                _source.NotifyCollectionChanging(context);
+            }
             change();
         }
         catch (Exception ex)
@@ -334,7 +396,7 @@ public sealed class CollectionField
         return result;
     }
 
-    static bool ApplyAll(IEnumerable<CollectionField> sources, Func<CollectionField, bool> change)
+    static bool ApplyAll<T>(IEnumerable<T> sources, Func<T, bool> change)
     {
         var success = true;
         foreach (var source in sources)

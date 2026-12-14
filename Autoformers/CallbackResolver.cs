@@ -29,21 +29,22 @@ static class CallbackResolver
         return true;
     }
 
-    internal static bool TryBindCollection(Type ownerType, string methodName,
-        out Action<object, CollectionChange> callback, out Exception? failure)
+    internal static bool TryBindCollection(Type ownerType, Type collectionType, string methodName,
+        out Action<object, CollectionChange, object?> callback, out Exception? failure)
     {
-        var candidates = FindCollectionCandidates(ownerType, methodName);
+        var candidates = FindCollectionCandidates(ownerType, collectionType, methodName);
         failure = candidates.Length == 1 ? null : new InvalidOperationException(
             $"OnCollectionChanged callback '{methodName}' on '{ownerType}' "
-            + (candidates.Length > 1 ? "is ambiguous" : "must take no parameters or one CollectionChange parameter"));
+            + (candidates.Length > 1 ? "is ambiguous" : "must accept no arguments, a CollectionChange, "
+                + "or a CollectionChange and the collection"));
         callback = candidates.Length == 1
-            ? (owner, change) => candidates[0].Invoke(owner,
-                candidates[0].GetParameters().Length == 0 ? null : [change])
-            : static (_, _) => { };
+            ? (owner, change, collection) => candidates[0].Invoke(owner,
+                candidates[0].GetParameters().Length switch { 0 => null, 1 => [change], _ => [change, collection] })
+            : static (_, _, _) => { };
         return candidates.Length == 1;
     }
 
-    static MethodInfo[] FindCollectionCandidates(Type ownerType, string methodName)
+    static MethodInfo[] FindCollectionCandidates(Type ownerType, Type collectionType, string methodName)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
             | BindingFlags.FlattenHierarchy;
@@ -54,10 +55,11 @@ static class CallbackResolver
                 .Where(method => method.Name == methodName));
         }
 
-        return [.. methods.DistinctBy(static method => method.GetBaseDefinition()).Where(IsCollectionCallback)];
+        return [.. methods.DistinctBy(static method => method.GetBaseDefinition())
+            .Where(method => IsCollectionCallback(method, collectionType))];
     }
 
-    static bool IsCollectionCallback(MethodInfo method)
+    static bool IsCollectionCallback(MethodInfo method, Type collectionType)
     {
         if (method.IsStatic || method.IsGenericMethodDefinition || method.ReturnType != typeof(void))
         {
@@ -65,8 +67,9 @@ static class CallbackResolver
         }
 
         var parameters = method.GetParameters();
-        return parameters.Length == 0 || parameters.Length == 1
-            && parameters[0].ParameterType == typeof(CollectionChange);
+        return parameters.Length == 0 || parameters.Length is 1 or 2
+            && parameters[0].ParameterType == typeof(CollectionChange)
+            && (parameters.Length == 1 || parameters[1].ParameterType.IsAssignableFrom(collectionType));
     }
 
     static Resolution Resolve(Type ownerType, Type valueType, string methodName)

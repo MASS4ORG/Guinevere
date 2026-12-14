@@ -6,6 +6,20 @@ namespace Guinevere.Tests.Autoformers;
 public sealed class MinValueTests
 {
     [Fact]
+    public void VectorBoundsClampEachComponent()
+    {
+        var target = new VectorBoundsModel();
+        var field = FormField.ForMember(typeof(VectorBoundsModel).GetProperty(nameof(VectorBoundsModel.Value))!, target);
+
+        Assert.True(field.SetValue(new Vector3(-2, 5, 20)));
+        Assert.Equal(new Vector3(0, 5, 10), target.Value);
+    }
+
+    sealed class VectorBoundsModel
+    {
+        [MinValue(0), MaxValue(10)] public Vector3 Value { get; set; }
+    }
+    [Fact]
     public void MinimumClampsEverySupportedNumericFieldType()
     {
         var model = new NumericModel();

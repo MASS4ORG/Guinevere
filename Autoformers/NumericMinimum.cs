@@ -24,13 +24,13 @@ static class NumericMinimum
     {
         var value = EffectiveMinimum(minimum, range);
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
-        if (!IsNumeric(fieldType))
+        if (!IsNumeric(fieldType) && !IsVector(fieldType))
         {
             return new InvalidOperationException($"MinValue requires a numeric field, but '{fieldType}' is not numeric.");
         }
 
         return RangeMinimumIncompatibility(range, value)
-            ?? FloatingMinimumIncompatibility(fieldType, value)
+            ?? FloatingMinimumIncompatibility(IsVector(fieldType) ? typeof(float) : fieldType, value)
             ?? DecimalMinimumIncompatibility(fieldType, minimum, range, value)
             ?? IntegralMinimumIncompatibility(fieldType, minimum, range, value);
     }
@@ -102,6 +102,12 @@ static class NumericMinimum
     {
         var minimumValue = EffectiveMinimum(minimum, range);
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
+        if (IsVector(fieldType))
+        {
+            var vectorMinimum = (float)minimumValue;
+            return ClampVector(value, vectorMinimum < minimumValue ? MathF.BitIncrement(vectorMinimum) : vectorMinimum,
+                minimum: true);
+        }
         if (fieldType == typeof(double))
         {
             var current = Convert.ToDouble(value, CultureInfo.InvariantCulture);
@@ -160,12 +166,12 @@ static class NumericMinimum
         (float Min, float Max)? range)
     {
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
-        if (!IsNumeric(fieldType))
+        if (!IsNumeric(fieldType) && !IsVector(fieldType))
         {
             return new InvalidOperationException(
                 $"MaxValue requires a numeric field, but '{fieldType}' is not numeric.");
         }
-        return MaximumRangeIncompatibility(fieldType, maximum, range);
+        return MaximumRangeIncompatibility(IsVector(fieldType) ? typeof(float) : fieldType, maximum, range);
     }
 
     public static object ClampMaximum(object value, Type fieldType, MaxValueAttribute maximum,
@@ -173,6 +179,12 @@ static class NumericMinimum
     {
         var bound = Math.Min(maximum.Maximum, range?.Max ?? double.PositiveInfinity);
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
+        if (IsVector(fieldType))
+        {
+            var vectorMaximum = (float)bound;
+            return ClampVector(value, vectorMaximum > bound ? MathF.BitDecrement(vectorMaximum) : vectorMaximum,
+                minimum: false);
+        }
         if (fieldType == typeof(double))
         {
             return ClampMaximumDouble(value, bound);
@@ -301,6 +313,22 @@ static class NumericMinimum
 
         return minimum.ExactMinimum ?? (decimal.TryParse(effectiveMinimum.ToString("R", CultureInfo.InvariantCulture),
             NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null);
+    }
+
+    static bool IsVector(Type type) => type == typeof(System.Numerics.Vector2)
+        || type == typeof(System.Numerics.Vector3) || type == typeof(System.Numerics.Vector4);
+
+    static object ClampVector(object value, float bound, bool minimum)
+    {
+        float Clamp(float component) => float.IsNaN(component) ? bound
+            : minimum ? MathF.Max(component, bound) : MathF.Min(component, bound);
+        return value switch
+        {
+            System.Numerics.Vector2 vector => new System.Numerics.Vector2(Clamp(vector.X), Clamp(vector.Y)),
+            System.Numerics.Vector3 vector => new System.Numerics.Vector3(Clamp(vector.X), Clamp(vector.Y), Clamp(vector.Z)),
+            System.Numerics.Vector4 vector => new System.Numerics.Vector4(Clamp(vector.X), Clamp(vector.Y), Clamp(vector.Z), Clamp(vector.W)),
+            _ => value,
+        };
     }
 
     static bool IsNumeric(Type type) => NumericTypes.Contains(type);

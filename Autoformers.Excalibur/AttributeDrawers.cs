@@ -58,7 +58,7 @@ sealed class RequiredDrawer : IAttributeDrawer
         using (gui.Node(-1, -1, $"{id}/required").ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
         {
             next();
-            if (!IsMissing(field.GetValue()))
+            if (!context.RequiredMissing(id, field, gui.Pass))
             {
                 return;
             }
@@ -99,31 +99,34 @@ sealed class ValidateInputDrawer : IAttributeDrawer
 
     public int Order => 110;
 
-    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
+    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next) =>
+        DrawResults(gui, field, id, context, next);
+
+    internal static void DrawResults(Gui gui, FormField field, string id, FormRenderContext context, Action next)
     {
         using (gui.Node(-1, -1, $"{id}/validate-input").ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
         {
             next();
-            var messages = context.ValidationMessages(id, field, gui.Pass);
-            if (messages.Count == 0)
+            var results = context.ValidationResults(id, field, gui.Pass);
+            if (results.Count == 0)
             {
                 return;
             }
 
             var style = new FormStyle(gui);
-            var negative = ExcaliburStyles.TokenColor(gui, "negative");
-            for (var index = 0; index < messages.Count; index++)
+            for (var index = 0; index < results.Count; index++)
             {
+                var result = results[index];
+                var severity = SeverityColor(gui, result.Severity);
                 using (gui.Node(-1, style.RowHeight, $"{id}/validate-input/error/{index}")
                            .ExpandWidth().Padding(0f, 6f, 0f, 6f).AlignContentY(0.5f).Enter())
                 {
                     if (gui.Pass == Pass.Pass2Render)
                     {
-                        gui.DrawBackgroundRect(Color.FromArgb(40, negative.R, negative.G, negative.B), 3f);
+                        gui.DrawBackgroundRect(Color.FromArgb(40, severity.R, severity.G, severity.B), 3f);
                     }
 
-                    gui.DrawText(Message(messages[index], context), style.FontSize,
-                        negative, centerInRect: false);
+                    gui.DrawText(Message(result.Message, context), style.FontSize, severity, centerInRect: false);
                 }
             }
         }
@@ -131,6 +134,15 @@ sealed class ValidateInputDrawer : IAttributeDrawer
 
     internal static string Message(string message, FormRenderContext context) =>
         context.Translate?.Invoke(message) ?? message;
+
+    internal static Color SeverityColor(Gui gui, ValidationSeverity severity) =>
+        ExcaliburStyles.TokenColor(gui, severity switch
+        {
+            ValidationSeverity.Information => "text",
+            ValidationSeverity.Warning => "warning",
+            ValidationSeverity.Error => "negative",
+            _ => "negative",
+        });
 }
 
 /// <summary>
@@ -148,6 +160,20 @@ sealed class GuiColorDrawer : IAttributeDrawer
     {
         var tint = (GuiColorAttribute)attribute;
         var color = Color.FromArgb(Channel(tint.A), Channel(tint.R), Channel(tint.G), Channel(tint.B));
+        if (tint.Reference is { } reference && PresentationMember.TryRead(field, reference, out var resolved))
+        {
+            color = resolved switch
+            {
+                Color value => value,
+                System.Drawing.Color value => Color.FromArgb(value.A, value.R, value.G, value.B),
+                _ => color,
+            };
+            if (resolved is not Color and not System.Drawing.Color)
+            {
+                field.Options.FailureReporter?.Invoke(new FormFailure(FormFailureKind.Presentation, field.Target,
+                    field.Name, new InvalidOperationException($"Color member '{reference}' must return a color.")));
+            }
+        }
 
         // Read from the parent: the node keeps its scope across both passes, so reading inside would blend twice.
         var surface = new FormStyle(gui).Field;

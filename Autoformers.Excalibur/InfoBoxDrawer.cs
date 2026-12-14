@@ -10,6 +10,13 @@ sealed class InfoBoxDrawer : IAttributeDrawer
     public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
     {
         var info = (InfoBoxAttribute)attribute;
+        if (info.VisibleIfMemberName is { Length: > 0 } condition
+            && !context.PresentationCondition($"{id}/info/{condition}", gui.Pass,
+                () => PresentationMember.Flag(field, condition)))
+        {
+            next();
+            return;
+        }
         var style = new FormStyle(gui);
         var color = SeverityColor(gui, info.Type);
 
@@ -25,15 +32,18 @@ sealed class InfoBoxDrawer : IAttributeDrawer
                 }
 
                 gui.SetTextColor(color);
-                gui.WrappedLabel(Message(info, context), style.FontSize, copyable: false, id: $"{id}/info/text");
+                // The text sets the callout's height, so both passes must lay out the same text.
+                var text = context.Presented($"{id}/info/text", gui.Pass,
+                    () => PresentationMember.Text(field, info.Message));
+                gui.WrappedLabel(Message(text, context), style.FontSize, copyable: false, id: $"{id}/info/text");
             }
 
             next();
         }
     }
 
-    internal static string Message(InfoBoxAttribute info, FormRenderContext context) =>
-        context.Translate?.Invoke(info.Message) ?? info.Message;
+    internal static string Message(string text, FormRenderContext context) =>
+        context.Translate?.Invoke(text) ?? text;
 
     internal static Color SeverityColor(Gui gui, InfoBoxType type) => ExcaliburStyles.TokenColor(gui, type switch
     {

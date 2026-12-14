@@ -16,8 +16,23 @@ public sealed class FilePathAttribute : Attribute
     /// <summary>The accepted extensions, normalized with a leading dot and compared without case sensitivity.</summary>
     public string[] Extensions { get; }
 
+    /// <summary>Names a string-array member that supplies the accepted extensions for each owner.</summary>
+    public string? ExtensionsMember { get; set; }
+
     /// <summary>The filter name shown when a dialog offers more than one filter.</summary>
     public string FilterLabel { get; set; } = "Files";
+
+    /// <summary>The folder used to resolve relative selections, or a <c>$Member</c> reference.</summary>
+    public string? ParentFolder { get; set; }
+
+    /// <summary>Whether the stored path is absolute; defaults to preserve absolute dialog results.</summary>
+    public bool AbsolutePath { get; set; } = true;
+
+    /// <summary>Whether the selected file must exist according to the host file provider.</summary>
+    public bool RequireExistingPath { get; set; }
+
+    /// <summary>Whether stored paths use backslashes instead of the default forward slashes.</summary>
+    public bool UseBackslashes { get; set; }
 
     static string[] Normalize(string[] extensions)
     {

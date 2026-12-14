@@ -26,19 +26,74 @@ static class FormGroups
         var entries = collection.Entries();
         var view = Paging(entries.Count, settings, context.Pages, id);
         var isOpen = Heading(gui, collection.Label, id, context.Collapsed, context.Modified(field),
-            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context));
+            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context),
+            showFoldout: settings.ShowFoldout);
         if (!isOpen)
         {
             return;
         }
 
+        DrawCollectionEntries(gui, field, collection, id, context, settings, entries, view);
+    }
+
+    static void DrawCollectionEntries(Gui gui, FormField field, CollectionField collection, string id,
+        FormRenderContext context, ListDrawerSettingsAttribute settings, IReadOnlyList<FormField> entries,
+        PageView view)
+    {
         var draggable = settings.DraggableItems && collection.CanReorder;
-        var hideLabels = !settings.ShowIndexLabels && !collection.IsDictionary;
+        var hideLabels = !settings.ShowIndexLabels && string.IsNullOrEmpty(settings.ListElementLabelName)
+                         && !collection.IsDictionary;
         for (var i = view.Start; i < view.End; i++)
         {
-            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels))
+            if (!string.IsNullOrWhiteSpace(settings.ListElementLabelName))
+            {
+                ApplyElementLabel(gui, field, entries[i], settings.ListElementLabelName);
+            }
+
+            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels, settings))
             {
                 return;
+            }
+        }
+    }
+
+    static void ApplyElementLabel(Gui gui, FormField collection, FormField entry, string memberName)
+    {
+        try
+        {
+            var value = entry.GetValue();
+            if (value is null)
+            {
+                throw new InvalidOperationException(
+                    $"List element label member '{memberName}' cannot be read from a null element.");
+            }
+
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var members = value.GetType().GetMember(memberName, flags)
+                .Where(static member => member is PropertyInfo or FieldInfo).ToArray();
+            if (members.Length != 1)
+            {
+                throw new MissingMemberException(value.GetType().FullName, memberName);
+            }
+
+            var label = members[0] switch
+            {
+                PropertyInfo { GetMethod: not null } property when property.GetIndexParameters().Length == 0 =>
+                    property.GetValue(value),
+                FieldInfo info => info.GetValue(value),
+                _ => throw new InvalidOperationException(
+                    $"List element label member '{memberName}' must be a readable, non-indexed property or field.")
+            };
+            entry.Label = label?.ToString() is { Length: > 0 } text
+                ? text
+                : throw new InvalidOperationException($"List element label member '{memberName}' returned no text.");
+        }
+        catch (Exception exception)
+        {
+            if (gui.Pass == Pass.Pass1Build)
+            {
+                collection.Options.Report(FormFailureKind.Read, entry.GetValue() ?? collection.Target, memberName,
+                    exception);
             }
         }
     }
@@ -61,14 +116,18 @@ static class FormGroups
     static void HeaderActions(Gui gui, CollectionField collection, int count, PageView view,
         ListDrawerSettingsAttribute settings, string id, FormRenderContext context)
     {
-        HeaderText(gui, $"{count}", $"{id}/count");
+        if (settings.ShowItemCount)
+        {
+            HeaderText(gui, $"{count}", $"{id}/count");
+        }
         if (view.Count > 1)
         {
             PageControls(gui, view, id, context.Pages);
         }
 
         // A new entry lands at the end, so follow it to the last page.
-        if (collection.CanResize && FormControls.SmallButton(gui, "+", $"{id}/add") && collection.Add())
+        if (!settings.HideAddButton && collection.CanResize
+            && FormControls.SmallButton(gui, "+", $"{id}/add") && collection.Add())
         {
             context.Pages[id] = count / Math.Max(1, settings.NumberOfItemsPerPage);
         }
@@ -102,7 +161,7 @@ static class FormGroups
     /// <returns>True when the entry was removed, which shifts every later entry, so the rest of this frame's
     /// rows no longer address what they were built for.</returns>
     static bool DrawEntry(Gui gui, CollectionField collection, FormField entry, int index, string id,
-        FormRenderContext context, bool draggable, bool hideLabel)
+        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings)
     {
         var entryId = $"{id}/entry{index}";
         using (gui.Node(-1, -1, entryId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
@@ -122,7 +181,8 @@ static class FormGroups
                 AcceptDrop(gui, collection, id, index);
             }
 
-            if (!collection.CanResize || !FormControls.SmallButton(gui, "-", $"{entryId}/remove"))
+            if (settings.HideRemoveButton || !collection.CanResize
+                || !FormControls.SmallButton(gui, "-", $"{entryId}/remove"))
             {
                 return false;
             }
@@ -240,44 +300,104 @@ static class FormGroups
                 }
             });
 
+    /// <summary>
+    /// Draws a group's box. A horizontal group is unframed like Odin's: no border, padding only when set, a heading
+    /// only when its <see cref="FormGroupStyle.Title"/> is set, and members spaced by its gap. It takes its width,
+    /// margins, padding, width bounds and label width from <paramref name="layout"/>; other kinds keep the bordered
+    /// box and its label settings.
+    /// </summary>
     internal static void DrawAttributeGroup(Gui gui, string title, string id, FormGroupKind kind, bool expanded,
-        IReadOnlyList<FormField> fields, FormRenderContext context, Action drawContents)
+        IReadOnlyList<FormField> fields, FormRenderContext context, Action drawContents, bool hasActions = false,
+        FormGroupStyle? layout = null)
     {
-        if (!AnyGroupFieldVisible(gui, id, fields, context))
+        if (!hasActions && !AnyGroupFieldVisible(gui, id, fields, context))
         {
             return;
         }
 
         var style = new FormStyle(gui);
         var depth = style.Depth;
-        var padding = style.CompartmentPadding;
-        using (gui.Node(-1, -1, $"{id}/group").ExpandWidth().Direction(Axis.Vertical).Gap(2f)
-                   .Padding(padding, padding, padding, padding).Enter())
+        layout ??= FormGroupStyle.Default;
+        var horizontal = kind == FormGroupKind.Horizontal;
+        using (GroupNode(gui, id, style, horizontal, layout).Enter())
         {
-            if (gui.Pass == Pass.Pass2Render)
+            if (!horizontal)
             {
-                gui.DrawBackgroundRect(CompartmentFill(style.Background, style.Ink, depth), style.CornerRadius);
-                gui.DrawRectBorder(gui.CurrentNode.Rect, style.Divider, 1, style.CornerRadius);
+                DrawCompartment(gui, style, depth);
             }
 
-            if (context.InitializedGroups.Add(id) && !expanded)
-            {
-                context.Collapsed.Add(id);
-            }
-
-            title = GroupTitle(gui, context, title, id, fields[0]);
-            if (!DrawGroupHeading(gui, title, id, kind, fields, context, style))
+            InitializeGroup(context, id, expanded);
+            var controllerName = title;
+            title = ResolveGroupTitle(gui, context, layout.Title ?? (horizontal ? string.Empty : title), id, kind,
+                fields);
+            var isOpen = DrawGroupHeading(gui, title, controllerName, id, kind, fields, context, style, layout);
+            if (!isOpen)
             {
                 return;
             }
 
-            DrawGroupContents(gui, id, kind, depth, drawContents);
+            DrawGroupContents(gui, id, kind, depth, layout, drawContents);
         }
+    }
+
+    /// <summary>The group's box, not yet entered. A framed group pads by its compartment inset; a horizontal group
+    /// takes its width, bounds, margins and padding from <paramref name="layout"/>, in the same units.</summary>
+    static LayoutNode GroupNode(Gui gui, string id, FormStyle style, bool horizontal, FormGroupStyle layout)
+    {
+        var node = gui.Node(-1, -1, $"{id}/group").Direction(Axis.Vertical).Gap(2f);
+        if (!horizontal)
+        {
+            var inset = style.CompartmentPadding;
+            return node.Width(Size.Expand()).MinWidth(null).MaxWidth(null).Margin(0f, default, 0f, default)
+                .Padding(inset, inset, inset, inset);
+        }
+
+        return node.Width(layout.Width > 0f ? GroupSize(layout.Width) : Size.Expand())
+            .MinWidth(GroupBound(layout.MinWidth)).MaxWidth(GroupBound(layout.MaxWidth))
+            .Margin(0f, GroupSize(layout.MarginRight), 0f, GroupSize(layout.MarginLeft))
+            .Padding(0f, GroupSize(layout.PaddingRight), 0f, GroupSize(layout.PaddingLeft));
+    }
+
+    /// <summary>Reads an Odin-style size: 0 is unset, 0 to 1 is a fraction of the parent, larger values are pixels.
+    /// </summary>
+    static Size GroupSize(float value) =>
+        value <= 0f ? default : value <= 1f ? Size.Percentage(value) : Size.Pixels(value);
+
+    /// <summary>Reads an optional bound: 0 sets none, otherwise the same units as <see cref="GroupSize"/>.</summary>
+    static Size? GroupBound(float value) => value > 0f ? GroupSize(value) : null;
+
+    static void InitializeGroup(FormRenderContext context, string id, bool expanded)
+    {
+        if (context.InitializedGroups.Add(id) && !expanded)
+        {
+            context.Collapsed.Add(id);
+        }
+    }
+
+    static string ResolveGroupTitle(Gui gui, FormRenderContext context, string title, string id,
+        FormGroupKind kind, IReadOnlyList<FormField> fields)
+    {
+        if (fields.Count == 0)
+        {
+            return title;
+        }
+        if (kind == FormGroupKind.Toggle
+            && fields.Select(static field => field.Attribute<ToggleGroupAttribute>()?.Title)
+                .FirstOrDefault(static value => value is not null) is { } toggleTitle)
+        {
+            title = toggleTitle;
+        }
+        return GroupTitle(gui, context, title, id, fields[0]);
     }
 
     static bool AnyGroupFieldVisible(Gui gui, string id, IReadOnlyList<FormField> fields,
         FormRenderContext context)
     {
+        if (fields.Count == 0)
+        {
+            return true;
+        }
+
         for (var i = 0; i < fields.Count; i++)
         {
             if (context.IsVisible($"{id}/f{i}", fields[i], gui.Pass))
@@ -289,25 +409,34 @@ static class FormGroups
         return false;
     }
 
-    static bool DrawGroupHeading(Gui gui, string title, string id, FormGroupKind kind,
-        IReadOnlyList<FormField> fields, FormRenderContext context, FormStyle style)
+    static bool DrawGroupHeading(Gui gui, string title, string controllerName, string id, FormGroupKind kind,
+        IReadOnlyList<FormField> fields, FormRenderContext context, FormStyle style, FormGroupStyle layout)
     {
         var isOpen = kind switch
         {
             FormGroupKind.Tab => DrawTabHeading(gui, title, id, context),
-            FormGroupKind.Toggle => DrawToggleHeading(gui, title, id, fields, context),
+            FormGroupKind.Toggle => DrawToggleHeading(gui, controllerName, title, id, fields, context),
             FormGroupKind.Foldout => Heading(gui, title, id, context.Collapsed, false, null),
-            _ => DrawBoxHeading(gui, title, id, style)
+            _ => DrawBoxHeading(gui, title, id, style, layout)
         };
         return isOpen;
     }
 
-    static void DrawGroupContents(Gui gui, string id, FormGroupKind kind, int depth, Action drawContents)
+    /// <summary>Draws a group's members. A horizontal group spaces them by its gap and overrides the label column of
+    /// every row inside when its label width is positive; otherwise the form's default stands.</summary>
+    static void DrawGroupContents(Gui gui, string id, FormGroupKind kind, int depth, FormGroupStyle layout,
+        Action drawContents)
     {
+        var horizontal = kind == FormGroupKind.Horizontal;
+        var labelWidth = horizontal ? layout.LabelWidth : 0f;
         using (gui.StyledNode("form-group-values", id: $"{id}/body").ExpandWidth()
-                   .Direction(kind == FormGroupKind.Horizontal ? Axis.Horizontal : Axis.Vertical).Gap(2f).Enter())
+                   .Direction(horizontal ? Axis.Horizontal : Axis.Vertical).Gap(horizontal ? layout.Gap : 2f).Enter())
         {
             gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
+            if (labelWidth > 0f)
+            {
+                gui.CurrentNodeScope.Set(ControlStyles.Value<FormLabelWidth, float>(labelWidth));
+            }
             drawContents();
         }
     }
@@ -339,13 +468,13 @@ static class FormGroups
         return active;
     }
 
-    static bool DrawToggleHeading(Gui gui, string memberName, string id, IReadOnlyList<FormField> fields,
+    static bool DrawToggleHeading(Gui gui, string memberName, string title, string id, IReadOnlyList<FormField> fields,
         FormRenderContext context)
     {
         if (gui.Pass == Pass.Pass2Render && context.ToggleGroupValues.TryGetValue(id, out var snapshot))
         {
-            DrawToggleControl(gui, memberName, id, snapshot.Value, snapshot.Controller);
-            return snapshot.Value;
+            DrawToggleControl(gui, title, id, snapshot.Value, snapshot.Controller);
+            return snapshot.Controller is not null;
         }
 
         var ownerField = fields.FirstOrDefault();
@@ -371,9 +500,9 @@ static class FormGroups
             }).ToArray();
             var controller = FormField.Combine(controllers);
             var value = !controller.HasMixedValue && controller.GetValue() is true;
-            DrawToggleControl(gui, memberName, id, value, controller);
+            DrawToggleControl(gui, title, id, value, controller);
             context.ToggleGroupValues[id] = (value, controller);
-            return value;
+            return true;
         }
         catch (Exception exception)
         {
@@ -419,10 +548,16 @@ static class FormGroups
             $"Toggle group controller '{memberName}' must be a boolean field or property.");
     }
 
-    static bool DrawBoxHeading(Gui gui, string title, string id, FormStyle style)
+    /// <summary>Draws a box heading; an empty title, as an unnamed group has, draws none.</summary>
+    static bool DrawBoxHeading(Gui gui, string title, string id, FormStyle style, FormGroupStyle layout)
     {
+        if (!layout.ShowLabel || title.Length == 0)
+        {
+            return true;
+        }
+
         using (gui.StyledNode("form-group-title", id: $"{id}/head").ExpandWidth()
-                   .Height(style.RowHeight).AlignContentY(0.5f).Enter())
+                   .Height(style.RowHeight).AlignContentY(0.5f).AlignContentX(layout.CenterLabel ? 0.5f : 0f).Enter())
         {
             var titleStyle = gui.ResolvePart("form-group-title");
             gui.DrawText(title, titleStyle.GetLength("font-size") ?? style.FontSize,
@@ -507,7 +642,8 @@ static class FormGroups
 
     /// <summary>A clickable fold heading: arrow and title in the label column, optional actions beside it.</summary>
     /// <returns>Whether the group is open.</returns>
-    static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions)
+    static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions,
+        bool showFoldout = true)
     {
         var style = new FormStyle(gui);
         var isOpen = !collapsed.Contains(id);
@@ -516,26 +652,7 @@ static class FormGroups
                    .Direction(Axis.Horizontal).Gap(6f).Enter())
         {
             FormControls.MarkModified(gui, modified);
-            using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/head/label").Direction(Axis.Horizontal).Gap(2f)
-                       .AlignContentY(0.5f)
-                       .Enter())
-            {
-                if (gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick() && !collapsed.Add(id))
-                {
-                    collapsed.Remove(id);
-                }
-
-                using (gui.Node(10f, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f).AlignContentY(0.5f)
-                           .Enter())
-                {
-                    FormControls.FoldArrow(gui, isOpen);
-                }
-
-                var titleStyle = gui.ResolvePart("form-group-title");
-                var titleInk = titleStyle.GetColor("color") ?? style.Ink;
-                gui.DrawText(title, titleStyle.GetLength("font-size") ?? style.FontSize, titleInk,
-                    centerInRect: false, effects: FormControls.Emphasis(modified, titleInk));
-            }
+            HeadingLabel(gui, title, id, collapsed, modified, showFoldout, isOpen, style);
 
             if (actions is not null)
             {
@@ -547,6 +664,31 @@ static class FormGroups
             }
         }
 
-        return isOpen;
+        return isOpen || !showFoldout;
+    }
+
+    static void HeadingLabel(Gui gui, string title, string id, ISet<string> collapsed, bool modified,
+        bool showFoldout, bool isOpen, FormStyle style)
+    {
+        using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/head/label").Direction(Axis.Horizontal).Gap(2f)
+                   .AlignContentY(0.5f).Enter())
+        {
+            if (showFoldout && gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick() && !collapsed.Add(id))
+            {
+                collapsed.Remove(id);
+            }
+            if (showFoldout)
+            {
+                using (gui.Node(10f, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f)
+                           .AlignContentY(0.5f).Enter())
+                {
+                    FormControls.FoldArrow(gui, isOpen);
+                }
+            }
+            var titleStyle = gui.ResolvePart("form-group-title");
+            var titleInk = titleStyle.GetColor("color") ?? style.Ink;
+            gui.DrawText(title, titleStyle.GetLength("font-size") ?? style.FontSize, titleInk,
+                centerInRect: false, effects: FormControls.Emphasis(modified, titleInk));
+        }
     }
 }

@@ -9,7 +9,7 @@ sealed class IndentDrawer : IAttributeDrawer
     public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
     {
         var amount = Math.Max(0f, ((IndentAttribute)attribute).Amount);
-        using (gui.Node(-1, -1, $"{id}/indent").ExpandWidth().Margin(amount, 0f, 0f, 0f).Enter())
+        using (gui.Node(-1, -1, $"{id}/indent").ExpandWidth().Margin(0f, 0f, 0f, amount).Enter())
         {
             next();
         }
