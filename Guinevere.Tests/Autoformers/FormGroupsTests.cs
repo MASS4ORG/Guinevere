@@ -73,6 +73,43 @@ public class FormGroupsTests
     }
 
     [Fact]
+    public void ButtonNamedOnlyByGroupNameJoinsAButtonGroup()
+    {
+        var button = new Button("Run", static () => { }) { GroupName = "Actions" };
+
+        var group = Assert.Single(FormLayout.Build([], [button])).Group!;
+
+        Assert.Equal(FormGroupKind.Button, group.Kind);
+        Assert.Equal("Actions", group.Name);
+        Assert.Same(button, Assert.Single(group.Items).Button);
+    }
+
+    [Fact]
+    public void UngroupedButtonStaysAtTheLayoutRoot()
+    {
+        var button = new Button("Run", static () => { });
+
+        Assert.Same(button, Assert.Single(FormLayout.Build([], [button])).Button);
+    }
+
+    [Fact]
+    public void AgreedGroupTitleShowsSharedTextAndDashesDisagreeingSources()
+    {
+        Assert.Equal("Shared", FormGroups.AgreedGroupTitle(["Shared", "Shared"], "$Fallback"));
+        Assert.Equal("—", FormGroups.AgreedGroupTitle(["First", "Second"], "$Fallback"));
+        Assert.Equal("—", FormGroups.AgreedGroupTitle([null, "Shared"], "$Fallback"));
+    }
+
+    [Fact]
+    public void AgreedGroupTitleFallsBackWhenNoSourceHasText()
+    {
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([null, null], "$Fallback"));
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([" ", " "], "$Fallback"));
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([], "$Fallback"));
+        Assert.Equal("Only", FormGroups.AgreedGroupTitle(["Only"], "$Fallback"));
+    }
+
+    [Fact]
     public void DisplayFieldsWithoutMetadataRemainAtTheLayoutRoot()
     {
         var target = new object();

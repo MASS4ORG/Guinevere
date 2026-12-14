@@ -11,8 +11,7 @@ static class TypeFilterDrawer
         var contents = types.Count == 0
             ? EmptyOptions
             : types.Select(static type => (Content)type.Name).ToArray();
-        var currentType = field.GetValue()?.GetType();
-        var selectedIndex = field.HasMixedValue || currentType is null ? -1 : IndexOf(types, currentType);
+        var selectedIndex = field.HasMixedValue ? -1 : IndexOf(types, field.GetValue()?.GetType());
         var initialIndex = selectedIndex;
         var style = new FormStyle(gui);
 
@@ -31,7 +30,8 @@ static class TypeFilterDrawer
         }
     }
 
-    static int IndexOf(IReadOnlyList<Type> types, Type current)
+    /// <summary>The entry for the current type; a null current type matches none and gives -1.</summary>
+    static int IndexOf(IReadOnlyList<Type> types, Type? current)
     {
         for (var i = 0; i < types.Count; i++)
         {

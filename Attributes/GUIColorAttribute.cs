@@ -86,21 +86,32 @@ public sealed class GuiColorAttribute : Attribute
         }
         var name = text[..start].Trim();
         var parts = text[(start + 1)..^1].Split(',');
-        if (!(name.Equals("RGB", StringComparison.OrdinalIgnoreCase) && parts.Length == 3
-              || name.Equals("RGBA", StringComparison.OrdinalIgnoreCase) && parts.Length == 4))
+        if (!IsRgbFunction(name, parts.Length) || !TryParseChannels(parts, out var channels))
         {
             return false;
-        }
-        var channels = new float[4] { 0, 0, 0, 1 };
-        for (var index = 0; index < parts.Length; index++)
-        {
-            if (!float.TryParse(parts[index], System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out channels[index]) || !float.IsFinite(channels[index]))
-            {
-                return false;
-            }
         }
         result = (channels[0], channels[1], channels[2], channels[3]);
         return true;
     }
+
+    static bool IsRgbFunction(string name, int count) =>
+        name.Equals("RGB", StringComparison.OrdinalIgnoreCase) && count == 3
+        || name.Equals("RGBA", StringComparison.OrdinalIgnoreCase) && count == 4;
+
+    static bool TryParseChannels(string[] parts, out float[] channels)
+    {
+        channels = [0, 0, 0, 1];
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (!TryParseChannel(parts[index], out channels[index]))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static bool TryParseChannel(string text, out float channel) =>
+        float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+            out channel) && float.IsFinite(channel);
 }

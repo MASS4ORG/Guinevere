@@ -104,63 +104,85 @@ static class NumericMinimum
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
         if (IsVector(fieldType))
         {
-            var vectorMinimum = (float)minimumValue;
-            return ClampVector(value, vectorMinimum < minimumValue ? MathF.BitIncrement(vectorMinimum) : vectorMinimum,
-                minimum: true);
+            return ClampVector(value, FloatAtLeast(minimumValue), minimum: true);
         }
         if (fieldType == typeof(double))
         {
-            var current = Convert.ToDouble(value, CultureInfo.InvariantCulture);
-            return double.IsNaN(current) || current < minimumValue ? minimumValue : current;
+            return ClampMinimumDouble(value, minimumValue);
         }
-
         if (fieldType == typeof(float))
         {
-            var current = Convert.ToSingle(value, CultureInfo.InvariantCulture);
-            if (float.IsNaN(current) || current < minimumValue)
-            {
-                var result = (float)minimumValue;
-                return result < minimumValue ? MathF.BitIncrement(result) : result;
-            }
-
-            return current;
+            return ClampMinimumFloat(value, minimumValue);
         }
-
         if (IntegralBounds.TryGetValue(fieldType, out var bounds))
         {
-            if (minimumValue < (double)bounds.Min)
-            {
-                return value;
-            }
-
-            var decimalMinimum = GetExactMinimum(minimum, range, minimumValue)
-                ?? Convert.ToDecimal(minimumValue, CultureInfo.InvariantCulture);
-            var integralMinimum = decimal.Ceiling(decimalMinimum);
-            if (integralMinimum > bounds.Max)
-            {
-                throw new InvalidOperationException($"Minimum {minimumValue} exceeds the maximum value of '{fieldType}'.");
-            }
-
-            var current = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-            return Convert.ChangeType(Math.Max(current, Math.Max(integralMinimum, bounds.Min)), fieldType,
-                CultureInfo.InvariantCulture);
+            return ClampMinimumIntegral(value, fieldType, minimum, range, minimumValue, bounds);
         }
-
         if (fieldType == typeof(decimal))
         {
-            if (minimumValue < (double)decimal.MinValue)
-            {
-                return value;
-            }
-
-            var decimalMinimum = GetExactMinimum(minimum, range, minimumValue)
-                ?? Convert.ToDecimal(minimumValue, CultureInfo.InvariantCulture);
-            var current = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-            return Math.Max(current, decimalMinimum);
+            return ClampMinimumDecimal(value, minimum, range, minimumValue);
         }
 
         throw new InvalidOperationException($"MinValue requires a numeric field, but '{fieldType}' is not numeric.");
     }
+
+    static float FloatAtLeast(double minimumValue)
+    {
+        var result = (float)minimumValue;
+        return result < minimumValue ? MathF.BitIncrement(result) : result;
+    }
+
+    static object ClampMinimumDouble(object value, double minimumValue)
+    {
+        var current = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+        return double.IsNaN(current) || current < minimumValue ? minimumValue : current;
+    }
+
+    static object ClampMinimumFloat(object value, double minimumValue)
+    {
+        var current = Convert.ToSingle(value, CultureInfo.InvariantCulture);
+        if (float.IsNaN(current) || current < minimumValue)
+        {
+            return FloatAtLeast(minimumValue);
+        }
+
+        return current;
+    }
+
+    static object ClampMinimumIntegral(object value, Type fieldType, MinValueAttribute minimum,
+        (float Min, float Max)? range, double minimumValue, (decimal Min, decimal Max) bounds)
+    {
+        if (minimumValue < (double)bounds.Min)
+        {
+            return value;
+        }
+
+        var integralMinimum = decimal.Ceiling(DecimalMinimum(minimum, range, minimumValue));
+        if (integralMinimum > bounds.Max)
+        {
+            throw new InvalidOperationException($"Minimum {minimumValue} exceeds the maximum value of '{fieldType}'.");
+        }
+
+        var current = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        return Convert.ChangeType(Math.Max(current, Math.Max(integralMinimum, bounds.Min)), fieldType,
+            CultureInfo.InvariantCulture);
+    }
+
+    static object ClampMinimumDecimal(object value, MinValueAttribute minimum, (float Min, float Max)? range,
+        double minimumValue)
+    {
+        if (minimumValue < (double)decimal.MinValue)
+        {
+            return value;
+        }
+
+        var decimalMinimum = DecimalMinimum(minimum, range, minimumValue);
+        var current = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        return Math.Max(current, decimalMinimum);
+    }
+
+    static decimal DecimalMinimum(MinValueAttribute minimum, (float Min, float Max)? range, double minimumValue) =>
+        GetExactMinimum(minimum, range, minimumValue) ?? Convert.ToDecimal(minimumValue, CultureInfo.InvariantCulture);
 
     public static Exception? MaximumIncompatibility(Type fieldType, MaxValueAttribute maximum,
         (float Min, float Max)? range)
@@ -177,13 +199,11 @@ static class NumericMinimum
     public static object ClampMaximum(object value, Type fieldType, MaxValueAttribute maximum,
         (float Min, float Max)? range)
     {
-        var bound = Math.Min(maximum.Maximum, range?.Max ?? double.PositiveInfinity);
+        var bound = EffectiveMaximum(maximum, range);
         fieldType = Nullable.GetUnderlyingType(fieldType) ?? fieldType;
         if (IsVector(fieldType))
         {
-            var vectorMaximum = (float)bound;
-            return ClampVector(value, vectorMaximum > bound ? MathF.BitDecrement(vectorMaximum) : vectorMaximum,
-                minimum: false);
+            return ClampVector(value, FloatAtMost(bound), minimum: false);
         }
         if (fieldType == typeof(double))
         {
@@ -295,6 +315,12 @@ static class NumericMinimum
         }
         return decimal.TryParse(bound.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float,
             CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+    }
+
+    static float FloatAtMost(double bound)
+    {
+        var result = (float)bound;
+        return result > bound ? MathF.BitDecrement(result) : result;
     }
 
     static Exception MaximumBelowType(Type fieldType, double bound) =>

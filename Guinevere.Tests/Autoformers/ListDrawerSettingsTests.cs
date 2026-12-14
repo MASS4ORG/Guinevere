@@ -161,6 +161,27 @@ public class ListDrawerSettingsTests
         public List<Item> InvalidLabels { get; set; } = [new() { Title = "fallback" }];
     }
 
+    [Fact]
+    public void ElementLabelReadsFieldsAndPropertiesAndRejectsUnusableMembers()
+    {
+        var element = new LabelMembers();
+
+        Assert.Equal("field text", FormGroups.ElementLabel(element, nameof(LabelMembers.Text)));
+        Assert.Equal("property text", FormGroups.ElementLabel(element, nameof(LabelMembers.Caption)));
+        Assert.Throws<InvalidOperationException>(() => FormGroups.ElementLabel(null, nameof(LabelMembers.Text)));
+        Assert.Throws<InvalidOperationException>(() => FormGroups.ElementLabel(element, "Item"));
+        Assert.Throws<InvalidOperationException>(() => FormGroups.ElementLabel(element, nameof(LabelMembers.Empty)));
+        Assert.Throws<MissingMemberException>(() => FormGroups.ElementLabel(element, "Absent"));
+    }
+
+    sealed class LabelMembers
+    {
+        public string Text = "field text";
+        public string Caption { get; set; } = "property text";
+        public string Empty { get; set; } = string.Empty;
+        public string this[int index] => "indexed";
+    }
+
     sealed class Item
     {
         public string Title { get; set; } = string.Empty;

@@ -61,32 +61,7 @@ static class FormGroups
     {
         try
         {
-            var value = entry.GetValue();
-            if (value is null)
-            {
-                throw new InvalidOperationException(
-                    $"List element label member '{memberName}' cannot be read from a null element.");
-            }
-
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var members = value.GetType().GetMember(memberName, flags)
-                .Where(static member => member is PropertyInfo or FieldInfo).ToArray();
-            if (members.Length != 1)
-            {
-                throw new MissingMemberException(value.GetType().FullName, memberName);
-            }
-
-            var label = members[0] switch
-            {
-                PropertyInfo { GetMethod: not null } property when property.GetIndexParameters().Length == 0 =>
-                    property.GetValue(value),
-                FieldInfo info => info.GetValue(value),
-                _ => throw new InvalidOperationException(
-                    $"List element label member '{memberName}' must be a readable, non-indexed property or field.")
-            };
-            entry.Label = label?.ToString() is { Length: > 0 } text
-                ? text
-                : throw new InvalidOperationException($"List element label member '{memberName}' returned no text.");
+            entry.Label = ElementLabel(entry.GetValue(), memberName);
         }
         catch (Exception exception)
         {
@@ -97,6 +72,38 @@ static class FormGroups
             }
         }
     }
+
+    /// <summary>The text an element shows for its label member, read from a non-null element and never blank.</summary>
+    internal static string ElementLabel(object? element, string memberName)
+    {
+        if (element is null)
+        {
+            throw new InvalidOperationException(
+                $"List element label member '{memberName}' cannot be read from a null element.");
+        }
+
+        var label = ReadLabelMember(ElementLabelMember(element.GetType(), memberName), element, memberName);
+        return label?.ToString() is { Length: > 0 } text
+            ? text
+            : throw new InvalidOperationException($"List element label member '{memberName}' returned no text.");
+    }
+
+    static MemberInfo ElementLabelMember(Type type, string memberName)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var members = type.GetMember(memberName, flags)
+            .Where(static member => member is PropertyInfo or FieldInfo).ToArray();
+        return members.Length == 1 ? members[0] : throw new MissingMemberException(type.FullName, memberName);
+    }
+
+    static object? ReadLabelMember(MemberInfo member, object element, string memberName) => member switch
+    {
+        PropertyInfo { GetMethod: not null } property when property.GetIndexParameters().Length == 0 =>
+            property.GetValue(element),
+        FieldInfo field => field.GetValue(element),
+        _ => throw new InvalidOperationException(
+            $"List element label member '{memberName}' must be a readable, non-indexed property or field.")
+    };
 
     /// <summary>The page to show, clamped to the pages that exist; one page holding everything without paging.</summary>
     internal static PageView Paging(int count, ListDrawerSettingsAttribute settings, IDictionary<string, int> pages,
@@ -580,18 +587,22 @@ static class FormGroups
         }
 
         var name = title[1..];
-        var titles = field.Sources.Select(source => ReadGroupTitle(source, name)).ToArray();
-        if (titles.Length > 1 && titles.Skip(1).Any(value => !string.Equals(value, titles[0], StringComparison.Ordinal)))
-        {
-            title = "—";
-        }
-        else
-        {
-            title = titles.FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value)) ?? title;
-        }
-
+        title = AgreedGroupTitle(field.Sources.Select(source => ReadGroupTitle(source, name)).ToArray(), title);
         context.GroupTitles[id] = title;
         return title;
+    }
+
+    /// <summary>The title shared by every source: a dash when the sources disagree, else the first non-blank title,
+    /// or the fallback when none has text.</summary>
+    internal static string AgreedGroupTitle(IReadOnlyList<string?> titles, string fallback)
+    {
+        if (titles.Count > 1
+            && titles.Skip(1).Any(value => !string.Equals(value, titles[0], StringComparison.Ordinal)))
+        {
+            return "—";
+        }
+
+        return titles.FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value)) ?? fallback;
     }
 
     static string? ReadGroupTitle(FormField field, string name)

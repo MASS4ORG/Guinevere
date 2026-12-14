@@ -67,9 +67,14 @@ static class CallbackResolver
         }
 
         var parameters = method.GetParameters();
-        return parameters.Length == 0 || parameters.Length is 1 or 2
-            && parameters[0].ParameterType == typeof(CollectionChange)
-            && (parameters.Length == 1 || parameters[1].ParameterType.IsAssignableFrom(collectionType));
+        return parameters.Length switch
+        {
+            0 => true,
+            1 => parameters[0].ParameterType == typeof(CollectionChange),
+            2 => parameters[0].ParameterType == typeof(CollectionChange)
+                && parameters[1].ParameterType.IsAssignableFrom(collectionType),
+            _ => false,
+        };
     }
 
     static Resolution Resolve(Type ownerType, Type valueType, string methodName)

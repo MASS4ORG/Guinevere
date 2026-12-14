@@ -41,27 +41,32 @@ static class FormLayout
     {
         for (var buttonIndex = 0; buttonIndex < buttons.Count; buttonIndex++)
         {
-            var button = buttons[buttonIndex];
-            var groups = ExpandAll(button.GroupAttributes.Select(Group)
-                .Where(static group => group is not null).Select(static group => group!.Value), declarations).ToArray();
-            if (groups.Length == 0 && button.GroupName is not null)
-            {
-                groups = [.. Expand(new GroupSpec(FormGroupKind.Button, button.GroupName, true,
-                    FormGroupStyle.Default), declarations)];
-            }
-            if (groups.Length == 0)
-            {
-                roots.Add(new Entry(button));
-                continue;
-            }
-
-            var siblings = roots;
-            foreach (var group in groups)
-            {
-                siblings = FindOrAddGroup(siblings, group, fieldCount + buttonIndex).Group!.Items;
-            }
-            siblings.Add(new Entry(button));
+            AddButton(roots, buttons[buttonIndex], fieldCount + buttonIndex, declarations);
         }
+    }
+
+    static void AddButton(List<Entry> roots, Button button, int index,
+        IReadOnlyDictionary<string, GroupSpec> declarations)
+    {
+        var siblings = roots;
+        foreach (var group in ButtonGroups(button, declarations))
+        {
+            siblings = FindOrAddGroup(siblings, group, index).Group!.Items;
+        }
+        siblings.Add(new Entry(button));
+    }
+
+    /// <summary>The groups a button sits in: its group attributes, or else one button group named by its name.</summary>
+    static IReadOnlyList<GroupSpec> ButtonGroups(Button button, IReadOnlyDictionary<string, GroupSpec> declarations)
+    {
+        var groups = ExpandAll(button.GroupAttributes.Select(Group)
+            .Where(static group => group is not null).Select(static group => group!.Value), declarations).ToArray();
+        if (groups.Length > 0 || button.GroupName is null)
+        {
+            return groups;
+        }
+
+        return Expand(new GroupSpec(FormGroupKind.Button, button.GroupName, true, FormGroupStyle.Default), declarations);
     }
 
     static IEnumerable<GroupSpec> ExpandAll(IEnumerable<GroupSpec> groups,

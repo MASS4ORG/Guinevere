@@ -64,6 +64,23 @@ public class AttributeTests
         Assert.Equal((0f, 1f, 0f, 0.5f), (rgba.R, rgba.G, rgba.B, rgba.A));
     }
 
+    [Theory]
+    [InlineData("RGB(0.5, 0.25, 1)", 0.5f, 0.25f, 1f, 1f)]
+    [InlineData("rgba(0, 1, 0, 0.5)", 0f, 1f, 0f, 0.5f)]
+    [InlineData("RGB(1, 0, 0, 0.5)", 1f, 0f, 1f, 1f)]
+    [InlineData("RGBA(1, 0, 0)", 1f, 0f, 1f, 1f)]
+    [InlineData("RGB(NaN, 0, 0)", 1f, 0f, 1f, 1f)]
+    [InlineData("RGB(x, 0, 0)", 1f, 0f, 1f, 1f)]
+    [InlineData("RGB(1, 0, 0", 1f, 0f, 1f, 1f)]
+    [InlineData("RGB", 1f, 0f, 1f, 1f)]
+    public void GuiColorParsesRgbFunctionsAndRejectsMalformedOnes(string text, float r, float g, float b, float a)
+    {
+        var color = new GuiColorAttribute(text);
+
+        Assert.Equal((r, g, b, a), (color.R, color.G, color.B, color.A));
+        Assert.Null(color.Reference);
+    }
+
     [Fact]
     public void TitleAndRequiredKeepTheirArguments()
     {

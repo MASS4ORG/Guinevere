@@ -71,10 +71,40 @@ public sealed class CollectionChangeTests
         Assert.Empty(arrayOwner.Changes);
     }
 
+    [Fact]
+    public void CollectionCallbacksBindOnlyTheSupportedParameterShapes()
+    {
+        var none = new NoArgumentOwner();
+        Assert.True(CollectionOf(none).Add());
+        Assert.Equal(1, none.Calls);
+
+        var pair = new ObjectPairOwner { Values = [1] };
+        Assert.True(CollectionOf(pair).Add());
+        Assert.Same(pair.Values, pair.Received);
+
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<StringChangeOwner>()).Kind);
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<StringCollectionOwner>()).Kind);
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<ResultOwner>()).Kind);
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<GenericOwner>()).Kind);
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<ExtraParameterOwner>()).Kind);
+        Assert.Equal(FormFailureKind.Callback, Assert.Single(RejectedCallbackFailures<AmbiguousOwner>()).Kind);
+    }
+
     static FormField Field(Owner owner, FormOptions? options = null) =>
         FormField.ForMember(typeof(Owner).GetProperty(nameof(Owner.Values))!, owner, options);
 
     static CollectionField Collection(Owner owner) => CollectionField.TryCreate(Field(owner))!;
+
+    static CollectionField CollectionOf<T>(T owner) where T : class =>
+        CollectionField.TryCreate(FormField.ForMember(typeof(T).GetProperty(nameof(Owner.Values))!, owner))!;
+
+    static List<FormFailure> RejectedCallbackFailures<T>() where T : class, new()
+    {
+        List<FormFailure> failures = [];
+        FormField.ForMember(typeof(T).GetProperty(nameof(Owner.Values))!, new T(),
+            new FormOptions { FailureReporter = failures.Add });
+        return failures;
+    }
 
     sealed class Owner
     {
@@ -99,5 +129,57 @@ public sealed class CollectionChangeTests
         public List<int> Counts { get; } = [];
         void Before(CollectionChange change, List<int> values) => Counts.Add(values.Count);
         void After(CollectionChange change, object values) => Counts.Add(((List<int>)values).Count);
+    }
+
+    sealed class NoArgumentOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        public int Calls { get; private set; }
+        void OnChanged() => Calls++;
+    }
+
+    sealed class ObjectPairOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        public object? Received { get; private set; }
+        void OnChanged(CollectionChange change, object values) => Received = values;
+    }
+
+    sealed class StringChangeOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        void OnChanged(string change) => throw new InvalidOperationException("not bound");
+    }
+
+    sealed class StringCollectionOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        void OnChanged(CollectionChange change, string values) => throw new InvalidOperationException("not bound");
+    }
+
+    sealed class ResultOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        int OnChanged() => throw new InvalidOperationException("not bound");
+    }
+
+    sealed class GenericOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        void OnChanged<T>() => throw new InvalidOperationException("not bound");
+    }
+
+    sealed class ExtraParameterOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        void OnChanged(CollectionChange change, object values, int extra) =>
+            throw new InvalidOperationException("not bound");
+    }
+
+    sealed class AmbiguousOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))] public List<int> Values { get; set; } = [];
+        void OnChanged() => throw new InvalidOperationException("not bound");
+        void OnChanged(CollectionChange change) => throw new InvalidOperationException("not bound");
     }
 }

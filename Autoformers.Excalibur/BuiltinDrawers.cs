@@ -259,23 +259,12 @@ static class BuiltinDrawers
     {
         min = slider.Min;
         max = slider.Max;
-        if (slider.MinMaxGetter is { } both)
+        var resolved = slider.MinMaxGetter is { } both
+            ? TryRangeBounds(field, both, out min, out max)
+            : TryEndpoint(field, slider.MinGetter, ref min) && TryEndpoint(field, slider.MaxGetter, ref max);
+        if (!resolved)
         {
-            if (!TryRangeBounds(field, both, out min, out max))
-            {
-                return false;
-            }
-        }
-        else
-        {
-            if (slider.MinGetter is not null && !PresentationMember.TryNumber(field, slider.MinGetter, out min))
-            {
-                return false;
-            }
-            if (slider.MaxGetter is not null && !PresentationMember.TryNumber(field, slider.MaxGetter, out max))
-            {
-                return false;
-            }
+            return false;
         }
 
         if (double.IsFinite(min) && double.IsFinite(max) && max > min)
@@ -288,6 +277,10 @@ static class BuiltinDrawers
         return false;
     }
 
+    /// <summary>One endpoint from its member reference; without a reference the fixed limit stands.</summary>
+    static bool TryEndpoint(FormField field, string? getter, ref double endpoint) =>
+        getter is null || PresentationMember.TryNumber(field, getter, out endpoint);
+
     static bool TryRangeBounds(FormField field, string member, out double min, out double max)
     {
         min = 0;
@@ -299,9 +292,8 @@ static class BuiltinDrawers
 
         try
         {
-            var type = range.GetType();
-            var lower = type.GetProperty("Minimum")?.GetValue(range) ?? type.GetField("X")?.GetValue(range);
-            var upper = type.GetProperty("Maximum")?.GetValue(range) ?? type.GetField("Y")?.GetValue(range);
+            var lower = RangeComponent(range, "Minimum", "X");
+            var upper = RangeComponent(range, "Maximum", "Y");
             if (lower is null || upper is null)
             {
                 return false;
@@ -310,14 +302,23 @@ static class BuiltinDrawers
             max = Convert.ToDouble(upper, CultureInfo.InvariantCulture);
             return true;
         }
-        catch (Exception exception) when (exception is InvalidCastException or FormatException or OverflowException
-            or TargetInvocationException)
+        catch (Exception exception) when (IsRangeFailure(exception))
         {
             field.Options.FailureReporter?.Invoke(new FormFailure(FormFailureKind.Presentation, field.Target,
                 field.Name, exception));
             return false;
         }
     }
+
+    /// <summary>A range's bound: its named property when it has one, otherwise the field with the given name.</summary>
+    static object? RangeComponent(object range, string property, string field)
+    {
+        var type = range.GetType();
+        return type.GetProperty(property)?.GetValue(range) ?? type.GetField(field)?.GetValue(range);
+    }
+
+    static bool IsRangeFailure(Exception exception) =>
+        exception is InvalidCastException or FormatException or OverflowException or TargetInvocationException;
 
     static void DrawNumberEditor(Gui gui, FormField field, Type type, string id, double current, double min,
         double max)
@@ -354,18 +355,7 @@ static class BuiltinDrawers
                 CultureInfo.InvariantCulture);
             var maximum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Maximum))!.GetValue(boxed),
                 CultureInfo.InvariantCulture);
-            var (limitMin, limitMax) = NumberBounds(field, FormControls.TypeRange(type));
-            if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
-            {
-                if (!PresentedSliderBounds(context, gui.Pass, id, field, slider, out var sliderMin, out var sliderMax))
-                {
-                    return false;
-                }
-                limitMin = Math.Max(limitMin, sliderMin);
-                limitMax = Math.Min(limitMax, sliderMax);
-            }
-
-            if (limitMin > limitMax)
+            if (!TryLimits(gui, field, id, context, type, out var limitMin, out var limitMax))
             {
                 return false;
             }
@@ -376,6 +366,24 @@ static class BuiltinDrawers
                 return DrawRangeFields(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
             }
             return DrawSliders(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
+        }
+
+        /// <summary>The range's limits, narrowed by its slider; false when unresolved or inverted.</summary>
+        static bool TryLimits(Gui gui, FormField field, string id, FormRenderContext context, Type type,
+            out double limitMin, out double limitMax)
+        {
+            (limitMin, limitMax) = NumberBounds(field, FormControls.TypeRange(type));
+            if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
+            {
+                if (!PresentedSliderBounds(context, gui.Pass, id, field, slider, out var sliderMin, out var sliderMax))
+                {
+                    return false;
+                }
+                limitMin = Math.Max(limitMin, sliderMin);
+                limitMax = Math.Min(limitMax, sliderMax);
+            }
+
+            return !(limitMin > limitMax);
         }
 
         static bool DrawRangeFields(Gui gui, FormField field, string id, Type rangeType, Type type,
