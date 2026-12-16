@@ -65,9 +65,10 @@ public sealed class CollectionChangeTests
         Assert.Empty(readOnly.Changes);
 
         var arrayOwner = new ArrayOwner { Values = [1] };
-        var failed = CollectionField.TryCreate(FormField.ForMember(
-            typeof(ArrayOwner).GetProperty(nameof(ArrayOwner.Values))!, arrayOwner))!;
-        Assert.False(failed.Add());
+        var frozenArray = CollectionField.TryCreate(FormField.ForMember(
+            typeof(ArrayOwner).GetProperty(nameof(ArrayOwner.Values))!, arrayOwner,
+            new FormOptions { ReadOnly = true }))!;
+        Assert.False(frozenArray.Add());
         Assert.Empty(arrayOwner.Changes);
     }
 

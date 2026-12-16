@@ -95,19 +95,19 @@ public class CollectionFieldTests
     }
 
     [Fact]
-    public void ArrayEntriesAreWritableButArrayIsNotResizable()
+    public void ArrayEntriesAreWritableAndArrayResizesByReplacement()
     {
         var target = new Model();
         var collection = Collection(target, nameof(Model.Array));
 
         Assert.Equal(typeof(string), collection.ElementType);
         Assert.False(collection.IsReadOnly);
-        Assert.False(collection.CanResize);
-        Assert.False(collection.Add());
-        Assert.False(collection.RemoveAt(0));
+        Assert.True(collection.CanResize);
 
         Assert.True(collection.Entries()[0].SetValue("z"));
-        Assert.Equal(["z", "b"], target.Array);
+        Assert.True(collection.Add());
+        Assert.True(collection.RemoveAt(0));
+        Assert.Equal(["b", ""], target.Array);
     }
 
     [Fact]

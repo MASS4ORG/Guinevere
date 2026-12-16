@@ -16,6 +16,12 @@ public sealed class ValueDropdownAttribute(string providerName) : Attribute
 
     /// <summary>On a list, hides values held by other elements from each element's options.</summary>
     public bool ExcludeExistingValuesInList { get; set; }
+
+    /// <summary>
+    /// On a list, whether each element draws its own dropdown. When false, elements draw as plain fields and the
+    /// list's add control picks the new element from the options.
+    /// </summary>
+    public bool DrawDropdownForListElements { get; set; } = true;
 }
 
 /// <summary>Constrains the runtime types accepted by a host's nested-object editor.</summary>

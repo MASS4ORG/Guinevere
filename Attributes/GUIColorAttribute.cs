@@ -1,7 +1,10 @@
 namespace MASS4.Attributes;
 
-/// <summary>Tints the field's controls (text and surface); nested content inherits the tint.</summary>
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
+/// <summary>
+/// Tints the member's controls (text and surface); nested content inherits the tint, and a nested tint multiplies
+/// into it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method)]
 public sealed class GuiColorAttribute : Attribute
 {
     /// <summary>A tint from channels in 0–1.</summary>

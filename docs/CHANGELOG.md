@@ -6,12 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-- Added: HorizontalGroup label width, padding and width bounds
 - Added: explicit form validation and commit policies #183
-- Added: typed value dropdowns and inline editor policies #181
-- Added: nested form layout groups #180
-- Added: conditional form attributes #178
-- Added: form presentation attributes and inline actions #182
+- Added: typed value dropdowns, custom list insertion and inline editor policies #181
+- Added: nested form layout groups with horizontal sizing and padding #180
+- Added: conditional form and button attributes #178
+- Added: form presentation attributes, inline actions and nested GUI color tints #182
 
 ## [7.5.0] - 2026-12-13
 

@@ -125,59 +125,26 @@ public static class FormBuilder
     static Button CreateButton(object target, FormOptions options, MethodInfo method)
     {
         var attribute = method.GetCustomAttribute<ButtonAttribute>() ?? new ButtonAttribute();
+        var tint = method.GetCustomAttribute<GuiColorAttribute>();
+        var tintOwner = tint is null ? null : new FormField(FormField.Humanize(method.Name), typeof(object), target,
+            () => null, _ => false, null, isReadOnly: true) { Options = options };
         var parameters = method.GetParameters();
-        var state = ActionStates.GetValue(target, static _ => new ConcurrentDictionary<MethodInfo, ActionState>())
-            .GetOrAdd(method, _ => new ActionState([.. parameters.Select(parameter => parameter.HasDefaultValue
-                ? parameter.DefaultValue
-                : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null)]));
-        var values = state.Values;
-        var arguments = parameters.Select((parameter, index) => new FormField(
-            FormField.Humanize(parameter.Name ?? $"Argument {index + 1}"), parameter.ParameterType, target,
-            () => values[index], value =>
-            {
-                if (value is null && parameter.ParameterType.IsValueType
-                    && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
-                {
-                    return false;
-                }
-                if (value is not null && !parameter.ParameterType.IsInstanceOfType(value))
-                {
-                    return false;
-                }
-                values[index] = value;
-                return true;
-            }, null, isReadOnly: false)
-        { Options = options }).ToArray();
+        var values = ActionValues(target, method, parameters);
+        var arguments = parameters
+            .Select((parameter, index) => ArgumentField(target, options, parameter, index, values)).ToArray();
+        var visibility = ButtonConditions.Visibility(target, method, options);
+        var enablement = ButtonConditions.Enablement(target, method, options);
+        bool CanRun() => !IsLocked(options, target, method.Name) && (enablement?.Invoke() ?? true);
         return new Button(attribute.Label is null ? FormField.Humanize(method.Name) : attribute.Label,
-                () =>
-                {
-                    try
-                    {
-                        if (options.ReadOnlyCondition?.Invoke() == true)
-                        {
-                            return;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        options.Report(FormFailureKind.Condition, target, method.Name, ex);
-                        return;
-                    }
-
-                    try
-                    {
-                        method.Invoke(target, values);
-                        options.MutationNotifier?.Invoke(target);
-                    }
-                    catch (TargetInvocationException ex) when (ex.InnerException is not null)
-                    {
-                        options.Report(FormFailureKind.Action, target, method.Name, ex);
-                    }
-                })
+                () => RunAction(target, options, method, values, CanRun),
+                CanRun)
         {
+            CanShow = visibility,
             Arguments = arguments,
             Icon = attribute.Icon,
             Size = attribute.Size,
+            Tint = tint,
+            TintOwner = tintOwner,
             GroupName = method.GetCustomAttribute<ButtonGroupAttribute>()?.Name,
             GroupAttributes = [.. method.GetCustomAttributes<Attribute>()
                 .Where(attribute => FormLayout.IsGroup(attribute))],
@@ -185,7 +152,77 @@ public static class FormBuilder
         };
     }
 
+    /// <summary>The argument values a method keeps for its target, seeded with each parameter's default.</summary>
+    static object?[] ActionValues(object target, MethodInfo method, ParameterInfo[] parameters) =>
+        ActionStates.GetValue(target, static _ => new ConcurrentDictionary<MethodInfo, ActionState>())
+            .GetOrAdd(method, _ => new ActionState([.. parameters.Select(DefaultArgument)])).Values;
+
+    static object? DefaultArgument(ParameterInfo parameter) => parameter.HasDefaultValue
+        ? parameter.DefaultValue
+        : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null;
+
+    static FormField ArgumentField(object target, FormOptions options, ParameterInfo parameter, int index,
+        object?[] values) => new(FormField.Humanize(parameter.Name ?? $"Argument {index + 1}"), parameter.ParameterType,
+            target, () => values[index], value => SetArgument(parameter, values, index, value), null, isReadOnly: false)
+        { Options = options };
+
+    /// <summary>Stores an argument only when it fits the parameter: no null for a non-nullable value type.</summary>
+    static bool SetArgument(ParameterInfo parameter, object?[] values, int index, object? value)
+    {
+        if (value is null && parameter.ParameterType.IsValueType
+            && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
+        {
+            return false;
+        }
+
+        if (value is not null && !parameter.ParameterType.IsInstanceOfType(value))
+        {
+            return false;
+        }
+
+        values[index] = value;
+        return true;
+    }
+
+    /// <summary>Runs a button's method when its live rules allow it; an exception from the method is reported.</summary>
+    static void RunAction(object target, FormOptions options, MethodInfo method, object?[] values, Func<bool> canRun)
+    {
+        if (!canRun())
+        {
+            return;
+        }
+
+        try
+        {
+            method.Invoke(target, values);
+            options.MutationNotifier?.Invoke(target);
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            options.Report(FormFailureKind.Action, target, method.Name, ex);
+        }
+    }
+
     sealed record ActionState(object?[] Values);
+
+    /// <summary>Evaluates the live read-only rule now; a throwing rule is reported and locks the action.</summary>
+    static bool IsLocked(FormOptions options, object target, string member)
+    {
+        if (options.ReadOnlyCondition is not { } condition)
+        {
+            return false;
+        }
+
+        try
+        {
+            return condition();
+        }
+        catch (Exception ex)
+        {
+            options.Report(FormFailureKind.Condition, target, member, ex);
+            return true;
+        }
+    }
 
     /// <summary>A property getter can throw on a half-built object; such members are skipped.</summary>
     static bool CanReadSafely(MemberMetadata metadata, object target)

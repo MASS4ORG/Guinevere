@@ -139,64 +139,133 @@ public static class FormRenderer
             {
                 var index = IndexOf(identityFields, field);
                 gui.FormField(field, $"{id}/f{index}", context);
-                continue;
             }
-
-            if (item.Button is { } button)
+            else if (item.Button is { } button)
             {
                 DrawAction(gui, button, id, context);
-                continue;
             }
-
-            if (item.Group is not { } group)
+            else if (item.Group is { } group)
             {
-                continue;
+                DrawGroup(gui, group, identityFields, id, context);
             }
-
-            var members = Flatten(group.Items);
-            var groupId = $"{id}/group{group.FirstFieldIndex}";
-            if (group.Kind == FormGroupKind.Column)
-            {
-                using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
-                {
-                    for (var column = 0; column < group.Items.Count; column++)
-                    {
-                        using (gui.Node(-1, -1, $"{groupId}/c{column}").ExpandWidth().Direction(Axis.Vertical)
-                                   .Gap(2f).Enter())
-                        {
-                            DrawLayout(gui, [group.Items[column]], identityFields, groupId, context);
-                        }
-                    }
-                }
-                continue;
-            }
-            if (group.Kind == FormGroupKind.Button)
-            {
-                using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
-                {
-                    DrawLayout(gui, group.Items, identityFields, groupId, context);
-                }
-                continue;
-            }
-            FormGroups.DrawAttributeGroup(gui, group.Name, groupId, group.Kind,
-                group.Expanded, members, context,
-                () => DrawLayout(gui, group.Items, members, groupId, context), HasActions(group.Items), group.Style);
         }
     }
 
-    static bool HasActions(IReadOnlyList<FormLayoutItem> items) => items.Any(static item => item.Button is not null
-        || item.Group is { } group && HasActions(group.Items));
+    static void DrawGroup(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string id,
+        FormRenderContext context)
+    {
+        var groupId = GroupId(id, group);
+        if (group.Kind == FormGroupKind.Column)
+        {
+            DrawColumns(gui, group, identityFields, groupId, context);
+        }
+        else if (group.Kind == FormGroupKind.Button)
+        {
+            DrawActionRow(gui, group, identityFields, groupId, context);
+        }
+        else
+        {
+            DrawFieldGroup(gui, group, groupId, context);
+        }
+    }
+
+    static void DrawColumns(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string groupId,
+        FormRenderContext context)
+    {
+        using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
+        {
+            for (var column = 0; column < group.Items.Count; column++)
+            {
+                using (gui.Node(-1, -1, $"{groupId}/c{column}").ExpandWidth().Direction(Axis.Vertical)
+                           .Gap(2f).Enter())
+                {
+                    DrawLayout(gui, [group.Items[column]], identityFields, groupId, context);
+                }
+            }
+        }
+    }
+
+    static void DrawActionRow(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string groupId,
+        FormRenderContext context)
+    {
+        if (!HasVisibleActions(group.Items, groupId, context, gui.Pass))
+        {
+            return;
+        }
+
+        using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
+        {
+            DrawLayout(gui, group.Items, identityFields, groupId, context);
+        }
+    }
+
+    static void DrawFieldGroup(Gui gui, FormGroup group, string groupId, FormRenderContext context)
+    {
+        var members = Flatten(group.Items);
+        var actionsVisible = HasVisibleActions(group.Items, groupId, context, gui.Pass);
+        // A group with no fields has nothing else to show, so its hidden actions hide the whole group.
+        if (members.Count == 0 && !actionsVisible)
+        {
+            return;
+        }
+
+        FormGroups.DrawAttributeGroup(gui, group.Name, groupId, group.Kind,
+            group.Expanded, members, context,
+            () => DrawLayout(gui, group.Items, members, groupId, context), actionsVisible, group.Style);
+    }
+
+    /// <summary>Whether an action in the layout is drawn this frame; a group of hidden actions stays hidden.</summary>
+    static bool HasVisibleActions(IReadOnlyList<FormLayoutItem> items, string id, FormRenderContext context, Pass pass)
+    {
+        foreach (var item in items)
+        {
+            if (item.Button is { } button && context.ButtonVisible(ButtonId(id, button), button, pass))
+            {
+                return true;
+            }
+
+            if (item.Group is { } group && HasVisibleActions(group.Items, GroupId(id, group), context, pass))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static string GroupId(string id, FormGroup group) => $"{id}/group{group.FirstFieldIndex}";
+
+    static string ButtonId(string id, Button button) => $"{id}/b{button.Identity ?? button.Label}";
 
     static void DrawAction(Gui gui, Button button, string id, FormRenderContext context)
     {
-        var buttonIndex = button.Identity ?? button.Label;
-        for (var argument = 0; argument < button.Arguments.Count; argument++)
+        var buttonId = ButtonId(id, button);
+        if (!context.ButtonVisible(buttonId, button, gui.Pass))
         {
-            gui.FormField(button.Arguments[argument], $"{id}/b{buttonIndex}/a{argument}", context);
+            return;
         }
 
-        if (FormControls.TextButton(gui, button.Label, $"{id}/b{buttonIndex}", button.IsEnabled,
-                button.Icon, button.Size))
+        var enabled = context.ButtonEnabled(buttonId, button, gui.Pass);
+        for (var argument = 0; argument < button.Arguments.Count; argument++)
+        {
+            gui.FormField(button.Arguments[argument], $"{buttonId}/a{argument}", context);
+        }
+
+        var clicked = false;
+        void DrawButton() => clicked = FormControls.TextButton(gui, button.Label, buttonId, enabled, button.Icon,
+            button.Size);
+
+        if (button.Tint is { } tint && button.TintOwner is { } owner)
+        {
+            GuiColorDrawer.DrawTint(gui, owner, tint, buttonId, context, DrawButton);
+        }
+        else
+        {
+            DrawButton();
+        }
+
+        // The action checks its live rules again, so a disabled button never runs even when called directly.
+        if (clicked && enabled)
         {
             button.Invoke();
         }

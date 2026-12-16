@@ -9,7 +9,7 @@ namespace MASS4.Attributes;
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = true)]
 public sealed class BoxGroupAttribute(string? name = null, bool showLabel = true, bool centerLabel = false)
-    : Attribute
+    : PropertyGroupAttribute
 {
     /// <summary>The group name that combines members and labels the heading; null when unnamed. A leading
     /// <c>$</c> reads a title from the owner.</summary>

@@ -14,8 +14,9 @@ public sealed partial class FormField
     /// <param name="ReadOptions">Reads the provider's options for one element.</param>
     /// <param name="IsUnique">Whether a pick may not duplicate another element.</param>
     /// <param name="ExcludeExisting">Whether options held by other elements are hidden from an element.</param>
+    /// <param name="DrawElements">Whether each element draws its own dropdown; false leaves the add control to pick.</param>
     internal sealed record ElementDropdown(Func<IReadOnlyList<FormValueOption>> ReadOptions, bool IsUnique,
-        bool ExcludeExisting);
+        bool ExcludeExisting, bool DrawElements);
 
     /// <summary>The element dropdown policy of a list field, or null when the field is not a list with one.</summary>
     internal ElementDropdown? ElementDropdownPolicy => _elementDropdown;
@@ -45,7 +46,8 @@ public sealed partial class FormField
         }
         else
         {
-            _elementDropdown = new ElementDropdown(read, dropdown.IsUniqueList, dropdown.ExcludeExistingValuesInList);
+            _elementDropdown = new ElementDropdown(read, dropdown.IsUniqueList, dropdown.ExcludeExistingValuesInList,
+                dropdown.DrawDropdownForListElements);
         }
     }
 
@@ -76,6 +78,21 @@ public sealed partial class FormField
         }
 
         return [.. options.Where(option => !HeldByOther(entries, index, option.Value))];
+    }
+
+    /// <summary>
+    /// The options an add-by-dropdown list offers for a new element: those no element holds when the list is unique
+    /// or excludes existing values, since such an add would be refused otherwise.
+    /// </summary>
+    internal IReadOnlyList<FormValueOption> AddOptions(IList entries, ElementDropdown policy)
+    {
+        var options = policy.ReadOptions();
+        if (!policy.IsUnique && !policy.ExcludeExisting)
+        {
+            return options;
+        }
+
+        return [.. options.Where(option => !HeldByOther(entries, -1, option.Value))];
     }
 
     /// <summary>Whether a value other than the element at <paramref name="index"/> already holds it.</summary>

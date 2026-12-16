@@ -11,6 +11,9 @@ public readonly struct FormIndent : IStyleToken<float> { public static float Def
 /// <summary>Inner padding of a nested object's compartment.</summary>
 public readonly struct FormCompartmentPadding : IStyleToken<float> { public static float Default => 4f; }
 
+/// <summary>The color multiplied into the enclosing <c>[GUIColor]</c> tints; white leaves colors unchanged.</summary>
+readonly struct FormTint : IStyleToken<Color> { public static Color Default => Color.White; }
+
 /// <summary>How many compartments enclose the current node; set by the renderer, read to alternate fills.</summary>
 readonly struct FormNestingDepth : IStyleToken<int> { public static int Default => 0; }
 
@@ -57,4 +60,5 @@ readonly struct FormStyle(Gui gui)
     public float CornerRadius => Sheet.GetLength("border-radius") ?? 4f;
     public float CompartmentPadding => Get<FormCompartmentPadding, float>();
     public int Depth => Get<FormNestingDepth, int>();
+    public Color Tint => Get<FormTint, Color>();
 }

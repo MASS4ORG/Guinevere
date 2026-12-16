@@ -13,6 +13,7 @@ public sealed class FormRenderContext
     internal Dictionary<string, string> SelectedTabs { get; } = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> _tabPassSelections = new(StringComparer.Ordinal);
     readonly Dictionary<string, FieldPassState> _fieldPassStates = new(StringComparer.Ordinal);
+    readonly Dictionary<string, ButtonPassState> _buttonPassStates = new(StringComparer.Ordinal);
     readonly Dictionary<string, object?> _presented = new(StringComparer.Ordinal);
     readonly Dictionary<string, IReadOnlyList<FormValueOption>> _valueOptionSnapshots = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> _delayedText = new(StringComparer.Ordinal);
@@ -105,11 +106,31 @@ public sealed class FormRenderContext
         return _fieldPassStates.TryGetValue(id, out var state) ? state.ReadOnly : field.IsReadOnly;
     }
 
+    /// <summary>Whether a button is drawn this frame, read once in the build pass so both passes agree.</summary>
+    internal bool ButtonVisible(string id, Button button, Pass pass) => ButtonState(id, button, pass).Visible;
+
+    /// <summary>Whether a button accepts clicks this frame, read once in the build pass so both passes agree.</summary>
+    internal bool ButtonEnabled(string id, Button button, Pass pass) => ButtonState(id, button, pass).Enabled;
+
+    ButtonPassState ButtonState(string id, Button button, Pass pass)
+    {
+        TrackPass(pass);
+        if (pass == Pass.Pass1Build && !_buttonPassStates.ContainsKey(id))
+        {
+            _buttonPassStates[id] = new ButtonPassState(button.IsVisible, button.IsEnabled);
+        }
+
+        return _buttonPassStates.TryGetValue(id, out var state)
+            ? state
+            : new ButtonPassState(button.IsVisible, button.IsEnabled);
+    }
+
     internal void TrackPass(Pass pass)
     {
         if (pass == Pass.Pass1Build && _lastPass != pass)
         {
             _fieldPassStates.Clear();
+            _buttonPassStates.Clear();
             _presented.Clear();
             _valueOptionSnapshots.Clear();
             _tabPassSelections.Clear();
@@ -185,4 +206,6 @@ public sealed class FormRenderContext
 
     readonly record struct FieldPassState(bool Visible, bool ReadOnly,
         IReadOnlyList<FormValidationResult> ValidationResults, bool RequiredMissing);
+
+    readonly record struct ButtonPassState(bool Visible, bool Enabled);
 }

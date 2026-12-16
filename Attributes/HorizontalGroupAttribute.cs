@@ -10,7 +10,7 @@ namespace MASS4.Attributes;
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = true)]
 public sealed class HorizontalGroupAttribute(string? name = null, float width = 0f, float marginLeft = 0f,
-    float marginRight = 0f) : Attribute
+    float marginRight = 0f) : PropertyGroupAttribute
 {
     /// <summary>Creates an unnamed group sized by <paramref name="width"/>.</summary>
     /// <param name="width">The group width, in the units described on the primary constructor.</param>

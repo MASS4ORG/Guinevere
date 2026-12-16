@@ -18,6 +18,12 @@ public sealed record Button(string Label, Action Invoke, Func<bool>? CanInvoke =
     /// <summary>The presentation size from the button attribute.</summary>
     public ButtonSize Size { get; init; }
 
+    /// <summary>The <c>[GUIColor]</c> that tints this action's control, when the method has one.</summary>
+    public GuiColorAttribute? Tint { get; init; }
+
+    /// <summary>The owner field that resolves a color member named by <see cref="Tint"/>.</summary>
+    public FormField? TintOwner { get; init; }
+
     /// <summary>The optional layout group that contains this action.</summary>
     public string? GroupName { get; init; }
 
@@ -25,6 +31,12 @@ public sealed record Button(string Label, Action Invoke, Func<bool>? CanInvoke =
 
     /// <summary>A stable action identity within the target's form.</summary>
     public string? Identity { get; init; }
+
+    /// <summary>The optional live rule that hides the action; null always shows it.</summary>
+    public Func<bool>? CanShow { get; init; }
+
+    /// <summary>Whether the action is drawn in the current context.</summary>
+    public bool IsVisible => CanShow?.Invoke() ?? true;
 
     /// <summary>Whether the action is currently available.</summary>
     public bool IsEnabled => CanInvoke?.Invoke() ?? true;

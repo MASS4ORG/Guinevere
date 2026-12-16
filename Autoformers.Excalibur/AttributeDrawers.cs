@@ -146,8 +146,9 @@ sealed class ValidateInputDrawer : IAttributeDrawer
 }
 
 /// <summary>
-/// Tints a <c>[GUIColor]</c> field: its text takes the color and its surfaces blend toward it. The tint is set on
-/// the field's style scope, so nested content inherits it.
+/// Tints a <c>[GUIColor]</c> member: its text takes the color and its surfaces blend toward it. Text multiplies the
+/// tint of the enclosing scope, so nested tints compose; the surface blends from the enclosing surface. The tint is
+/// set on the member's style scope, so nested content inherits it.
 /// </summary>
 sealed class GuiColorDrawer : IAttributeDrawer
 {
@@ -156,37 +157,61 @@ sealed class GuiColorDrawer : IAttributeDrawer
     /// <summary>Inside the title, around everything else.</summary>
     public int Order => -50;
 
-    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
-    {
-        var tint = (GuiColorAttribute)attribute;
-        var color = Color.FromArgb(Channel(tint.A), Channel(tint.R), Channel(tint.G), Channel(tint.B));
-        if (tint.Reference is { } reference && PresentationMember.TryRead(field, reference, out var resolved))
-        {
-            color = resolved switch
-            {
-                Color value => value,
-                System.Drawing.Color value => Color.FromArgb(value.A, value.R, value.G, value.B),
-                _ => color,
-            };
-            if (resolved is not Color and not System.Drawing.Color)
-            {
-                field.Options.FailureReporter?.Invoke(new FormFailure(FormFailureKind.Presentation, field.Target,
-                    field.Name, new InvalidOperationException($"Color member '{reference}' must return a color.")));
-            }
-        }
+    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context,
+        Action next) => DrawTint(gui, field, (GuiColorAttribute)attribute, id, context, next);
 
-        // Read from the parent: the node keeps its scope across both passes, so reading inside would blend twice.
-        var surface = new FormStyle(gui).Field;
+    /// <summary>
+    /// Draws <paramref name="next"/> inside a tint node. A color member named by <paramref name="tint"/> resolves
+    /// against <paramref name="field"/> once per frame, so a failing member is reported once.
+    /// </summary>
+    internal static void DrawTint(Gui gui, FormField field, GuiColorAttribute tint, string id,
+        FormRenderContext context, Action next)
+    {
+        var color = context.Presented($"{id}/tint/color", gui.Pass, () => Resolve(field, tint));
+
+        // Read from the parent: the node keeps its scope across both passes, so reading inside would compose twice.
+        var parent = new FormStyle(gui);
+        var composed = Multiply(parent.Tint, color);
+        var surface = parent.Field;
         using (gui.Node(-1, -1, $"{id}/tint").ExpandWidth().Direction(Axis.Vertical).Enter())
         {
-            var tinted = Blend(surface, color, 0.25f);
-            gui.SetStyleToken("text", color);
-            gui.SetStyleToken("surface", tinted);
+            gui.SetStyleToken("text", composed);
+            gui.SetStyleToken("surface", Blend(surface, composed, 0.25f));
+            gui.CurrentNodeScope.Set(ControlStyles.Value<FormTint, Color>(composed));
             next();
         }
     }
 
+    static Color Resolve(FormField field, GuiColorAttribute tint)
+    {
+        var color = Color.FromArgb(Channel(tint.A), Channel(tint.R), Channel(tint.G), Channel(tint.B));
+        if (tint.Reference is not { } reference || !PresentationMember.TryRead(field, reference, out var resolved))
+        {
+            return color;
+        }
+
+        if (resolved is not Color and not System.Drawing.Color)
+        {
+            field.Options.FailureReporter?.Invoke(new FormFailure(FormFailureKind.Presentation, field.Target,
+                field.Name, new InvalidOperationException($"Color member '{reference}' must return a color.")));
+            return color;
+        }
+
+        return resolved switch
+        {
+            Color value => value,
+            System.Drawing.Color value => Color.FromArgb(value.A, value.R, value.G, value.B),
+            _ => color,
+        };
+    }
+
     static int Channel(float value) => (int)MathF.Round(Math.Clamp(value, 0f, 1f) * 255f);
+
+    /// <summary>Channel-wise product in 0–255, rounded; white is the identity, so an untinted scope keeps its color.</summary>
+    internal static Color Multiply(Color from, Color to) => Color.FromArgb(
+        Product(from.A, to.A), Product(from.R, to.R), Product(from.G, to.G), Product(from.B, to.B));
+
+    static int Product(byte from, byte to) => (from * to + 127) / 255;
 
     internal static Color Blend(Color from, Color to, float amount) => Color.FromArgb(
         Mix(from.A, to.A, amount), Mix(from.R, to.R, amount), Mix(from.G, to.G, amount), Mix(from.B, to.B, amount));

@@ -3,7 +3,7 @@ namespace MASS4.Attributes;
 /// <summary>Places a member on a named tab. Members with the same tab-set name share a tab bar.</summary>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class TabGroupAttribute : Attribute
+public sealed class TabGroupAttribute : PropertyGroupAttribute
 {
     /// <summary>Places a member in the default tab set, or in a set specified as <c>Set/Tab</c>.</summary>
     public TabGroupAttribute(string name)

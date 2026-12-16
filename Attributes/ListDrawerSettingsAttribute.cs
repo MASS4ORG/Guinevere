@@ -33,4 +33,10 @@ public sealed class ListDrawerSettingsAttribute : Attribute
 
     /// <summary>Whether the entry count appears in the heading.</summary>
     public bool ShowItemCount { get; set; } = true;
+
+    /// <summary>
+    /// Name of a parameterless owner method returning the element the add control appends, in place of the element
+    /// type's default. Lists and arrays only; the returned value meets the same unique and exclusion rules as a pick.
+    /// </summary>
+    public string? CustomAddFunction { get; set; }
 }

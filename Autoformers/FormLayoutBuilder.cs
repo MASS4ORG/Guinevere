@@ -2,8 +2,10 @@ namespace Autoformers;
 
 static class FormLayout
 {
-    /// <summary>A group as one attribute or declaration describes it: its identity and presentation.</summary>
-    internal readonly record struct GroupSpec(FormGroupKind Kind, string Name, bool Expanded, FormGroupStyle Style);
+    /// <summary>A group as one attribute or declaration describes it; NaN <paramref name="Order"/> anchors it at
+    /// its first member.</summary>
+    internal readonly record struct GroupSpec(FormGroupKind Kind, string Name, bool Expanded, FormGroupStyle Style,
+        float Order = float.NaN);
 
     internal static IReadOnlyList<FormLayoutItem> Build(IReadOnlyList<FormField> fields,
         IReadOnlyList<Button>? buttons = null)
@@ -27,13 +29,14 @@ static class FormLayout
         IReadOnlyDictionary<string, GroupSpec> declarations)
     {
         var siblings = roots;
+        var priority = field.Metadata?.Priority ?? 0;
         foreach (var group in ExpandAll(Groups(field), declarations))
         {
-            var entry = FindOrAddGroup(siblings, group, index);
+            var entry = FindOrAddGroup(siblings, group, index, priority);
             siblings = entry.Group!.Items;
         }
 
-        siblings.Add(new Entry(field));
+        siblings.Add(new Entry(field) { Key = priority });
     }
 
     static void AddButtons(List<Entry> roots, IReadOnlyList<Button> buttons, int fieldCount,
@@ -51,7 +54,7 @@ static class FormLayout
         var siblings = roots;
         foreach (var group in ButtonGroups(button, declarations))
         {
-            siblings = FindOrAddGroup(siblings, group, index).Group!.Items;
+            siblings = FindOrAddGroup(siblings, group, index, 0).Group!.Items;
         }
         siblings.Add(new Entry(button));
     }
@@ -127,7 +130,9 @@ static class FormLayout
 
     internal static bool IsGroup(Attribute attribute) => Group(attribute) is not null;
 
-    static Entry FindOrAddGroup(List<Entry> siblings, GroupSpec spec, int index)
+    /// <summary>Finds the sibling group a member joins, or adds it. A group sorts by its order, or by the priority
+    /// of its first member (<paramref name="anchor"/>) when it declares none.</summary>
+    static Entry FindOrAddGroup(List<Entry> siblings, GroupSpec spec, int index, float anchor)
     {
         var entry = siblings.FirstOrDefault(candidate => candidate.Group is { } current
             && current.Kind == spec.Kind && current.Name == spec.Name);
@@ -136,7 +141,7 @@ static class FormLayout
             return entry;
         }
 
-        entry = new Entry(new GroupBuilder(spec, index));
+        entry = new Entry(new GroupBuilder(spec, index)) { Key = float.IsNaN(spec.Order) ? anchor : spec.Order };
         siblings.Add(entry);
         return entry;
     }
@@ -163,7 +168,9 @@ static class FormLayout
     /// <summary>The group an attribute declares; an unnamed box or horizontal group has an empty name and shares
     /// one group with the other unnamed members of its container.</summary>
     static GroupSpec? Group(Attribute attribute) =>
-        GroupCore(attribute) ?? GroupAdditional(attribute);
+        (GroupCore(attribute) ?? GroupAdditional(attribute)) is { } group
+            ? group with { Order = attribute is PropertyGroupAttribute ordered ? ordered.Order : float.NaN }
+            : null;
 
     static GroupSpec? GroupCore(Attribute attribute) => attribute switch
     {
@@ -218,7 +225,9 @@ static class FormLayout
         return parts[0] + "/" + (parts.Length == 2 ? parts[1] : "Default");
     }
 
-    static IReadOnlyList<FormLayoutItem> Freeze(List<Entry> entries) => entries.Select(static entry =>
+    /// <summary>Sorts siblings by key; the sort is stable, so equal keys keep their declaration order.</summary>
+    static IReadOnlyList<FormLayoutItem> Freeze(List<Entry> entries) =>
+        entries.OrderBy(static entry => entry.Key).Select(static entry =>
         entry.Group is { } group
             ? new FormLayoutItem(null, new FormGroup(group.Kind, group.Name, group.Expanded, group.FirstFieldIndex,
                 Freeze(group.Items))
@@ -231,6 +240,9 @@ static class FormLayout
         internal FormField? Field { get; } = field;
         internal Button? Button { get; private init; }
         internal GroupBuilder? Group { get; } = null;
+
+        /// <summary>The sibling sort key: a field's priority, a group's order or its first member's priority.</summary>
+        internal float Key { get; init; }
 
         internal Entry(GroupBuilder group) : this((FormField?)null) => Group = group;
         internal Entry(Button button) : this((FormField?)null) => Button = button;

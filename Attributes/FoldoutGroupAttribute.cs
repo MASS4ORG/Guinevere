@@ -5,7 +5,7 @@ namespace MASS4.Attributes;
 /// <param name="expanded"></param>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class FoldoutGroupAttribute(string name, bool expanded = true) : Attribute
+public sealed class FoldoutGroupAttribute(string name, bool expanded = true) : PropertyGroupAttribute
 {
     /// <summary>The group name used to combine members and label the heading. A leading <c>$</c> reads a title from the owner.</summary>
     public string Name { get; } = string.IsNullOrWhiteSpace(name)
