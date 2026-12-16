@@ -38,6 +38,9 @@ public class TextInputSelectionTests
 
         public Gui Gui => _gui;
 
+        /// <summary>Whether the GUI retains text editing state for this field.</summary>
+        public bool HasEditorState => _gui.TryGetControlState<TextEditState>(_id) is not null;
+
         /// <summary>Replaces the value the caller passes in, as a host rebinding the field would.</summary>
         public void SetExternal(string value) => Text = value;
 
@@ -123,6 +126,20 @@ public class TextInputSelectionTests
         }
 
         Assert.InRange(field.Gui.FrameWaitSeconds, 0.001, 0.5);
+    }
+
+    /// <summary>Clearing input states removes the cached editor state for a text field.</summary>
+    [Fact]
+    public void ClearInputStatesRemovesTheTextEditorState()
+    {
+        var field = new Field("hello");
+        field.Frame(new Vector2(10, 10), pressed: true);
+
+        Assert.True(field.HasEditorState);
+
+        field.Gui.ClearInputStates();
+
+        Assert.False(field.HasEditorState);
     }
 
     [Fact]

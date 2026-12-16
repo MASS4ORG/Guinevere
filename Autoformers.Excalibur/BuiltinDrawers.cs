@@ -1,17 +1,19 @@
 namespace Autoformers;
 
 /// <summary>The fallback drawers for booleans, text, enums and numbers, plus the read-only summary.</summary>
-static class BuiltinDrawers
+static partial class BuiltinDrawers
 {
-    sealed record EnumMetadata(string[] Names, string[] Labels);
+    sealed record EnumMetadata(string[] Names, string[] Labels, string?[] Icons);
 
     static readonly ConditionalWeakTable<Type, EnumMetadata> EnumMetadataByType = [];
 
     static readonly IPropertyDrawer Boolean = new PrimitiveDrawer(static (gui, field, _, _, _) => DrawBool(gui, field));
     static readonly IPropertyDrawer Text = new PrimitiveDrawer(
-        static (gui, field, _, id, _) => DrawString(gui, field, id));
+        static (gui, field, _, id, context) => DrawString(gui, field, id, context));
     static readonly IPropertyDrawer Number =
-        new PrimitiveDrawer(static (gui, field, type, id, _) => DrawNumber(gui, field, type, id), numeric: true);
+        new PrimitiveDrawer(static (gui, field, type, id, context) => DrawNumber(gui, field, type, id, context),
+            numeric: true);
+    static readonly IPropertyDrawer NumericRange = new RangeDrawer();
     static readonly IPropertyDrawer Enumeration = new PrimitiveDrawer(DrawEnum);
 
     /// <summary>The value as dim text, for read-only fields and types with no editor.</summary>
@@ -26,12 +28,18 @@ static class BuiltinDrawers
     internal static IPropertyDrawer For(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
-        return type == typeof(bool) ? Boolean
+        return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(NumericRange<>) ? NumericRange
+            : type == typeof(bool) ? Boolean
             : type == typeof(string) ? Text
             : type.IsEnum ? Enumeration
             : FormControls.IsNumeric(type) ? Number
             : Summary;
     }
+
+    /// <summary>Whether a read-only field keeps its editor: a progress bar still shows its value as a bar.</summary>
+    internal static bool DrawsWhenReadOnly(FormField field) =>
+        field.Attribute<ProgressBarAttribute>() is not null
+        && FormControls.IsNumeric(Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType);
 
     static void DrawBool(Gui gui, FormField field)
     {
@@ -48,29 +56,59 @@ static class BuiltinDrawers
         }
     }
 
-    static void DrawString(Gui gui, FormField field, string id)
+    static void DrawString(Gui gui, FormField field, string id, FormRenderContext context)
     {
         var style = new FormStyle(gui);
         var current = field.HasMixedValue ? string.Empty : field.GetValue() as string ?? string.Empty;
-        var next = current;
+        var delayed = field.Attribute<DelayedAttribute>() is not null;
+        var next = delayed ? context.DelayedText(id, current) : current;
         var placeholder = field.HasMixedValue ? "—" : "";
         gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
         if (field.Attribute<TextAreaAttribute>() is { } area)
         {
-            gui.TextArea(ref next, placeholder, id: $"{id}/text").Width(Size.Expand())
-                .Height(TextAreaHeight(gui, current, area)).Padding(4);
+            DrawTextArea(gui, field, id, area, current, placeholder, delayed, context, ref next);
         }
         else
         {
-            gui.TextInput(ref next, placeholder, id: $"{id}/text").Width(Size.Expand()).Height(style.RowHeight)
-                .Padding(4);
+            DrawTextInput(gui, field, id, placeholder, style.RowHeight, delayed, context, ref next);
         }
 
-        if (!string.Equals(next, current, StringComparison.Ordinal))
+        if (delayed)
+        {
+            context.SetDelayedText(id, next);
+        }
+        else if (!string.Equals(next, current, StringComparison.Ordinal))
         {
             field.SetValue(next);
         }
     }
+
+    static void DrawTextArea(Gui gui, FormField field, string id, TextAreaAttribute area, string current,
+        string placeholder, bool delayed, FormRenderContext context, ref string next)
+    {
+        var input = gui.TextArea(ref next, placeholder, id: $"{id}/text").Width(Size.Expand())
+            .Height(TextAreaHeight(gui, current, area)).Padding(4);
+        if (delayed && Confirmed(gui, input, context, id) && next != field.GetValue() as string)
+        {
+            field.SetValue(next);
+        }
+    }
+
+    static void DrawTextInput(Gui gui, FormField field, string id, string placeholder, float rowHeight, bool delayed,
+        FormRenderContext context, ref string next)
+    {
+        var input = gui.TextInput(ref next, placeholder, id: $"{id}/text").Width(Size.Expand()).Height(rowHeight)
+            .Padding(4);
+        if (delayed && Confirmed(gui, input, context, id) && next != field.GetValue() as string)
+        {
+            field.SetValue(next);
+            context.SetDelayedText(id, next);
+        }
+    }
+
+    /// <summary>Whether a delayed text editor commits this frame: the user confirmed it or clicked away from it.</summary>
+    static bool Confirmed(Gui gui, LayoutNode input, FormRenderContext context, string id) =>
+        gui.Pass == Pass.Pass2Render && (context.FocusLost($"{id}/text", gui.HasFocus(input.Id)) || input.Submitted);
 
     /// <summary>
     /// A text area's height: its explicit lines clamped to <c>[TextArea]</c>'s range, never shorter than a row.
@@ -84,10 +122,12 @@ static class BuiltinDrawers
     }
 
     /// <summary>The row height a field's editor needs: taller for a <c>[TextArea]</c>, otherwise the default.</summary>
-    static float? RowHeightFor(Gui gui, FormField field) =>
-        field.Attribute<TextAreaAttribute>() is { } area && !field.IsReadOnly
+    static float? RowHeightFor(Gui gui, FormField field, bool readOnly) =>
+        field.Attribute<TextAreaAttribute>() is { } area && !readOnly
             ? TextAreaHeight(gui, field.GetValue() as string ?? string.Empty, area)
-            : null;
+            : field.Attribute<ProgressBarAttribute>() is { } bar && bar.Height > new FormStyle(gui).RowHeight
+                ? bar.Height
+                : null;
 
     static void DrawEnum(Gui gui, FormField field, Type type, string id, FormRenderContext context)
     {
@@ -95,10 +135,13 @@ static class BuiltinDrawers
         var metadata = EnumMetadataByType.GetValue(type, static t =>
         {
             var names = Enum.GetNames(t);
-            return new EnumMetadata(names,
-                [.. names.Select(name => t.GetField(name)?.GetCustomAttribute<EnumLabelAttribute>()?.Label ?? name)]);
+            var labels = names.Select(name => t.GetField(name)?.GetCustomAttribute<EnumLabelAttribute>()).ToArray();
+            return new EnumMetadata(names, [.. names.Select((name, index) => labels[index]?.Label ?? name)],
+                [.. labels.Select(static label => label?.Icon)]);
         });
-        var labels = context.Translate is { } translate ? [.. metadata.Labels.Select(translate)] : metadata.Labels;
+        var translated = context.Translate is { } translate ? [.. metadata.Labels.Select(translate)] : metadata.Labels;
+        var labels = translated.Select((label, index) =>
+            string.IsNullOrEmpty(metadata.Icons[index]) ? label : $"{metadata.Icons[index]} {label}").ToArray();
         var current = field.GetValue() as Enum ?? (Enum)Enum.ToObject(type, 0);
         var presentation = field.Attribute<EnumButtonsAttribute>() is not null
             ? EnumPresentation.ToggleButtons
@@ -145,16 +188,129 @@ static class BuiltinDrawers
         }
     }
 
-    static void DrawNumber(Gui gui, FormField field, Type type, string id)
+    static void DrawNumber(Gui gui, FormField field, Type type, string id, FormRenderContext context)
     {
         var current = Convert.ToDouble(field.GetValue() ?? 0, CultureInfo.InvariantCulture);
-        var (min, max) = field.Range ?? (float.MinValue, float.MaxValue);
+        var (min, max) = PresentedBounds(gui, field, id, context, FormControls.TypeRange(type));
+        if (min > max)
+        {
+            // Limits that cannot be used refuse writes, so show the value instead of an editor that cannot apply.
+            Summary.DrawValue(gui, field, id, context);
+            return;
+        }
 
+        if (field.Attribute<ProgressBarAttribute>() is { } bar)
+        {
+            ProgressBarDrawer.DrawEditor(gui, field, type, id, context, bar, context.IsReadOnly(id, field, gui.Pass));
+            return;
+        }
+
+        if (field.Attribute<DelayedAttribute>() is not null)
+        {
+            DrawDelayedNumber(gui, field, type, id, current, min, max);
+            return;
+        }
+
+        if (field.Attribute<MinMaxSliderAttribute>() is { } slider
+            && DrawNumberSlider(gui, field, type, id, current, min, max, slider, context))
+        {
+            return;
+        }
+
+        // A [MinMaxSlider] that could not be drawn leaves the plain editor, not a slider over its [Range].
+        if (field.Attribute<RangeAttribute>() is not null && field.Attribute<MinMaxSliderAttribute>() is null)
+        {
+            DrawRangeSlider(gui, field, type, id, current, min, max);
+            return;
+        }
+
+        DrawNumberEditor(gui, field, type, id, current, min, max);
+    }
+
+    static void DrawDelayedNumber(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max)
+    {
+        var style = new FormStyle(gui);
+        var delayedValue = current;
+        gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
+        var integral = FormControls.IsIntegral(type);
+        var input = gui.NumberField(ref delayedValue, integral ? 1d : 0.01d, min, max,
+            format: integral ? "0" : "0.###", mixed: field.HasMixedValue, id: $"{id}/num");
+        input.AlignContentX(1f).Width(Size.Expand()).Height(style.RowHeight).Padding(4);
+        if (gui.Pass == Pass.Pass2Render && input.Submitted)
+        {
+            field.SetValue(FormControls.ToNumber(delayedValue, type));
+        }
+    }
+
+    static bool DrawNumberSlider(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max, MinMaxSliderAttribute slider, FormRenderContext context)
+    {
+        if (!PresentedSliderBounds(context, gui.Pass, id, field, slider, out var sliderMin, out var sliderMax))
+        {
+            return false;
+        }
+        var boundedMin = Math.Max(min, sliderMin);
+        var boundedMax = Math.Min(max, sliderMax);
+        if (boundedMin > boundedMax)
+        {
+            return false;
+        }
+
+        var value = (float)Math.Clamp(current, boundedMin, boundedMax);
+        var control = gui.Slider(ref value, (float)boundedMin, (float)boundedMax,
+            step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/slider")
+            .Width(Size.Expand()).Height(new FormStyle(gui).RowHeight);
+        double edited = value;
+        var fieldChanged = slider.ShowFields && FormControls.NumberEditor(gui, value, $"{id}/num",
+            FormControls.IsIntegral(type), boundedMin, boundedMax, out edited, field.HasMixedValue);
+        if (gui.Pass == Pass.Pass2Render && (control.Changed || fieldChanged))
+        {
+            field.SetValue(FormControls.ToNumber(fieldChanged ? edited : value, type));
+        }
+
+        return true;
+    }
+
+    static void DrawNumberEditor(Gui gui, FormField field, Type type, string id, double current, double min,
+        double max)
+    {
         if (FormControls.NumberEditor(gui, current, $"{id}/num", FormControls.IsIntegral(type), min, max,
                 out var edited, field.HasMixedValue))
         {
             field.SetValue(FormControls.ToNumber(edited, type));
         }
+    }
+
+    /// <summary>The bounds read once per frame, so a bound that follows a member is the same in both GUI passes.</summary>
+    static (double Min, double Max) PresentedBounds(Gui gui, FormField field, string id, FormRenderContext context,
+        (double Min, double Max)? defaultBounds) =>
+        context.Presented($"{id}/bounds", gui.Pass, () => NumberBounds(field, defaultBounds));
+
+    /// <summary>
+    /// The limits an edit is clamped to, with member-referenced <c>[Range]</c> limits read now. A <c>[Range]</c>
+    /// that cannot be read yields inverted limits (minimum above maximum), which callers treat as unusable.
+    /// </summary>
+    internal static (double Min, double Max) NumberBounds(FormField field,
+        (double Min, double Max)? defaultBounds = null)
+    {
+        if (!field.TryCurrentRange(out var range))
+        {
+            return (double.PositiveInfinity, double.NegativeInfinity);
+        }
+
+        var (min, max) = range ?? defaultBounds ?? (float.MinValue, float.MaxValue);
+        var (lowest, highest) = field.CurrentBounds();
+        if (lowest is { } minimum)
+        {
+            min = Math.Max(min, minimum);
+        }
+        if (highest is { } maximum)
+        {
+            max = Math.Min(max, maximum);
+        }
+
+        return (min, max);
     }
 
     /// <summary>A drawer over one value-drawing routine, laid out as a labelled row.</summary>
@@ -164,130 +320,22 @@ static class BuiltinDrawers
         public void Draw(Gui gui, FormField field, string id, FormRenderContext context)
         {
             var type = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
+            var readOnly = context.IsReadOnly(id, field, gui.Pass);
             FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
-                numeric && !field.IsReadOnly ? () => FormControls.ScrubLabel(gui, field, type) : null,
-                RowHeightFor(gui, field));
+                labelInteraction: numeric && !readOnly ? () => FormControls.ScrubLabel(gui, field, type) : null,
+                height: RowHeightFor(gui, field, readOnly), suffix: field.Attribute<SuffixLabelAttribute>()?.Text,
+                inlineField: field, context: context);
         }
 
         public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
         {
-            if (field.IsReadOnly && !ReferenceEquals(this, Summary))
+            if (context.IsReadOnly(id, field, gui.Pass) && !ReferenceEquals(this, Summary) && !DrawsWhenReadOnly(field))
             {
                 return Summary.DrawValue(gui, field, id, context);
             }
 
             draw(gui, field, Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType, id, context);
             return true;
-        }
-    }
-}
-
-/// <summary>Vector2, Vector3 and Vector4 as one row of per-axis scrub fields.</summary>
-sealed class VectorDrawer : IPropertyDrawer
-{
-    internal static readonly VectorDrawer Instance = new();
-
-    public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field));
-
-    public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
-    {
-        var parts = Split(field.GetValue());
-        for (var i = 0; i < parts.Length; i++)
-        {
-            var axis = i;
-            var part = field.Project<object, double>(field.Label, value => Split(value)[axis], (value, updated) =>
-            {
-                var own = Split(value);
-                own[axis] = updated;
-                return Compose(Array.ConvertAll(own, p => (float)p));
-            });
-            if (FormControls.AxisField(gui, i, parts[i], $"{id}/a{i}", out var next, part.HasMixedValue))
-            {
-                part.SetValue(next);
-            }
-        }
-        return true;
-    }
-
-    static double[] Split(object? value) => value switch
-    {
-        Vector2 v => [v.X, v.Y],
-        Vector3 v => [v.X, v.Y, v.Z],
-        Vector4 v => [v.X, v.Y, v.Z, v.W],
-        _ => [],
-    };
-
-    static object Compose(float[] f) => f.Length switch
-    {
-        2 => new Vector2(f[0], f[1]),
-        3 => new Vector3(f[0], f[1], f[2]),
-        _ => new Vector4(f[0], f[1], f[2], f[3]),
-    };
-}
-
-/// <summary>A color as a swatch and four byte fields, one per channel.</summary>
-sealed class ColorDrawer : IPropertyDrawer
-{
-    internal static readonly ColorDrawer Instance = new();
-
-    public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-        FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field));
-
-    public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
-    {
-        var style = new FormStyle(gui);
-        var color = field.GetValue() is Color value ? value : Color.Black;
-
-        using (gui.Node(style.RowHeight, style.RowHeight, $"{id}/swatch").Enter())
-        {
-            if (gui.Pass == Pass.Pass2Render)
-            {
-                gui.DrawBackgroundRect(color, 2);
-                gui.DrawRectBorder(gui.CurrentNode.Rect, style.Border, 1, 2);
-            }
-        }
-
-        int[] channels = [color.R, color.G, color.B, color.A];
-        for (var i = 0; i < channels.Length; i++)
-        {
-            var channel = i;
-            var part = field.Project<Color, int>(field.Label, source => Channel(source, channel), (source, updated) =>
-            {
-                int[] own = [source.R, source.G, source.B, source.A];
-                own[channel] = updated;
-                return Color.FromArgb(own[3], own[0], own[1], own[2]);
-            });
-            if (FormControls.NumberEditor(gui, channels[i], $"{id}/c{i}", integral: true, 0, 255,
-                    out var next, part.HasMixedValue))
-            {
-                part.SetValue((int)next);
-            }
-        }
-
-        return true;
-    }
-
-    static int Channel(Color color, int channel) => channel switch
-    {
-        0 => color.R,
-        1 => color.G,
-        2 => color.B,
-        _ => color.A,
-    };
-}
-
-/// <summary>Shows a <c>[Tooltip]</c> when the field's row is hovered.</summary>
-sealed class TooltipDrawer : IAttributeDrawer
-{
-    internal static readonly TooltipDrawer Instance = new();
-
-    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
-    {
-        using (gui.Node(-1, -1, $"{id}/tooltip").ExpandWidth().Direction(Axis.Vertical).Enter())
-        {
-            next();
-            gui.Tooltip(gui.CurrentNode, ((TooltipAttribute)attribute).Text);
         }
     }
 }

@@ -29,6 +29,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../Autoformers/Autoformers.csproj"/>
+        <ProjectReference Include="../Autoformers.Analyzer/Autoformers.Analyzer.csproj"/>
         <ProjectReference Include="../Autoformers.Excalibur/Autoformers.Excalibur.csproj"/>
         <ProjectReference Include="../Guinevere/Guinevere.csproj"/>
         <ProjectReference Include="../Guinevere.Charts/Guinevere.Charts.csproj"/>

@@ -1,280 +1,156 @@
 using Autoformers;
 using Guinevere.Tests.Mocks;
-using JetBrains.Annotations;
-using MASS4.Attributes;
 
 namespace Guinevere.Tests.Autoformers;
 
-public class FormGroupsTests
+public partial class FormGroupsTests
 {
     [Fact]
-    public void NestedObjectsDrawInACompartmentHoldingHeadingAndBody()
+    public void FormModelDescribesNestedGroupOrderingAndMembership()
     {
-        var gui = Render(new FormRenderContext(), Field(new Outer(), nameof(Outer.Middle)));
-        var box = Walk(Find(gui, "f0/box")!).ToList();
+        var layout = FormBuilder.Build(new NestedLayout()).Sections[0].Layout;
+        var outer = Assert.Single(layout).Group!;
+        var inner = Assert.Single(outer.Items).Group!;
 
-        Assert.Contains(Find(gui, "f0/head")!, box);
-        Assert.Contains(Find(gui, "f0/body")!, box);
+        Assert.Equal(FormGroupKind.Box, outer.Kind);
+        Assert.Equal("Settings", outer.Name);
+        Assert.Equal(FormGroupKind.Foldout, inner.Kind);
+        Assert.Equal("Advanced", inner.Name);
+        Assert.Equal(nameof(NestedLayout.Value), Assert.Single(inner.Items).Field!.Name);
     }
 
     [Fact]
-    public void CompartmentBodyIsIndentedAndSitsRightUnderItsHeading()
+    public void LayoutDescribesAllAddedGroupKindsInMemberOrder()
     {
-        var gui = Render(new FormRenderContext(), Field(new Outer(), nameof(Outer.Middle)));
-        var head = Find(gui, "f0/head")!.Rect;
-        var body = Find(gui, "f0/body")!.Rect;
+        var layout = FormBuilder.Build(new VarietySettings()).Sections[0].Layout;
+        var kinds = layout.Where(static item => item.Group is not null)
+            .Select(static item => item.Group!.Kind).ToArray();
 
-        Assert.Equal(head.X + FormIndent.Default, body.X, 0.5f);
-        Assert.InRange(body.Y - (head.Y + head.H), 0f, 4f);
+        Assert.Equal([FormGroupKind.Tab, FormGroupKind.Horizontal, FormGroupKind.Vertical, FormGroupKind.Column,
+            FormGroupKind.Title, FormGroupKind.Toggle, FormGroupKind.Button], kinds);
     }
 
     [Fact]
-    public void FoldedCompartmentKeepsOnlyItsHeading()
+    public void GroupPathsJoinDeclaredAncestorsForFieldsAndActions()
     {
-        var gui = Render(new FormRenderContext { Collapsed = { "f0" } }, Field(new Outer(), nameof(Outer.Middle)));
+        var layout = FormBuilder.Build(new PathGroups()).Sections[0].Layout;
+        var outer = Assert.Single(layout).Group!;
+        var left = Assert.Single(outer.Items, static item => item.Group?.Name == "Left").Group!;
+        var box = Assert.Single(left.Items).Group!;
+        var right = Assert.Single(outer.Items, static item => item.Group?.Name == "Right").Group!;
 
-        Assert.NotNull(Find(gui, "f0/box"));
-        Assert.NotNull(Find(gui, "f0/head"));
-        Assert.Null(Find(gui, "f0/body"));
+        Assert.Equal((FormGroupKind.Horizontal, "Split"), (outer.Kind, outer.Name));
+        Assert.Equal((FormGroupKind.Vertical, "Left"), (left.Kind, left.Name));
+        Assert.Equal("Field", Assert.Single(box.Items).Field!.Name);
+        Assert.Equal((FormGroupKind.Vertical, "Right"), (right.Kind, right.Name));
+        var actionGroup = Assert.Single(right.Items).Group!;
+        Assert.Equal((FormGroupKind.Button, "Actions"), (actionGroup.Kind, actionGroup.Name));
+        Assert.Equal("Run", Assert.Single(actionGroup.Items).Button!.Identity);
     }
 
     [Fact]
-    public void NestingDepthGrowsPerCompartmentAndStaysStableAcrossPasses()
+    public void GroupWithOnlyAnActionIsVisible()
     {
-        var seen = new Dictionary<string, int>();
-        var drawers = new FormDrawers();
-        using var _ = drawers.Add(static field => field.ValueType == typeof(int), new DepthProbe(seen));
-        var target = new Outer();
-
-        Render(new FormRenderContext { Drawers = drawers }, Field(target, nameof(Outer.Top)),
-            Field(target, nameof(Outer.Middle)));
-
-        Assert.Equal(0, seen[nameof(Outer.Top)]);
-        Assert.Equal(1, seen[nameof(Middle.Level)]);
-        Assert.Equal(2, seen[nameof(Inner.Deep)]);
-    }
-
-    [Fact]
-    public void CompartmentFillAlternatesWithDepth()
-    {
-        var background = Color.FromArgb(255, 242, 242, 242);
-        var ink = Color.Black;
-
-        Assert.NotEqual(background, FormGroups.CompartmentFill(background, ink, 0));
-        Assert.NotEqual(FormGroups.CompartmentFill(background, ink, 0), FormGroups.CompartmentFill(background, ink, 1));
-        Assert.Equal(FormGroups.CompartmentFill(background, ink, 0), FormGroups.CompartmentFill(background, ink, 2));
-    }
-
-    [Fact]
-    public void NestedObjectsInCollectionEntriesGetCompartments()
-    {
-        var gui = Render(new FormRenderContext(), Field(new Outer(), nameof(Outer.Items)));
-
-        Assert.NotNull(Find(gui, "f0/entry0/box"));
-    }
-
-    [Fact]
-    public void PagingSlicesClampsAndCanBeTurnedOff()
-    {
-        var settings = new ListDrawerSettingsAttribute();
-        var pages = new Dictionary<string, int> { ["late"] = 9 };
-
-        Assert.Equal(new FormGroups.PageView(0, 4, 0, 10), FormGroups.Paging(40, settings, pages, "x"));
-        Assert.Equal(new FormGroups.PageView(3, 4, 30, 40), FormGroups.Paging(40, settings, pages, "late"));
-        Assert.Equal(new FormGroups.PageView(0, 1, 0, 0), FormGroups.Paging(0, settings, pages, "x"));
-        Assert.Equal(new FormGroups.PageView(0, 1, 0, 40),
-            FormGroups.Paging(40, new ListDrawerSettingsAttribute { ShowPaging = false }, pages, "x"));
-        Assert.Equal(new FormGroups.PageView(0, 40, 0, 1),
-            FormGroups.Paging(40, new ListDrawerSettingsAttribute { NumberOfItemsPerPage = 0 }, pages, "x"));
-    }
-
-    [Fact]
-    public void PageButtonsTurnPagesOnePerClick()
-    {
-        using var harness = new FrameHarness(800, 1200);
+        using var harness = new FrameHarness(800, 600);
+        var settings = new ActionOnlySettings();
         var context = new FormRenderContext();
-        var field = Field(new Lists(), nameof(Lists.Many));
-        void Draw(Gui gui) => gui.FormField(field, "many", context);
+        harness.Frame(gui => gui.Form(FormBuilder.Build(settings), "actions", context));
 
-        harness.Frame(Draw);
-        Assert.NotNull(Find(harness.Gui, "many/entry9"));
-        Assert.Null(Find(harness.Gui, "many/entry10"));
-
-        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "many/next")!));
-        harness.Frame(Draw);
-        Assert.Equal(1, context.Pages["many"]);
-        Assert.NotNull(Find(harness.Gui, "many/entry10"));
-
-        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "many/prev")!));
-        Assert.Equal(0, context.Pages["many"]);
+        Assert.NotNull(Find(harness.Gui, "actions/s0/group0/bRun"));
     }
 
     [Fact]
-    public void AddingFollowsTheNewEntryToTheLastPage()
+    public void UnnamedButtonGroupsShareTheDefaultGroup()
     {
-        using var harness = new FrameHarness(800, 1200);
-        var target = new Lists();
-        var context = new FormRenderContext();
-        var field = Field(target, nameof(Lists.Many));
-        void Draw(Gui gui) => gui.FormField(field, "many", context);
+        var group = Assert.Single(FormBuilder.Build(new DefaultButtonGroups()).Sections[0].Layout).Group!;
 
-        harness.Frame(Draw);
-        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "many/add")!));
-
-        Assert.Equal(41, target.Many.Count);
-        Assert.Equal(4, context.Pages["many"]);
+        Assert.Equal(FormGroupKind.Button, group.Kind);
+        Assert.Equal(2, group.Items.Count);
     }
 
     [Fact]
-    public void ListEntriesHideIndexLabelsUnlessAskedDictionariesKeepKeys()
+    public void ButtonNamedOnlyByGroupNameJoinsAButtonGroup()
     {
-        var target = new Lists();
-        var gui = Render(new FormRenderContext(), Field(target, nameof(Lists.Words)), Field(target, nameof(Lists.Labelled)),
-            Field(target, nameof(Lists.Scores)));
+        var button = new Button("Run", static () => { }) { GroupName = "Actions" };
 
-        Assert.NotNull(Find(gui, "f0/entry0/value"));
-        Assert.Null(Find(gui, "f0/entry0/label"));
-        Assert.NotNull(Find(gui, "f1/entry0/label"));
-        Assert.NotNull(Find(gui, "f2/entry0/label"));
+        var group = Assert.Single(FormLayout.Build([], [button])).Group!;
+
+        Assert.Equal(FormGroupKind.Button, group.Kind);
+        Assert.Equal("Actions", group.Name);
+        Assert.Same(button, Assert.Single(group.Items).Button);
     }
 
     [Fact]
-    public void DragHandlesAppearOnlyOnReorderableCollections()
+    public void UngroupedButtonStaysAtTheLayoutRoot()
     {
-        var target = new Lists();
-        var gui = Render(new FormRenderContext(), Field(target, nameof(Lists.Words)), Field(target, nameof(Lists.Fixed)),
-            Field(target, nameof(Lists.Scores)));
+        var button = new Button("Run", static () => { });
 
-        Assert.NotNull(Find(gui, "f0/entry0/handle"));
-        Assert.Null(Find(gui, "f1/entry0/handle"));
-        Assert.Null(Find(gui, "f2/entry0/handle"));
-
-        var frozen = Render(new FormRenderContext(),
-            FormField.ForMember(typeof(Lists).GetProperty(nameof(Lists.Words))!, target,
-                new FormOptions { ReadOnly = true }));
-        Assert.Null(Find(frozen, "f0/entry0/handle"));
+        Assert.Same(button, Assert.Single(FormLayout.Build([], [button])).Button);
     }
 
     [Fact]
-    public void DraggingAnEntryOntoAnotherMovesItOnce()
+    public void AgreedGroupTitleShowsSharedTextAndDashesDisagreeingSources()
     {
-        using var harness = new FrameHarness(800, 1200);
-        var target = new Lists();
-        var notified = new List<object>();
-        var field = FormField.ForMember(typeof(Lists).GetProperty(nameof(Lists.Words))!, target,
-            new FormOptions { MutationNotifier = notified.Add });
-        void Draw(Gui gui) => gui.FormField(field, "words");
-
-        harness.Frame(Draw);
-        DragTo(harness, Draw, Find(harness.Gui, "words/entry0/handle")!, Find(harness.Gui, "words/entry2")!);
-
-        Assert.Equal(["b", "c", "a"], target.Words);
-        Assert.Single(notified);
+        Assert.Equal("Shared", FormGroups.AgreedGroupTitle(["Shared", "Shared"], "$Fallback"));
+        Assert.Equal("—", FormGroups.AgreedGroupTitle(["First", "Second"], "$Fallback"));
+        Assert.Equal("—", FormGroups.AgreedGroupTitle([null, "Shared"], "$Fallback"));
     }
 
     [Fact]
-    public void EntriesNeverMoveAcrossCollections()
+    public void AgreedGroupTitleFallsBackWhenNoSourceHasText()
     {
-        using var harness = new FrameHarness(800, 1200);
-        var target = new Lists();
-        var words = Field(target, nameof(Lists.Words));
-        var others = Field(target, nameof(Lists.Others));
-        void Draw(Gui gui)
-        {
-            using (gui.Node(-1, -1, "root").ExpandWidth().Direction(Axis.Vertical).Enter())
-            {
-                gui.FormField(words, "words");
-                gui.FormField(others, "others");
-            }
-        }
-
-        harness.Frame(Draw);
-        DragTo(harness, Draw, Find(harness.Gui, "words/entry0/handle")!, Find(harness.Gui, "others/entry1")!);
-
-        Assert.Equal(["a", "b", "c"], target.Words);
-        Assert.Equal(["x", "y"], target.Others);
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([null, null], "$Fallback"));
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([" ", " "], "$Fallback"));
+        Assert.Equal("$Fallback", FormGroups.AgreedGroupTitle([], "$Fallback"));
+        Assert.Equal("Only", FormGroups.AgreedGroupTitle(["Only"], "$Fallback"));
     }
 
-    static void DragTo(FrameHarness harness, Action<Gui> draw, LayoutNode from, LayoutNode to)
+    [Fact]
+    public void DisplayFieldsWithoutMetadataRemainAtTheLayoutRoot()
     {
-        var start = FrameHarness.Center(from);
-        var end = FrameHarness.Center(to);
-        harness.Input.MoveTo(start);
-        harness.Input.PressButton();
-        harness.Frame(draw);
-        for (var step = 1; step <= 6; step++)
-        {
-            harness.Input.MoveTo(Vector2.Lerp(start, end, step / 6f));
-            harness.Frame(draw);
-        }
+        var target = new object();
+        var field = FormField.Display("Computed", target, static () => 1);
 
-        harness.Input.ReleaseButton();
-        for (var i = 0; i < 3; i++)
-        {
-            harness.Frame(draw);
-        }
+        var item = Assert.Single(FormLayout.Build([field]));
+
+        Assert.Same(field, item.Field);
+        Assert.Null(item.Group);
     }
 
-    sealed class Lists
+    [Fact]
+    public void UnnamedBoxAndHorizontalMembersEachShareOneGroup()
     {
-        public List<int> Many { get; set; } = [.. Enumerable.Range(0, 40)];
-        public List<string> Words { get; set; } = ["a", "b", "c"];
-        public List<string> Others { get; set; } = ["x", "y"];
-        [ListDrawerSettings(ShowIndexLabels = true)] public List<int> Labelled { get; set; } = [1];
-        [ListDrawerSettings(DraggableItems = false)] public List<int> Fixed { get; set; } = [1];
-        public Dictionary<string, int> Scores { get; set; } = new() { ["one"] = 1 };
+        var layout = FormBuilder.Build(new UnnamedGroups()).Sections[0].Layout;
+        var box = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Box).Group!;
+        var row = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Horizontal).Group!;
+
+        Assert.Equal(["A", "B"], box.Items.Select(static item => item.Field!.Name));
+        Assert.Equal(["C", "D"], row.Items.Select(static item => item.Field!.Name));
     }
 
-    static Gui Render(FormRenderContext context, params FormField[] fields)
+    [Fact]
+    public void UnnamedBoxButtonsShareOneGroup()
     {
-        var harness = new FrameHarness(800, 1200);
-        void Draw(Gui gui)
-        {
-            using (gui.Node(-1, -1, "root").ExpandWidth().Direction(Axis.Vertical).Enter())
-            {
-                for (var i = 0; i < fields.Length; i++)
-                {
-                    gui.FormField(fields[i], $"f{i}", context);
-                }
-            }
-        }
+        var group = Assert.Single(FormBuilder.Build(new UnnamedBoxButtons()).Sections[0].Layout).Group!;
 
-        harness.Frame(Draw);
-        harness.Frame(Draw);
-        return harness.Gui;
+        Assert.Equal(FormGroupKind.Box, group.Kind);
+        Assert.Equal(2, group.Items.Count);
     }
 
-    static FormField Field(object target, string name) =>
-        FormField.ForMember(target.GetType().GetMember(name)[0], target);
-
-    static LayoutNode? Find(Gui gui, string id) => Walk(gui.RootNode!).FirstOrDefault(node => node.Id == id);
-
-    static IEnumerable<LayoutNode> Walk(LayoutNode node) => node.Children.SelectMany(Walk).Prepend(node);
-
-    sealed class Inner
+    [Fact]
+    public void NamedGroupArgumentsSetTheirPresentation()
     {
-        public int Deep { get; set; }
-    }
+        var layout = FormBuilder.Build(new NamedGroupArguments()).Sections[0].Layout;
+        var box = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Box).Group!;
+        var row = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Horizontal).Group!;
+        var cell = Assert.Single(row.Items).Cell;
 
-    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
-    sealed class Middle
-    {
-        public int Level { get; set; }
-        public Inner Inner { get; set; } = new();
-    }
-
-    sealed class Outer
-    {
-        public int Top { get; set; }
-        public Middle Middle { get; set; } = new();
-        public List<Inner> Items { get; set; } = [new()];
-    }
-
-    sealed class DepthProbe(Dictionary<string, int> seen) : IPropertyDrawer
-    {
-        public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-            seen[field.Name] = new FormStyle(gui).Depth;
-
-        public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context) => false;
+        Assert.False(box.Style.ShowLabel);
+        Assert.True(box.Style.CenterLabel);
+        Assert.Equal("Shown", box.Style.Title);
+        Assert.Equal("Heading", row.Style.Title);
+        Assert.Equal(6f, row.Style.Gap);
+        Assert.Equal(10f, cell.MarginLeft);
+        Assert.Equal(0.5f, cell.Width);
     }
 }

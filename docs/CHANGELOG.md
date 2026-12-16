@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: Autoformers.Analyzer member-reference diagnostics #179
+- Added: explicit form validation and commit policies #183
+- Added: typed value dropdowns, custom list insertion and inline editor policies #181
+- Added: nested form layout groups with horizontal sizing and padding #180
+- Added: conditional form and button attributes #178
+- Added: form presentation attributes, inline actions and nested GUI color tints #182
+
 ## [7.5.0] - 2026-12-13
 
 - Added: localized text layout #49
@@ -308,8 +315,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.5.0...HEAD
-[7.5.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.4.0...v7.5.0
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.4.0...HEAD
 [7.4.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.1...v7.4.0
 [7.3.1]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...v7.3.1
 [7.3.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.2.0...v7.3.0

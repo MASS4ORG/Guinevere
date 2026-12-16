@@ -11,4 +11,7 @@ public sealed class EnumLabelAttribute(string label) : Attribute
 {
     /// <summary>The label to draw for this member.</summary>
     public string Label { get; } = label;
+
+    /// <summary>An optional glyph drawn before the label by enum buttons and dropdown rows.</summary>
+    public string? Icon { get; set; }
 }

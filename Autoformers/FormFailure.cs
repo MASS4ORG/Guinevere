@@ -11,6 +11,38 @@ public enum FormFailureKind
 
     /// <summary>A <c>[Button]</c> action threw.</summary>
     Action,
+
+    /// <summary>A runtime visibility or editing condition threw.</summary>
+    Condition,
+
+    /// <summary>A named input validator could not be resolved or threw while running.</summary>
+    Validation,
+
+    /// <summary>A presentation hint could not represent a field's declared value.</summary>
+    Presentation,
+
+    /// <summary>A named value-change callback could not be resolved or threw while running.</summary>
+    Callback,
+}
+
+/// <summary>Importance assigned to a validation result.</summary>
+[PublicAPI]
+public enum ValidationSeverity
+{
+    /// <summary>Provides information without indicating an error.</summary>
+    Information,
+    /// <summary>Reports a condition that may need attention.</summary>
+    Warning,
+    /// <summary>Reports an invalid value or validation failure.</summary>
+    Error
+}
+
+/// <summary>A headless validation result with stable owner, member and validator identity.</summary>
+[PublicAPI]
+public sealed record FormValidationResult(object Target, string Member, string Validator,
+    ValidationSeverity Severity, string Message)
+{
+    internal bool IsRequired { get; init; }
 }
 
 /// <summary>An exception the form caught instead of letting it escape into the GUI frame.</summary>

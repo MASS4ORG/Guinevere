@@ -25,6 +25,21 @@ public static partial class ControlsExtensions
         /// pass, so reading it directly would place the list differently in each pass.
         /// </summary>
         public Rect Anchor { get; set; }
+
+        /// <summary>Tree groups whose expansion differs from the popup's starting state.</summary>
+        public HashSet<string> Toggled { get; } = [];
+
+        /// <summary>A group clicked in render, flipped before the next layout pass.</summary>
+        public string? RequestedToggle { get; set; }
+
+        /// <summary>The search text of the open popup.</summary>
+        public string Query { get; set; } = "";
+
+        /// <summary>The option a click highlighted while a double click is required to confirm; -1 for none.</summary>
+        public int Highlight { get; set; } = -1;
+
+        /// <summary>Whether the search box takes focus when the popup next draws.</summary>
+        public bool FocusSearch { get; set; }
     }
 
     static readonly string[] OpenModifier = [StyleModifiers.Open];
@@ -49,6 +64,7 @@ public static partial class ControlsExtensions
     /// <param name="enabled">Whether the dropdown may be opened. A disabled dropdown is dimmed and inert.</param>
     /// <param name="classes">Extra classes for the button.</param>
     /// <param name="id">Optional id seeding the identity of the button and list; the call site is the default.</param>
+    /// <param name="popup">Title, search, size, tree and confirm rules for the list; null gives the plain list.</param>
     /// <param name="filePath">Compiler-supplied; do not pass.</param>
     /// <param name="lineNumber">Compiler-supplied; do not pass.</param>
     /// <returns>The button's node, <see cref="LayoutNode.Changed"/> (and as a <c>bool</c>) when the selection moved.</returns>
@@ -58,6 +74,7 @@ public static partial class ControlsExtensions
         bool enabled = true,
         IReadOnlyList<string>? classes = null,
         string? id = null,
+        DropdownPopup? popup = null,
         [CallerFilePath] string filePath = "",
         [CallerLineNumber] int lineNumber = 0)
     {
@@ -78,7 +95,14 @@ public static partial class ControlsExtensions
 
         if (enabled && state.IsOpen && state.Anchor.W > 0)
         {
-            DrawList(gui, key, options, selectedIndex, state.Anchor, maxVisibleItems, state);
+            if (popup is null)
+            {
+                DrawList(gui, key, options, selectedIndex, state.Anchor, maxVisibleItems, state);
+            }
+            else
+            {
+                DrawRichList(gui, key, options, selectedIndex, state.Anchor, maxVisibleItems, state, popup);
+            }
         }
 
         return button;
@@ -97,6 +121,18 @@ public static partial class ControlsExtensions
         {
             state.IsOpen = requestedOpen;
             state.RequestedOpen = null;
+            state.Query = "";
+            state.Highlight = -1;
+            state.FocusSearch = requestedOpen;
+        }
+        if (state.RequestedToggle is { } toggle)
+        {
+            if (!state.Toggled.Remove(toggle))
+            {
+                state.Toggled.Add(toggle);
+            }
+
+            state.RequestedToggle = null;
         }
         if (state.RequestedSelection is { } requestedSelection)
         {

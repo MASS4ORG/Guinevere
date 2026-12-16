@@ -2,7 +2,7 @@ using MASS4.Attributes;
 
 namespace Example11ExcaliburAttributes;
 
-// [GUIColor] tints a member's controls; nested content inherits the tint.
+// [GUIColor] tints a member's controls; nested content inherits the tint and multiplies its own into it.
 /// <summary>Demonstrates applying colors to generated controls.</summary>
 public sealed class GuiColorDemo
 {
@@ -14,4 +14,8 @@ public sealed class GuiColorDemo
 
     /// <summary>Nested audio settings that inherit the configured tint.</summary>
     [GuiColor("#7CCB6B")] public AudioSettings TintedNested { get; set; } = new();
+
+    /// <summary>Resets health; its button takes the tint.</summary>
+    [Button("Reset health"), GuiColor("#E0605A")]
+    public void ResetHealth() => Health = 100;
 }

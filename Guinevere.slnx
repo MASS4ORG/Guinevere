@@ -42,6 +42,7 @@
         <Build Solution="*|Any CPU" Project="false"/>
     </Project>
     <Project Path="Attributes/Attributes.csproj"/>
+    <Project Path="Autoformers.Analyzer/Autoformers.Analyzer.csproj"/>
     <Project Path="Autoformers/Autoformers.csproj"/>
     <Project Path="Autoformers.Excalibur/Autoformers.Excalibur.csproj"/>
     <Project Path="Guinevere.Charts/Guinevere.Charts.csproj"/>

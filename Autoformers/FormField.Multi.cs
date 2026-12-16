@@ -9,6 +9,12 @@ public sealed partial class FormField
         : this(source.Name, valueType, source.Target, read, write, null, readOnly ?? source.IsReadOnly)
     {
         _metadata = source.Metadata;
+        Options = source.Options;
+        _minimum = source._minimum;
+        _minimumFailure = source._minimumFailure;
+        _maximum = source._maximum;
+        _maximumFailure = source._maximumFailure;
+        _inheritedRange = source._inheritedRange;
         Label = label;
         Options = source.Options;
         CollectionMember = source.CollectionMember;
@@ -26,7 +32,11 @@ public sealed partial class FormField
     public static FormField Combine(IEnumerable<FormField> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        var all = fields.SelectMany(field => field.Sources).ToArray();
+        // A static member is one value shared by every owner, so it is drawn and written once.
+        var all = fields.SelectMany(field => field.Sources)
+            .DistinctBy<FormField, object>(static field => field.Metadata is { IsStatic: true } metadata
+                ? metadata.Member : field)
+            .ToArray();
         if (all.Length == 0)
         {
             throw new ArgumentException("At least one field is required.", nameof(fields));
@@ -38,14 +48,20 @@ public sealed partial class FormField
             throw new ArgumentException("Fields must have the same name and value type.", nameof(fields));
         }
 
+        if (all.Any(field => field.Options.ValidationPolicy != first.Options.ValidationPolicy))
+        {
+            throw new ArgumentException("Fields must use the same validation policy.", nameof(fields));
+        }
+
         if (all.Length == 1)
         {
             return first;
         }
 
-        return new FormField(first, first.GetValue, value => WriteAll(all, value), first.ValueType, first.Label, all.Any(field => field.IsReadOnly))
+        return new FormField(first, first.GetValue, value => WriteAll(all, value), first.ValueType, first.Label, readOnly: false)
         {
             _sources = Array.AsReadOnly(all),
+            _inlineButtons = CombineInlineButtons(all),
         };
     }
 
@@ -62,6 +78,16 @@ public sealed partial class FormField
 
     static bool WriteAll(IReadOnlyList<FormField> fields, object? value)
     {
+        // A refusal by any owner stops the whole write, so no owner changes when another one refuses.
+        foreach (var field in fields)
+        {
+            if (!Equals(field.GetValue(), value) && field.Refusal?.Invoke(value) is { } reason)
+            {
+                field.Options.Report(FormFailureKind.Write, field.Target, field.Name, new InvalidOperationException(reason));
+                return false;
+            }
+        }
+
         var success = true;
         var changed = false;
         foreach (var field in fields)

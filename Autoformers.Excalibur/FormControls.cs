@@ -5,7 +5,7 @@ namespace Autoformers;
 /// drawer stays a few calls over the same look the built-in rows have. Each builds the same nodes in both passes
 /// and reacts to input only in the render pass.
 /// </summary>
-public static class FormControls
+public static partial class FormControls
 {
     static readonly string[] Axes = ["X", "Y", "Z", "W"];
 
@@ -32,34 +32,103 @@ public static class FormControls
     /// <param name="modified">Draws the label bold with an accent margin bar, for values that differ from a source.</param>
     /// <param name="labelInteraction">Runs in the render pass inside the label node, for label drags; highlights the label on hover.</param>
     /// <param name="height">The row's height for a taller editor; the style's row height when null. The label stays on the first line.</param>
+    /// <param name="suffix">Optional text displayed after the editor.</param>
+    /// <param name="inlineField">Optional field whose inline actions follow its editor.</param>
+    /// <param name="context">Optional rendering policy for inline actions.</param>
     public static void Row(Gui gui, string label, string id, Action editor, bool modified = false,
-        Action? labelInteraction = null, float? height = null)
+        Action? labelInteraction = null, float? height = null, string? suffix = null, FormField? inlineField = null,
+        FormRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(gui);
         ArgumentNullException.ThrowIfNull(editor);
         var style = new FormStyle(gui);
         var rowHeight = height ?? style.RowHeight;
+        var overlay = inlineField?.Attribute<SuffixLabelAttribute>()?.Overlay == true;
+        var icons = default(FormIcons.RowIcons);
+        if (inlineField is not null)
+        {
+            suffix = PresentedSuffix(gui, inlineField, id, context);
+            icons = FormIcons.RowIcons.For(gui, inlineField, id, context);
+        }
 
         using (gui.Node(-1, rowHeight, id).ExpandWidth().Direction(Axis.Horizontal).Gap(6f).Enter())
         {
             MarkModified(gui, modified);
-            using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/label").AlignContentY(0.5f).Enter())
-            {
-                var interactive = labelInteraction is not null && gui.Pass == Pass.Pass2Render;
-                var hot = interactive && gui.GetInteractable().OnHover();
-                if (interactive)
-                {
-                    labelInteraction!();
-                }
+            DrawRowLabel(gui, label, id, modified, labelInteraction, style, icons);
+            DrawRowEditor(gui, id, editor, rowHeight, suffix, overlay, inlineField, context, icons);
+        }
+    }
 
-                var color = hot ? style.Accent : style.Ink;
-                gui.DrawText(label, style.FontSize, color, centerInRect: false, effects: Emphasis(modified, color));
-            }
-
-            using (gui.Node(-1, rowHeight, $"{id}/editor").Expand().Direction(Axis.Horizontal).Gap(4f).Enter())
+    static void DrawRowLabel(Gui gui, string label, string id, bool modified, Action? interaction, FormStyle style,
+        FormIcons.RowIcons icons)
+    {
+        using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/label").AlignContentY(0.5f).Enter())
+        {
+            var interactive = interaction is not null && gui.Pass == Pass.Pass2Render;
+            var hot = interactive && gui.GetInteractable().OnHover();
+            if (interactive)
             {
-                editor();
+                interaction!();
             }
+            var color = hot ? style.Accent : style.Ink;
+            FormIcons.DrawLine(gui, id, icons.LabelIcon, icons.LabelIconColor, label, style.FontSize, color,
+                Emphasis(modified, color));
+        }
+    }
+
+    static void DrawRowEditor(Gui gui, string id, Action editor, float height, string? suffix, bool overlay,
+        FormField? field, FormRenderContext? context, FormIcons.RowIcons icons)
+    {
+        using (gui.Node(-1, height, $"{id}/editor").Expand().Direction(Axis.Horizontal).Gap(4f).Enter())
+        {
+            editor();
+            if (field is not null)
+            {
+                DrawInlineButtons(gui, field, id, context);
+            }
+            DrawSuffix(gui, id, suffix, overlay, icons.SuffixIcon, icons.SuffixIconColor);
+        }
+    }
+
+    /// <summary>
+    /// A field's suffix text for this frame, with its <c>$member</c> resolved once so both passes agree, then
+    /// translated by the host.
+    /// </summary>
+    internal static string? PresentedSuffix(Gui gui, FormField field, string id, FormRenderContext? context)
+    {
+        string? Resolve()
+        {
+            var text = PresentationMember.Suffix(field);
+            return string.IsNullOrEmpty(text) ? text : context?.Translate?.Invoke(text) ?? text;
+        }
+
+        return context is null ? Resolve() : context.Presented($"{id}/suffix", gui.Pass, Resolve);
+    }
+
+    /// <summary>Draws the PSS-aware suffix after a value editor.</summary>
+    internal static void DrawSuffix(Gui gui, string id, string? suffix, bool overlay = false, string? icon = null,
+        Color? iconColor = null)
+    {
+        suffix ??= string.Empty;
+        if (suffix.Length == 0 && string.IsNullOrEmpty(icon))
+        {
+            return;
+        }
+
+        var style = new FormStyle(gui);
+        var glyphs = suffix.Length + (string.IsNullOrEmpty(icon) ? 0 : suffix.Length == 0 ? 1 : 2);
+        var suffixWidth = Math.Max(style.FontSize, glyphs * style.FontSize * 0.6f + 8f);
+        var suffixNode = gui.StyledNode("form-suffix", id: $"{id}/suffix");
+        if (overlay)
+        {
+            suffixNode.Absolute(Math.Max(0f, gui.CurrentNode.Rect.W - suffixWidth), 0f).Width(suffixWidth);
+        }
+
+        using (suffixNode.Height(style.RowHeight).Padding(4f, 0f).AlignContentY(0.5f).Enter())
+        {
+            var suffixStyle = gui.ResolvePart("form-suffix");
+            FormIcons.DrawLine(gui, id, icon, iconColor, suffix, suffixStyle.GetLength("font-size") ?? style.FontSize,
+                suffixStyle.GetColor("color") ?? style.InkDim);
         }
     }
 
@@ -84,7 +153,12 @@ public static class FormControls
         }
 
         var delta = (drag.FrameDelta.X - drag.FrameDelta.Y) * (IsIntegral(type) ? 1 : 0.01);
-        var (min, max) = field.Range ?? TypeRange(type);
+        var (min, max) = BuiltinDrawers.NumberBounds(field, TypeRange(type));
+        if (min > max)
+        {
+            return;
+        }
+
         foreach (var source in field.Sources)
         {
             var own = Convert.ToDouble(source.GetValue() ?? 0, CultureInfo.InvariantCulture);
@@ -96,9 +170,19 @@ public static class FormControls
     /// A scrub number field: drag to change, click to type. Edits round-trip through double so a long, a decimal
     /// or an unsigned keeps its digits.
     /// </summary>
+    /// <param name="gui">The GUI for this frame.</param>
+    /// <param name="value">The current value.</param>
+    /// <param name="id">Stable id, unique among siblings.</param>
+    /// <param name="integral">Whether the value steps and prints as a whole number.</param>
+    /// <param name="min">Lower limit.</param>
+    /// <param name="max">Upper limit.</param>
+    /// <param name="result">Receives the edited value.</param>
+    /// <param name="mixed">True when the value differs across the selection.</param>
+    /// <param name="delayed">Reports a change only once the user commits typed text, ignoring drags.</param>
+    /// <param name="width">A fixed width in pixels; the field fills the row when null.</param>
     /// <returns>True when the user changed the value; <paramref name="result"/> holds it.</returns>
     public static bool NumberEditor(Gui gui, double value, string id, bool integral, double min, double max,
-        out double result, bool mixed = false)
+        out double result, bool mixed = false, bool delayed = false, float? width = null)
     {
         ArgumentNullException.ThrowIfNull(gui);
         var style = new FormStyle(gui);
@@ -108,10 +192,10 @@ public static class FormControls
         var field = gui.NumberField(ref edited, integral ? 1d : 0.01d, min, max, format: integral ? "0" : "0.###",
             mixed: mixed, id: id);
         field.AlignContentX(1f);
-        field.Width(Size.Expand()).Height(style.RowHeight).Padding(4);
+        field.Width(width is { } fixedWidth ? fixedWidth : Size.Expand()).Height(style.RowHeight).Padding(4);
 
         result = edited;
-        return field || !edited.Equals(value);
+        return delayed ? field.Submitted : field || !edited.Equals(value);
     }
 
     /// <summary>A labelled row of X/Y fields writing through <paramref name="set"/> and touching <paramref name="owner"/>.</summary>
@@ -136,25 +220,168 @@ public static class FormControls
     /// through to what is behind it.
     /// </summary>
     /// <returns>True on the render pass the button was clicked.</returns>
-    public static bool TextButton(Gui gui, string label, string id, bool enabled = true)
+    public static bool TextButton(Gui gui, string label, string id, bool enabled = true) =>
+        TextButton(gui, label, id, enabled, null, ButtonSize.Regular);
+
+    /// <summary>Draws a text button with optional icon glyph and PSS presentation size.</summary>
+    /// <param name="gui">The GUI for this frame.</param>
+    /// <param name="label">The visible label; empty draws only the glyph.</param>
+    /// <param name="id">Stable control identity.</param>
+    /// <param name="enabled">Whether the button accepts input.</param>
+    /// <param name="icon">An optional glyph displayed before the label.</param>
+    /// <param name="size">The PSS modifier that controls button height and font size.</param>
+    /// <returns>True on the render pass the button was clicked.</returns>
+    public static bool TextButton(Gui gui, string label, string id, bool enabled, string? icon,
+        ButtonSize size) => TextButton(gui, label, id, enabled, icon, size, IconAlignment.LeftOfText);
+
+    /// <summary>Draws a text button with an icon placed on a chosen side, an optional pixel height and an optional
+    /// content-sized width.</summary>
+    /// <param name="gui">The GUI for this frame.</param>
+    /// <param name="label">The visible label; empty draws only the glyph.</param>
+    /// <param name="id">Stable control identity.</param>
+    /// <param name="enabled">Whether the button accepts input.</param>
+    /// <param name="icon">An optional glyph.</param>
+    /// <param name="size">The PSS modifier that controls button height and font size.</param>
+    /// <param name="iconAlignment">Where the glyph sits relative to the label or the button's edges.</param>
+    /// <param name="height">The button height in pixels; 0 keeps the height of <paramref name="size"/>.</param>
+    /// <param name="stretch">Whether the button fills the row width; false sizes it to its content.</param>
+    /// <returns>True on the render pass the button was clicked.</returns>
+    public static bool TextButton(Gui gui, string label, string id, bool enabled, string? icon, ButtonSize size,
+        IconAlignment iconAlignment, float height = 0f, bool stretch = true) =>
+        TextButton(gui, label, id, enabled, icon, size, iconAlignment, height, stretch, null);
+
+    internal static bool TextButton(Gui gui, string label, string id, bool enabled, string? icon, ButtonSize size,
+        IconAlignment iconAlignment, float height, bool stretch, ButtonColors? colors)
     {
         ArgumentNullException.ThrowIfNull(gui);
         var style = new FormStyle(gui);
+        var presentation = ResolveTextButtonPresentation(gui, style, icon, size);
+        var node = gui.StyledNode("form-button", presentation.Classes, id)
+            .Height(height > 0f ? height : presentation.Height).BlockInput()
+            .AlignContentX(0.5f).AlignContentY(0.5f);
+        node = stretch ? node.ExpandWidth() : node.Width(Size.FitContent()).Padding(10f, 0f);
 
-        using (gui.Node(-1, style.RowHeight, id).ExpandWidth().BlockInput().AlignContentX(0.5f).AlignContentY(0.5f)
-                   .Enter())
+        using (node.Direction(Axis.Horizontal).Enter())
         {
+            gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(presentation.FontSize));
             var interactable = gui.GetInteractable();
             var hot = enabled && interactable.OnHover();
 
-            if (gui.Pass == Pass.Pass2Render)
-            {
-                gui.DrawBackgroundRect(hot ? style.Border : style.Field, 3f);
-            }
-
-            gui.DrawText(label, style.FontSize, enabled ? style.Ink : style.InkDim);
+            DrawTextButtonContents(gui, style, presentation.Background, label, icon, enabled, hot,
+                presentation.FontSize, iconAlignment, id, colors ?? default);
 
             return gui.Pass == Pass.Pass2Render && hot && interactable.OnClick();
+        }
+    }
+
+    static (string[] Classes, float Height, float FontSize, Color Background) ResolveTextButtonPresentation(
+        Gui gui, FormStyle style, string? icon, ButtonSize size)
+    {
+        var sizeClass = size.ToString().ToLowerInvariant();
+        var classes = string.IsNullOrEmpty(icon) ? new[] { sizeClass } : [sizeClass, "icon"];
+        var buttonStyle = gui.ResolvePart("form-button", modifiers: classes);
+        return (classes, buttonStyle.GetLength("height") ?? style.RowHeight,
+            buttonStyle.GetLength("font-size") ?? style.FontSize,
+            buttonStyle.GetColor("background") ?? style.Field);
+    }
+
+    static void DrawTextButtonContents(Gui gui, FormStyle style, Color background, string label, string? icon,
+        bool enabled, bool hot, float fontSize, IconAlignment alignment, string id, ButtonColors colors)
+    {
+        if (gui.Pass == Pass.Pass2Render)
+        {
+            gui.DrawBackgroundRect(hot ? style.Border : colors.Background ?? background, 3f);
+        }
+
+        var ink = enabled ? colors.Text ?? style.Ink : style.InkDim;
+        var iconInk = enabled ? colors.Icon ?? ink : style.InkDim;
+        if (string.IsNullOrEmpty(icon) || string.IsNullOrEmpty(label))
+        {
+            gui.DrawText(string.IsNullOrEmpty(label) ? icon ?? "" : label, fontSize,
+                string.IsNullOrEmpty(label) ? iconInk : ink);
+        }
+        else if (alignment is IconAlignment.LeftOfText or IconAlignment.RightOfText)
+        {
+            DrawIconAndLabel(gui, label, icon, ink, iconInk, fontSize, alignment == IconAlignment.LeftOfText, id);
+        }
+        else
+        {
+            DrawEdgeIcon(gui, label, icon, ink, iconInk, fontSize, alignment == IconAlignment.LeftEdge, id);
+        }
+    }
+
+    /// <summary>Draws the icon and label together, centered; one run when they share a color, else two.</summary>
+    static void DrawIconAndLabel(Gui gui, string label, string icon, Color ink, Color iconInk, float fontSize,
+        bool iconFirst, string id)
+    {
+        if (ink == iconInk)
+        {
+            gui.DrawText(iconFirst ? $"{icon} {label}" : $"{label} {icon}", fontSize, ink);
+            return;
+        }
+
+        var gap = fontSize * 0.4f;
+        var iconWidth = gui.MeasureTextWidth(icon, fontSize);
+        var labelWidth = gui.MeasureTextWidth(label, fontSize);
+        using (gui.Node(iconWidth + labelWidth + gap, -1, $"{id}/pair").Direction(Axis.Horizontal).Gap(gap)
+                   .AlignContentY(0.5f).Enter())
+        {
+            void Part(string text, float width, Color color, string part)
+            {
+                using (gui.Node(width, -1, $"{id}/{part}").AlignContentY(0.5f).Enter())
+                {
+                    gui.DrawText(text, fontSize, color);
+                }
+            }
+
+            if (iconFirst)
+            {
+                Part(icon, iconWidth, iconInk, "icon");
+                Part(label, labelWidth, ink, "text");
+            }
+            else
+            {
+                Part(label, labelWidth, ink, "text");
+                Part(icon, iconWidth, iconInk, "icon");
+            }
+        }
+    }
+
+    /// <summary>Draws the label centered in the button with its icon at the left or right edge.</summary>
+    static void DrawEdgeIcon(Gui gui, string label, string icon, Color ink, Color iconInk, float fontSize, bool left,
+        string id)
+    {
+        void Icon()
+        {
+            using (gui.Node(fontSize * 1.5f, -1, $"{id}/icon").AlignContentX(0.5f).AlignContentY(0.5f).Enter())
+            {
+                gui.DrawText(icon, fontSize, iconInk);
+            }
+        }
+
+        void Label()
+        {
+            using (gui.Node(-1, -1, $"{id}/label").ExpandWidth().ExpandHeight().AlignContentX(0.5f)
+                       .AlignContentY(0.5f).Enter())
+            {
+                gui.DrawText(label, fontSize, ink);
+            }
+        }
+
+        // An empty spacer of the icon's width on the other side keeps the label centered.
+        void Spacer() => gui.Node(fontSize * 1.5f, -1, $"{id}/spacer").Enter().Dispose();
+
+        if (left)
+        {
+            Icon();
+            Label();
+            Spacer();
+        }
+        else
+        {
+            Spacer();
+            Label();
+            Icon();
         }
     }
 
@@ -212,16 +439,18 @@ public static class FormControls
     /// <param name="id">The stable identity of this axis within the GUI tree.</param>
     /// <param name="result">Receives the edited or scrubbed value.</param>
     /// <param name="mixed">True when the axis holds differing values across the selection.</param>
+    /// <param name="delayed">Reports a change only once the user commits typed text; dragging the prefix is ignored.</param>
     /// <returns>True when the prefix was dragged or the field edited; <paramref name="result"/> holds the value.</returns>
-    public static bool AxisField(Gui gui, int index, double value, string id, out double result, bool mixed = false)
+    public static bool AxisField(Gui gui, int index, double value, string id, out double result, bool mixed = false,
+        bool delayed = false)
     {
         var style = new FormStyle(gui);
         var original = value;
-        using (gui.Node(style.FontSize, style.RowHeight, $"{id}/axis").Enter())
+        using (gui.Node(style.FontSize, style.RowHeight, $"{id}/axis").AlignContentY(0.5f).Enter())
         {
             var render = gui.Pass == Pass.Pass2Render;
             var hot = render && gui.GetInteractable().OnHover();
-            if (render && gui.GetInteractable().OnDrag(out var drag))
+            if (render && gui.GetInteractable().OnDrag(out var drag) && !delayed)
             {
                 value += (drag.FrameDelta.X - drag.FrameDelta.Y) * 0.01;
             }
@@ -230,8 +459,9 @@ public static class FormControls
                 centerInRect: false);
         }
 
-        var committed = NumberEditor(gui, value, id, integral: false, float.MinValue, float.MaxValue, out result, mixed);
-        return committed || !result.Equals(original);
+        var committed = NumberEditor(gui, value, id, integral: false, float.MinValue, float.MaxValue, out result, mixed,
+            delayed);
+        return delayed ? committed : committed || !result.Equals(original);
     }
 
     /// <summary>The axis letter's color: its stylesheet hue for X, Y and Z, the dim ink for W, and the ink on hover.</summary>

@@ -274,7 +274,8 @@ public static partial class ControlsExtensions
     /// <param name="id">Optional id of the edit state and for <c>input#id</c> rules; the call site is the default.</param>
     /// <param name="filePath">Compiler-supplied; do not pass.</param>
     /// <param name="lineNumber">Compiler-supplied; do not pass.</param>
-    /// <returns>The area's node: <see cref="LayoutNode.Changed"/> on a frame the text changed; as a <c>bool</c> the same.</returns>
+    /// <returns>The area's node: <see cref="LayoutNode.Changed"/> on a frame the text changed and
+    /// <see cref="LayoutNode.Submitted"/> on Ctrl+Enter; as a <c>bool</c> either signal.</returns>
     public static ControlNode TextArea(this Gui gui, ref string text, string placeholder = "", bool enabled = true,
         IReadOnlyList<string>? classes = null, string? id = null,
         [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
@@ -288,10 +289,16 @@ public static partial class ControlsExtensions
             var nodeId = gui.CurrentNode.Id;
             gui.Focus.RegisterTextInput(nodeId);
             var state = TextEditor.State(gui, nodeId, text);
+            var submitted = gui.Pass == Pass.Pass2Render && state.IsFocused
+                && gui.Input.IsKeyPressed(KeyboardKey.Enter)
+                && (gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl));
 
             if (enabled)
             {
-                TextEditor.Process(gui, state, gui.GetInteractable(), fontSize, multiline: true);
+                if (!submitted)
+                {
+                    TextEditor.Process(gui, state, gui.GetInteractable(), fontSize, multiline: true);
+                }
             }
             else
             {
@@ -306,7 +313,7 @@ public static partial class ControlsExtensions
             }
 
             text = state.Text;
-            RaiseFieldSignals(gui, node, original, text, submitted: false);
+            RaiseFieldSignals(gui, node, original, text, submitted);
         }
 
         return node;

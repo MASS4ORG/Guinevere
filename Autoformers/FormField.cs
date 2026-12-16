@@ -8,10 +8,25 @@ namespace Autoformers;
 public sealed partial class FormField
 {
     readonly MemberMetadata? _metadata;
+    MinValueAttribute? _minimum;
+    Exception? _minimumFailure;
+    MaxValueAttribute? _maximum;
+    Exception? _maximumFailure;
+    readonly RequiredAttribute? _required;
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
+    readonly Action<object?, object?>? _valueChanged;
+    readonly Action<object, CollectionChange>? _collectionChanged;
+    readonly Action<object, CollectionChange>? _collectionChanging;
     readonly bool _forcedReadOnly;
+    Func<object, bool>? _visibilityCondition;
+    Func<object, bool>? _enabledCondition;
+    List<FieldValidator>? _validators;
+    List<string>? _validatorFailures;
+    object? _pendingValue;
+    bool _hasPendingValue;
+    readonly Dictionary<CollectionEntryKey, (FormField Field, object? Value)> _pendingCollectionEntries = [];
 
     FormField(MemberMetadata metadata, object target, FormOptions options)
     {
@@ -24,6 +39,9 @@ public sealed partial class FormField
         Name = metadata.Member.Name;
         Label = metadata.Label;
         ValueType = metadata.ValueType;
+        BindInlineButtons(metadata, target, options);
+        _required = metadata.GetAttribute<RequiredAttribute>();
+        BindBounds(metadata, target, options);
 
         _read = () =>
         {
@@ -34,7 +52,40 @@ public sealed partial class FormField
                 return null;
             }
         };
-        _write = value => MemberWriter.TrySet(metadata, target, value, options);
+        _valueChanged = BindValueChanged(metadata, target, options);
+        _collectionChanged = BindCollectionChanged(metadata, target, options);
+        _collectionChanging = BindCollectionChanged(metadata, target, options, before: true);
+
+        _write = value => MemberWriter.TrySet(metadata, target, value, options, _valueChanged);
+
+        BindValueDropdown(metadata, target, options);
+        BindCustomAdd(metadata, target, options);
+        _typeProvider = BindTypeProvider(metadata, target, options);
+        BindConditions(metadata, target, options);
+        BindPathValidation(metadata, target, options);
+    }
+
+    static Exception? BoundsOrderFailure(MinValueAttribute? minimum, MaxValueAttribute? maximum) =>
+        minimum is not null && maximum is not null && maximum.Maximum < minimum.Minimum
+            ? new InvalidOperationException($"MaxValue {maximum.Maximum} is below MinValue {minimum.Minimum}.")
+            : null;
+
+    static Func<object, IEnumerable<Type>>? BindTypeProvider(MemberMetadata metadata, object target, FormOptions options)
+    {
+        if (metadata.GetAttribute<TypeFilterAttribute>()?.ProviderName is { } rawProviderName)
+        {
+            var typeProviderName = rawProviderName.StartsWith('$') ? rawProviderName[1..] : rawProviderName;
+            if (TypeFilterResolver.TryBind(target.GetType(), typeProviderName, out var provider,
+                    out var providerFailure))
+            {
+                return provider;
+            }
+            else
+            {
+                options.Report(FormFailureKind.Read, target, typeProviderName, providerFailure!);
+            }
+        }
+        return null;
     }
 
     /// <summary>
@@ -68,11 +119,18 @@ public sealed partial class FormField
     /// <summary>For a list element, its index in <see cref="CollectionMember"/>; otherwise -1.</summary>
     public int CollectionIndex { get; init; } = -1;
 
+    /// <summary>Why this field refuses a value before any write, or null; a list element uses it to stay unique.</summary>
+    internal Func<object?, string?>? Refusal { get; init; }
+
+    internal Action<object?>? StageWriter { get; set; }
+
+    internal Attribute? CollectionPathAttribute { get; set; }
+
     /// <summary>The policy this field was built under; entries of a collection inherit their owner's.</summary>
     public FormOptions Options { get; internal init; } = FormOptions.Default;
 
-    /// <summary>A display label derived from the name.</summary>
-    public string Label { get; }
+    /// <summary>The display label from metadata or the field name.</summary>
+    public string Label { get; internal set; }
 
     /// <summary>The type the value holds, which selects the drawer.</summary>
     public Type ValueType { get; }
@@ -92,34 +150,32 @@ public sealed partial class FormField
     }
 
     /// <summary>Reads the current value.</summary>
-    public object? GetValue() => _read();
+    public object? GetValue() => _hasPendingValue ? _pendingValue : _read();
 
     /// <summary>Creates a calculated display field without adding a member to the inspected type.</summary>
     public static FormField Display<T>(string label, object target, Func<T> read) =>
         new(label, typeof(T), target, () => read(), _ => false, null, isReadOnly: true);
 
     /// <summary>
-    /// Writes a value, notifying the consumer that the target changed so dirty state and any live views
-    /// follow.
-    /// </summary>
-    /// <param name="value">The value to write.</param>
-    /// <returns>True if the write succeeded.</returns>
-    public bool SetValue(object? value) => !IsReadOnly && _write(value);
-
-    /// <summary>
     /// Reports that the value behind this field was changed in place, for types edited through their
     /// own properties rather than by assignment — a transform, say.
     /// </summary>
-    public void Touch() => _mutationNotifier?.Invoke(Target);
+    public void Touch()
+    {
+        NotifyChildChanged();
+        _mutationNotifier?.Invoke(Target);
+    }
 
-    /// <summary>Whether the value refuses writes, from <c>[ReadOnly]</c>, a missing setter or a read-only form.</summary>
-    public bool IsReadOnly =>
-        _forcedReadOnly
-        || _metadata?.IsReadOnly == true;
+    internal void NotifyCollectionChanged(CollectionChange change) => _collectionChanged?.Invoke(Target, change);
 
-    /// <summary>The inclusive bounds from <c>[Range]</c>, or null when the value is unbounded.</summary>
+    internal void NotifyCollectionChanging(CollectionChange change) => _collectionChanging?.Invoke(Target, change);
+
+    /// <summary>
+    /// The inclusive bounds declared by <c>[Range]</c>, or null when the value is unbounded. A limit that names a
+    /// member is the type's extreme here, because that member is read live when the field is drawn and written.
+    /// </summary>
     public (float Min, float Max)? Range =>
-        Attribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null;
+        (Attribute<RangeAttribute>() ?? _inheritedRange) is { } range ? (range.Min, range.Max) : null;
 
     /// <summary>Looks up an attribute on the member, for drawers that honour ranges, tooltips and such.</summary>
     /// <typeparam name="TAttribute">The attribute to find.</typeparam>

@@ -16,16 +16,28 @@ public sealed class MemberMetadata
         Member = member;
         ValueType = ValueTypeOf(member);
         _read = new Lazy<Func<object, object?>>(() => CompileGetter(member));
-        Label = FormField.Humanize(member.Name);
         _attributes = Array.AsReadOnly(Attribute.GetCustomAttributes(member, true));
-        Visibility = Select(attribute => attribute is ShowAttribute or HideAttribute);
-        Layout = Select(attribute => attribute is SetOrderAttribute or ExpandAttribute);
-        Validation = Select(attribute => attribute is ReadOnlyAttribute or RangeAttribute);
-        RenderingHints = Select(attribute => attribute is NumericUpDownAttribute or TooltipAttribute);
+        Label = ResolveLabel(member);
+        InitializeAttributeViews();
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;
         IsReadOnly = GetAttribute<ReadOnlyAttribute>() is not null || !IsAssignable(member);
+        IsStatic = member is FieldInfo { IsStatic: true } || member is PropertyInfo { GetMethod.IsStatic: true };
         IsVisible = IsShown(member);
     }
+
+    void InitializeAttributeViews()
+    {
+        Visibility = Select(IsVisibilityAttribute);
+        Layout = Select(IsLayoutAttribute);
+        Validation = Select(IsValidationAttribute);
+        RenderingHints = Select(IsRenderingHintAttribute);
+    }
+
+    /// <summary>A <c>$member</c> label resolves per frame in the renderer, so the static label is the member's name.</summary>
+    string ResolveLabel(MemberInfo member) => GetAttribute<LabelTextAttribute>() is { } label
+        && !label.Text.StartsWith('$')
+            ? label.NicifyText ? FormField.Humanize(label.Text) : label.Text
+            : FormField.Humanize(member.Name);
 
     /// <summary>Returns the shared metadata for a reflected member.</summary>
     public static MemberMetadata For(MemberInfo member)
@@ -44,19 +56,21 @@ public sealed class MemberMetadata
     /// <summary>Ordered attributes, including attributes not yet handled by the core inspector.</summary>
     public IReadOnlyList<Attribute> Attributes => _attributes;
     /// <summary>Visibility attributes.</summary>
-    public IReadOnlyList<Attribute> Visibility { get; }
+    public IReadOnlyList<Attribute> Visibility { get; private set; } = [];
     /// <summary>Layout and ordering attributes.</summary>
-    public IReadOnlyList<Attribute> Layout { get; }
+    public IReadOnlyList<Attribute> Layout { get; private set; } = [];
     /// <summary>Editing constraints.</summary>
-    public IReadOnlyList<Attribute> Validation { get; }
+    public IReadOnlyList<Attribute> Validation { get; private set; } = [];
     /// <summary>Hints selecting a presentation or control.</summary>
-    public IReadOnlyList<Attribute> RenderingHints { get; }
+    public IReadOnlyList<Attribute> RenderingHints { get; private set; } = [];
     /// <summary>Lower values appear earlier; ties preserve the original member order.</summary>
     public int Priority { get; }
     /// <summary>Whether the member should be included in the form.</summary>
     public bool IsVisible { get; }
     /// <summary>Whether editing is disabled.</summary>
     public bool IsReadOnly { get; }
+    /// <summary>Whether the member belongs to the type rather than to an instance; shown only with <c>[Show]</c>.</summary>
+    public bool IsStatic { get; }
 
     /// <summary>Reads a live value using the getter compiled when metadata was created.</summary>
     public object? GetValue(object target) => _read.Value(target);
@@ -72,13 +86,26 @@ public sealed class MemberMetadata
     IReadOnlyList<Attribute> Select(Func<Attribute, bool> predicate) =>
         Array.AsReadOnly([.. _attributes.Where(predicate)]);
 
+    static bool IsVisibilityAttribute(Attribute attribute) =>
+        attribute is ShowAttribute or HideAttribute or ShowIfAttribute or HideIfAttribute;
+
+    static bool IsLayoutAttribute(Attribute attribute) => attribute is SetOrderAttribute or ExpandAttribute;
+
+    static bool IsValidationAttribute(Attribute attribute) =>
+        attribute is ReadOnlyAttribute or RangeAttribute or MinValueAttribute or MaxValueAttribute
+            or EnableIfAttribute or DisableIfAttribute or ValidateInputAttribute;
+
+    static bool IsRenderingHintAttribute(Attribute attribute) =>
+        attribute is NumericUpDownAttribute or TooltipAttribute or LabelTextAttribute
+            or ProgressBarAttribute or InfoBoxAttribute or PropertySpaceAttribute;
+
     /// <summary>
     /// Constants never show; <c>[Show]</c> otherwise always does, and members shown by default do
     /// unless hidden.
     /// </summary>
     bool IsShown(MemberInfo member) =>
         member is not FieldInfo { IsLiteral: true }
-        && ((IsShownByDefault(member) && GetAttribute<HideAttribute>() is null)
+        && ((IsShownByDefault(member) && !IsStatic && GetAttribute<HideAttribute>() is null)
             || GetAttribute<ShowAttribute>() is not null);
 
     static Type ValueTypeOf(MemberInfo member) => member switch
@@ -113,8 +140,8 @@ public sealed class MemberMetadata
         var instance = Expression.Convert(target, member.DeclaringType!);
         Expression access = member switch
         {
-            PropertyInfo property => Expression.Property(instance, property),
-            FieldInfo field => Expression.Field(instance, field),
+            PropertyInfo property => Expression.Property(property.GetMethod!.IsStatic ? null : instance, property),
+            FieldInfo field => Expression.Field(field.IsStatic ? null : instance, field),
             _ => throw new ArgumentException("Expected a field or property", nameof(member))
         };
         return Expression.Lambda<Func<object, object?>>(

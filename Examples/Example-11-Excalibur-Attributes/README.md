@@ -11,8 +11,10 @@ that builds the form.
 
 - **Types**: plain classes with no attributes: primitives, vectors and colors, lists and arrays, dictionaries,
   nested classes (compartments), nested structs (written back) and nullables.
-- **Attributes**: `[Show]`, `[Hide]`, `[SetOrder]`, `[ReadOnly]`, `[Required]`, `[Title]`, `[Tooltip]`,
-  `[HideLabel]`, `[GUIColor]`, `[Button]`, `[Range]`, `[TextArea]`, `[ListDrawerSettings]`, `[EnumLabel]`.
+- **FilePath**: a filtered file picker beside editable path text; an empty filter accepts any file. FolderPath
+  remains a directory picker.
+- **Attributes**: `[Show]`, `[Hide]`, `[ShowIf]`, `[HideIf]`, `[EnableIf]`, `[DisableIf]`, `[SetOrder]`, `[ReadOnly]`, `[Required]`, `[ValidateInput]`, `[Title]`, `[InfoBox]`, `[PropertySpace]`, `[Tooltip]`,
+  `[HideLabel]`, `[LabelText]`, `[GUIColor]`, `[Button]`, `[Range]`, `[MinValue]`, `[ProgressBar]`, `[TextArea]`, `[ListDrawerSettings]`, `[EnumLabel]`.
 
 ## Layout
 

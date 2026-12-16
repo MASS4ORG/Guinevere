@@ -4,14 +4,14 @@ namespace Autoformers;
 /// Turns an object into a <see cref="FormModel"/> by reflection. The member list is cached per type,
 /// because an inspector rebuilds this many times a second.
 /// </summary>
-public static class FormBuilder
+public static partial class FormBuilder
 {
     const BindingFlags MemberScope =
-        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
+        | BindingFlags.FlattenHierarchy;
 
     static readonly ConditionalWeakTable<Type, Lazy<IReadOnlyList<MemberMetadata>>> MembersByType = new();
     static readonly ConditionalWeakTable<Type, Lazy<IReadOnlyList<MemberInfo>>> MemberViewsByType = new();
-    static readonly ConditionalWeakTable<Type, Lazy<MethodInfo[]>> ButtonMethodsByType = new();
 
     /// <summary>Builds the form for a plain object: one section holding its editable members.</summary>
     /// <param name="target">The object to inspect.</param>
@@ -22,6 +22,37 @@ public static class FormBuilder
 
         var title = target is ITitled titled ? titled.Title : target.GetType().Name;
         return new FormModel(target, [Section(target, title, options)]);
+    }
+
+    /// <summary>Builds a form and applies typed rules to each field before the model is returned.</summary>
+    public static FormModel Build<T>(T target, IFormRules<T> rules, FormOptions? options = null) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var builder = new FormRuleBuilder<T>();
+        rules.Configure(builder);
+        var model = Build(target, options);
+        foreach (var field in model.Sections.SelectMany(static section => section.Fields))
+        {
+            builder.Apply(field);
+        }
+
+        return model;
+    }
+
+    /// <summary>Builds a form with rules supplied as a typed configuration callback.</summary>
+    public static FormModel Build<T>(T target, Action<FormRuleBuilder<T>> configure, FormOptions? options = null)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = new FormRuleBuilder<T>();
+        configure(builder);
+        var model = Build(target, options);
+        foreach (var field in model.Sections.SelectMany(static section => section.Fields))
+        {
+            builder.Apply(field);
+        }
+
+        return model;
     }
 
     /// <summary>
@@ -41,6 +72,7 @@ public static class FormBuilder
             .Where(metadata => CanReadSafely(metadata, target))
             .Select(metadata => FormField.ForMember(metadata.Member, target, options))
             .ToList();
+        fields.ForEach(static field => field.InvokeInitialCallback());
 
         var buttons = options.ReadOnly ? [] : ButtonsFor(target, options);
         return new FormSection(title, target, fields, removable) { Buttons = buttons };
@@ -75,26 +107,6 @@ public static class FormBuilder
                         .OrderBy(metadata => metadata.Priority)
                 ]))).Value;
     }
-
-    static List<Button> ButtonsFor(object target, FormOptions options) =>
-        [.. ButtonMethodsByType.GetValue(target.GetType(), static t =>
-                new Lazy<MethodInfo[]>(() => [.. t
-                    .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(method => method.GetCustomAttribute<ButtonAttribute>() is not null)
-                    .Where(method => method.GetParameters().Length == 0)])).Value
-            .Select(method => new Button(FormField.Humanize(method.Name),
-                () =>
-                {
-                    try
-                    {
-                        method.Invoke(target, null);
-                        options.MutationNotifier?.Invoke(target);
-                    }
-                    catch (TargetInvocationException ex) when (ex.InnerException is not null)
-                    {
-                        options.Report(FormFailureKind.Action, target, method.Name, ex);
-                    }
-                }))];
 
     /// <summary>A property getter can throw on a half-built object; such members are skipped.</summary>
     static bool CanReadSafely(MemberMetadata metadata, object target)

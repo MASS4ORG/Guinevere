@@ -95,19 +95,19 @@ public class CollectionFieldTests
     }
 
     [Fact]
-    public void ArrayEntriesAreWritableButArrayIsNotResizable()
+    public void ArrayEntriesAreWritableAndArrayResizesByReplacement()
     {
         var target = new Model();
         var collection = Collection(target, nameof(Model.Array));
 
         Assert.Equal(typeof(string), collection.ElementType);
         Assert.False(collection.IsReadOnly);
-        Assert.False(collection.CanResize);
-        Assert.False(collection.Add());
-        Assert.False(collection.RemoveAt(0));
+        Assert.True(collection.CanResize);
 
         Assert.True(collection.Entries()[0].SetValue("z"));
-        Assert.Equal(["z", "b"], target.Array);
+        Assert.True(collection.Add());
+        Assert.True(collection.RemoveAt(0));
+        Assert.Equal(["b", ""], target.Array);
     }
 
     [Fact]
@@ -220,6 +220,20 @@ public class CollectionFieldTests
     }
 
     [Fact]
+    public void DictionaryAddReportsWhenValueCannotBeConstructed()
+    {
+        var target = new UnbuildableDictionaryModel();
+        var failures = new List<FormFailure>();
+        var field = FormField.ForMember(typeof(UnbuildableDictionaryModel).GetField(nameof(UnbuildableDictionaryModel.Values))!,
+            target, new FormOptions { FailureReporter = failures.Add });
+        var collection = CollectionField.TryCreate(field)!;
+
+        Assert.False(collection.Add());
+        Assert.Empty(target.Values);
+        Assert.Equal(FormFailureKind.Write, Assert.Single(failures).Kind);
+    }
+
+    [Fact]
     public void ReadOnlyFormPropagatesIntoEntries()
     {
         var target = new Model();
@@ -237,6 +251,42 @@ public class CollectionFieldTests
 
         Assert.Equal([1, 2, 3], target.List);
         Assert.Equal(1, target.ByName["a"]);
+    }
+
+    [Fact]
+    public void ReadOnlySnapshotCannotBypassLiveCollectionRules()
+    {
+        var target = new ConditionalOwner { CanEdit = true };
+        var field = FormField.ForMember(typeof(ConditionalOwner).GetField(nameof(ConditionalOwner.Values))!, target)
+            .EnableIf<ConditionalOwner>(static owner => owner.CanEdit);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(field, readOnlyOverride: false));
+        var entry = Assert.Single(collection.Entries());
+
+        target.CanEdit = false;
+
+        Assert.False(entry.SetValue(2));
+        Assert.False(collection.Add());
+        Assert.False(collection.RemoveAt(0));
+        Assert.Equal([1], target.Values);
+    }
+
+    [Fact]
+    public void NestedCollectionWritesCheckTheParentRuleLive()
+    {
+        var target = new NestedOwner { CanEdit = true };
+        var parent = FormField.ForMember(typeof(NestedOwner).GetProperty(nameof(NestedOwner.Child))!, target)
+            .EnableIf<NestedOwner>(owner => owner.CanEdit);
+        var childOptions = new FormOptions { ReadOnlyCondition = () => parent.IsReadOnly };
+        var childSection = FormBuilder.Section(target.Child, "Child", childOptions);
+        var childField = Assert.Single(childSection.Fields);
+        var collection = Assert.IsType<CollectionField>(CollectionField.TryCreate(childField, readOnlyOverride: false));
+        var entry = Assert.Single(collection.Entries());
+
+        target.CanEdit = false;
+
+        Assert.False(entry.SetValue(2));
+        Assert.False(collection.Add());
+        Assert.Equal([1], target.Child.Values);
     }
 
     [Fact]
@@ -456,5 +506,27 @@ public class CollectionFieldTests
         public List<Unbuildable> Unbuildable = [];
         public GuardedList Guarded = [1];
         public List<List<int>> Nested = [[1]];
+    }
+
+    sealed class ConditionalOwner
+    {
+        public bool CanEdit;
+        public List<int> Values = [1];
+    }
+
+    sealed class NestedOwner
+    {
+        public bool CanEdit;
+        public NestedModel Child { get; set; } = new();
+    }
+
+    sealed class NestedModel
+    {
+        public List<int> Values = [1];
+    }
+
+    sealed class UnbuildableDictionaryModel
+    {
+        public Dictionary<string, Unbuildable> Values = [];
     }
 }

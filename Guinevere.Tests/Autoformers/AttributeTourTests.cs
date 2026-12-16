@@ -62,8 +62,8 @@ public class AttributeTourTests
         var demo = (ButtonDemo)tour.TargetOf(page);
 
         harness.Frame(tour.Draw);
-        harness.Click(tour.Draw, FrameHarness.Center(Find(harness.Gui, "page/form/s0/b0")!));
-        harness.Click(tour.Draw, FrameHarness.Center(Find(harness.Gui, "page/form/s0/b0")!));
+        harness.Click(tour.Draw, FrameHarness.Center(Find(harness.Gui, "page/form/s0/bAddClick")!));
+        harness.Click(tour.Draw, FrameHarness.Center(Find(harness.Gui, "page/form/s0/bAddClick")!));
 
         Assert.Equal(2, demo.Clicks);
     }

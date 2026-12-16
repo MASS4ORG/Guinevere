@@ -42,16 +42,16 @@ public class AttributeDrawersTests
         Assert.Equal("", target.Present);
     }
 
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData("", true)]
-    [InlineData("a", false)]
-    [InlineData(0, false)]
-    public void IsMissingCoversNullEmptyTextAndEmptyCollections(object? value, bool missing)
+    [Fact]
+    public void RequiredCoversNullEmptyTextAndEmptyCollections()
     {
-        Assert.Equal(missing, RequiredDrawer.IsMissing(value));
-        Assert.True(RequiredDrawer.IsMissing(new List<int>()));
-        Assert.False(RequiredDrawer.IsMissing(new List<int> { 1 }));
+        var target = new Model { Name = "a", Tags = [], Present = null };
+
+        Assert.Empty(Field(target, nameof(Model.Name)).Validate());
+        Assert.Single(Field(target, nameof(Model.Tags)).Validate());
+        Assert.Single(Field(target, nameof(Model.Present)).Validate());
+        target.Tags.Add("x");
+        Assert.Empty(Field(target, nameof(Model.Tags)).Validate());
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public class AttributeDrawersTests
     {
         var target = new Model();
 
-        Assert.Equal("Name is required", RequiredDrawer.Message(Field(target, nameof(Model.Name)), new RequiredAttribute()));
-        Assert.Equal("Pick tags", RequiredDrawer.Message(Field(target, nameof(Model.Tags)), new RequiredAttribute("Pick tags")));
+        Assert.Equal("Name is required", Assert.Single(Field(target, nameof(Model.Name)).Validate()).Message);
+        Assert.Equal("Pick tags", Assert.Single(Field(target, nameof(Model.Tags)).Validate()).Message);
     }
 
     [Fact]
@@ -85,6 +85,18 @@ public class AttributeDrawersTests
         var themeSurface = ExcaliburStyles.TokenColor(new Gui(), "surface");
         Assert.NotEqual(themeSurface, surface);
         Assert.Equal(GuiColorDrawer.Blend(themeSurface, text, 0.25f), surface);
+    }
+
+    [Fact]
+    public void GuiColorCanReadAnOwnerMethod()
+    {
+        var seen = new List<(Color Text, Color Surface)>();
+        var drawers = new FormDrawers();
+        using var registration = drawers.Add(static field => field.Name == nameof(Model.DynamicTint), new Probe(seen));
+
+        Render(new FormRenderContext { Drawers = drawers }, Field(new Model(), nameof(Model.DynamicTint)));
+
+        Assert.Equal(Color.FromArgb(255, 0, 255, 0), seen[^1].Text);
     }
 
     [Fact]
@@ -150,6 +162,47 @@ public class AttributeDrawersTests
     }
 
     [Fact]
+    public void DecoratorDrawsTranslatedHelperTextAndContinuesToTheEditor()
+    {
+        var translated = new List<string>();
+        var gui = Render(new FormRenderContext
+        {
+            Translate = text =>
+            {
+                translated.Add(text);
+                return $"translated:{text}";
+            }
+        }, Field(new Model(), nameof(Model.Decorated)));
+
+        Assert.Contains("Helper text", translated);
+        Assert.NotNull(Find(gui, "f0/decorator"));
+        Assert.NotNull(Find(gui, "f0/decorator/text"));
+        Assert.NotNull(Find(gui, "f0/editor"));
+    }
+
+    [Fact]
+    public void IndentWrapsTheFieldAndPreservesItsDecorator()
+    {
+        var gui = Render(new FormRenderContext(), Field(new Model(), nameof(Model.Indented)));
+
+        var wrapper = Find(gui, "f0/indent");
+        var decorator = Find(gui, "f0/decorator");
+        var editor = Find(gui, "f0/editor");
+        Assert.NotNull(wrapper);
+        Assert.NotNull(decorator);
+        Assert.NotNull(editor);
+        Assert.Contains(decorator, Walk(wrapper!));
+        Assert.Contains(editor, Walk(wrapper!));
+        Assert.True(editor!.Rect.X > Find(gui, "root")!.Rect.X);
+    }
+
+    [Fact]
+    public void IndentAndDecoratorOrdersKeepIndentOutsideTheHelperText()
+    {
+        Assert.True(IndentDrawer.Instance.Order < DecoratorDrawer.Instance.Order);
+    }
+
+    [Fact]
     public void ReadOnlyTextAreaIsASummaryRow()
     {
         var gui = Render(new FormRenderContext(), Field(new Model { Notes = "a\nb\nc\nd" }, nameof(Model.Notes),
@@ -206,9 +259,13 @@ public class AttributeDrawersTests
         [Required] public string? Present { get; set; }
         [Required] public Inner? Missing { get; set; }
         [GuiColor("#FF0000")] public int Tinted { get; set; }
+        [GuiColor(nameof(DynamicColor))] public int DynamicTint { get; set; }
+        Color DynamicColor() => Color.FromArgb(255, 0, 255, 0);
         [HideLabel] public int Unlabelled { get; set; }
         [TextArea] public string Notes { get; set; } = "";
         [TextArea()] public string Long { get; set; } = "";
+        [Decorator("Helper text")] public int Decorated { get; set; }
+        [Indent(2), Decorator("Nested helper text")] public int Indented { get; set; }
         public Inner Inner { get; set; } = new();
     }
 

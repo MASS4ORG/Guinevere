@@ -1,7 +1,7 @@
 namespace Autoformers;
 
 /// <summary>Foldable groups: collections of entries and nested objects, drawn with the same field drawers.</summary>
-static class FormGroups
+static partial class FormGroups
 {
     static readonly ListDrawerSettingsAttribute DefaultListSettings = new();
 
@@ -25,18 +25,34 @@ static class FormGroups
         var settings = field.Attribute<ListDrawerSettingsAttribute>() ?? DefaultListSettings;
         var entries = collection.Entries();
         var view = Paging(entries.Count, settings, context.Pages, id);
+        var hooks = ListHooks.For(field, settings, id, context, gui.Pass);
+        context.SeedFold(id, settings.DefaultExpandedState);
         var isOpen = Heading(gui, collection.Label, id, context.Collapsed, context.Modified(field),
-            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context));
+            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context, hooks),
+            showFoldout: settings.ShowFoldout);
         if (!isOpen)
         {
             return;
         }
 
+        DrawCollectionEntries(gui, field, collection, id, context, settings, entries, view, hooks);
+    }
+
+    static void DrawCollectionEntries(Gui gui, FormField field, CollectionField collection, string id,
+        FormRenderContext context, ListDrawerSettingsAttribute settings, IReadOnlyList<FormField> entries,
+        PageView view, ListHooks hooks)
+    {
         var draggable = settings.DraggableItems && collection.CanReorder;
-        var hideLabels = !settings.ShowIndexLabels && !collection.IsDictionary;
+        var hideLabels = !settings.ShowIndexLabels && string.IsNullOrEmpty(settings.ListElementLabelName)
+                         && !collection.IsDictionary;
         for (var i = view.Start; i < view.End; i++)
         {
-            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels))
+            if (!string.IsNullOrWhiteSpace(settings.ListElementLabelName))
+            {
+                ApplyElementLabel(gui, field, entries[i], settings.ListElementLabelName);
+            }
+
+            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels, settings, hooks))
             {
                 return;
             }
@@ -59,19 +75,46 @@ static class FormGroups
     }
 
     static void HeaderActions(Gui gui, CollectionField collection, int count, PageView view,
-        ListDrawerSettingsAttribute settings, string id, FormRenderContext context)
+        ListDrawerSettingsAttribute settings, string id, FormRenderContext context, ListHooks hooks)
     {
-        HeaderText(gui, $"{count}", $"{id}/count");
+        if (settings.ShowItemCount)
+        {
+            HeaderText(gui, $"{count}", $"{id}/count");
+        }
         if (view.Count > 1)
         {
             PageControls(gui, view, id, context.Pages);
         }
 
+        hooks.Title(gui);
+
         // A new entry lands at the end, so follow it to the last page.
-        if (collection.CanResize && FormControls.SmallButton(gui, "+", $"{id}/add") && collection.Add())
+        if (!settings.HideAddButton && collection.CanResize
+            && (collection.AddsByDropdown ? AddPicker(gui, collection, id, context)
+                : FormControls.SmallButton(gui, "+", $"{id}/add") && collection.Add()))
         {
             context.Pages[id] = count / Math.Max(1, settings.NumberOfItemsPerPage);
         }
+    }
+
+    /// <summary>
+    /// The add control of a list that picks its new element: a dropdown that always shows its placeholder, and whose
+    /// pick is appended at once. Disabled when no option is left to add.
+    /// </summary>
+    /// <returns>True when an element was added.</returns>
+    static bool AddPicker(Gui gui, CollectionField collection, string id, FormRenderContext context)
+    {
+        // Read once per frame, so both passes list the same choices even though the pick changes the list.
+        var options = context.Presented($"{id}/add/options", gui.Pass, () => collection.AddOptions());
+        var picked = -1;
+        var style = new FormStyle(gui);
+        gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
+        gui.Dropdown([.. options.Select(static option => (Content)option.Label)], ref picked, "Add...",
+            enabled: options.Count > 0, id: $"{id}/add",
+            popup: ValueDropdownDrawer.Popup(gui, collection.Field, $"{id}/add", context, options.Count))
+            .Height(style.RowHeight);
+        return gui.Pass == Pass.Pass1Build && picked >= 0 && picked < options.Count
+            && collection.AddValue(options[picked].Value);
     }
 
     /// <summary>Previous and next buttons around "page/pages"; each click turns one page.</summary>
@@ -102,11 +145,38 @@ static class FormGroups
     /// <returns>True when the entry was removed, which shifts every later entry, so the rest of this frame's
     /// rows no longer address what they were built for.</returns>
     static bool DrawEntry(Gui gui, CollectionField collection, FormField entry, int index, string id,
-        FormRenderContext context, bool draggable, bool hideLabel)
+        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings,
+        ListHooks hooks)
+    {
+        if (!hooks.WrapsElements)
+        {
+            return DrawEntryRow(gui, collection, entry, index, id, context, draggable, hideLabel, settings, hooks);
+        }
+
+        using (gui.Node(-1, -1, $"{id}/entry{index}/block").ExpandWidth().Direction(Axis.Vertical).Enter())
+        {
+            hooks.Begin(gui, index);
+            var removed = DrawEntryRow(gui, collection, entry, index, id, context, draggable, hideLabel, settings,
+                hooks);
+            hooks.End(gui, index);
+            return removed;
+        }
+    }
+
+    static bool DrawEntryRow(Gui gui, CollectionField collection, FormField entry, int index, string id,
+        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings,
+        ListHooks hooks)
     {
         var entryId = $"{id}/entry{index}";
         using (gui.Node(-1, -1, entryId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
         {
+            if (hooks.TintsElements
+                && context.Presented($"{entryId}/tint", gui.Pass, () => hooks.ElementColor(gui, index)) is { } tint
+                && gui.Pass == Pass.Pass2Render)
+            {
+                gui.DrawBackgroundRect(tint, new FormStyle(gui).CornerRadius);
+            }
+
             if (draggable)
             {
                 DragHandle(gui, new EntryDrag(id, index), $"{entryId}/handle");
@@ -122,7 +192,8 @@ static class FormGroups
                 AcceptDrop(gui, collection, id, index);
             }
 
-            if (!collection.CanResize || !FormControls.SmallButton(gui, "-", $"{entryId}/remove"))
+            if (settings.HideRemoveButton || !collection.CanResize
+                || !FormControls.SmallButton(gui, "-", $"{entryId}/remove"))
             {
                 return false;
             }
@@ -171,55 +242,11 @@ static class FormGroups
         }
     }
 
-    /// <summary>
-    /// A nested object as a compartment: a bordered panel holding a fold heading and, when open, the object's own
-    /// members indented below it. Panels alternate their fill with nesting depth so boxes inside boxes stay
-    /// distinct. The form inherits the field's options, so null rules, failure reporting and read-only state carry
-    /// through; a struct is written back to its owner after each edit, since the form edits a boxed copy.
-    /// </summary>
-    internal static void DrawNested(Gui gui, FormField field, object target, string id, FormRenderContext context)
-    {
-        // Read from the parent: the box keeps its scope across both passes, so depth read inside would grow.
-        var style = new FormStyle(gui);
-        var depth = style.Depth;
-        var padding = style.CompartmentPadding;
-
-        using (gui.Node(-1, -1, $"{id}/box").ExpandWidth().Direction(Axis.Vertical).Gap(2f)
-                   .Padding(padding, padding, padding, padding).Enter())
-        {
-            DrawCompartment(gui, style, depth);
-            var isOpen = Heading(gui, FormRenderer.Summary(field, target), id, context.Collapsed,
-                context.Modified(field), actions: null);
-            if (!isOpen)
-            {
-                return;
-            }
-
-            var forms = field.Sources.Select(static source => (Source: source, Value: source.GetValue()))
-                .Where(static entry => entry.Value is not null)
-                .Select(
-                    static entry =>
-                        FormBuilder.Build(entry.Value!, NestedOptions(entry.Source, entry.Value!)).Sections[0])
-                .ToArray();
-            var fields = forms.Length != field.Sources.Count ? [] : SharedFields(forms);
-
-            using (gui.Node(-1, -1, $"{id}/body").ExpandWidth().Direction(Axis.Vertical)
-                       .Margin(0f, 0f, 0f, style.Indent).Enter())
-            {
-                gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
-                for (var i = 0; i < fields.Count; i++)
-                {
-                    gui.FormField(fields[i], $"{id}/f{i}", context);
-                }
-            }
-        }
-    }
-
     /// <summary>The panel behind a compartment, slightly toward the text color, alternating with depth.</summary>
     internal static Color CompartmentFill(Color background, Color ink, int depth) =>
         GuiColorDrawer.Blend(background, ink, depth % 2 == 0 ? 0.04f : 0.08f);
 
-    static void DrawCompartment(Gui gui, FormStyle style, int depth)
+    internal static void DrawCompartment(Gui gui, FormStyle style, int depth)
     {
         if (gui.Pass != Pass.Pass2Render)
         {
@@ -245,51 +272,10 @@ static class FormGroups
         return fields;
     }
 
-    static FormOptions NestedOptions(FormField field, object target) => field.Options with
+    static FormOptions NestedOptions(FormField field, object target, bool readOnly) => field.Options with
     {
-        ReadOnly = field.Options.ReadOnly || field.IsReadOnly,
+        ReadOnly = field.Options.ReadOnly || readOnly,
+        ReadOnlyCondition = () => field.IsReadOnly,
         MutationNotifier = target.GetType().IsValueType ? boxed => field.SetValue(boxed) : _ => field.Touch(),
     };
-
-    /// <summary>A clickable fold heading: arrow and title in the label column, optional actions beside it.</summary>
-    /// <returns>Whether the group is open.</returns>
-    static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions)
-    {
-        var style = new FormStyle(gui);
-        var isOpen = !collapsed.Contains(id);
-
-        using (gui.Node(-1, style.RowHeight, $"{id}/head").ExpandWidth().Direction(Axis.Horizontal).Gap(6f).Enter())
-        {
-            FormControls.MarkModified(gui, modified);
-            using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/head/label").Direction(Axis.Horizontal).Gap(2f)
-                       .AlignContentY(0.5f)
-                       .Enter())
-            {
-                if (gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick() && !collapsed.Add(id))
-                {
-                    collapsed.Remove(id);
-                }
-
-                using (gui.Node(10f, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f).AlignContentY(0.5f)
-                           .Enter())
-                {
-                    FormControls.FoldArrow(gui, isOpen);
-                }
-
-                gui.DrawText(title, style.FontSize, style.Ink, centerInRect: false,
-                    effects: FormControls.Emphasis(modified, style.Ink));
-            }
-
-            if (actions is not null)
-            {
-                using (gui.Node(-1, style.RowHeight, $"{id}/head/actions").Expand().Direction(Axis.Horizontal).Gap(4f)
-                           .AlignContentY(0.5f).Enter())
-                {
-                    actions();
-                }
-            }
-        }
-
-        return isOpen;
-    }
 }

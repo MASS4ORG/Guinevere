@@ -6,21 +6,28 @@ namespace Autoformers;
 /// through the index or key, so a drawer needs no separate vocabulary for what is inside a
 /// collection — it recurses with the drawers it already has.
 /// </summary>
-public sealed class CollectionField
+public sealed partial class CollectionField
 {
     readonly FormField _source;
-    readonly IList? _list;
+
+    /// <summary>The form field this collection edits.</summary>
+    internal FormField Field => _source;
+    // Replaced, not mutated, when an array resizes through its owner.
+    IList? _list;
+    IList CurrentList => _list!;
     readonly IDictionary? _dictionary;
     readonly Type _keyType;
     IReadOnlyList<CollectionField>? _collections;
+    readonly bool? _readOnlyOverride;
 
     CollectionField(FormField source, IList? list, IDictionary? dictionary,
-        Type keyType, Type elementType)
+        Type keyType, Type elementType, bool? readOnlyOverride = null)
     {
         _source = source;
         _list = list;
         _dictionary = dictionary;
         _keyType = keyType;
+        _readOnlyOverride = readOnlyOverride;
 
         ElementType = elementType;
     }
@@ -38,20 +45,24 @@ public sealed class CollectionField
     public string Label => _source.Label;
 
     /// <summary>Whether entries may be written.</summary>
-    public bool IsReadOnly => _collections?.Any(
-        static collection =>
-            collection.IsReadOnly) == true || _source.IsReadOnly
-            || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
+    public bool IsReadOnly => _collections?.Any(static collection => collection.IsReadOnly) == true
+        || (_readOnlyOverride ?? _source.IsReadOnly)
+        || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
+
+    bool IsLiveReadOnly => _collections?.Any(static collection => collection.IsLiveReadOnly) == true
+        || _source.IsReadOnly
+        || (_list?.IsReadOnly ?? _dictionary?.IsReadOnly ?? true);
 
     /// <summary>
-    /// Whether entries may be added or removed. False for an array and for any dictionary whose key
-    /// type offers no way to invent a fresh key.
+    /// Whether entries may be added or removed. An array resizes by replacement, so it needs a writable owner. False
+    /// for a dictionary whose key type offers no way to invent a fresh key, and for a mix of arrays and other
+    /// fixed-size lists, which no single write can resize.
     /// </summary>
     public bool CanResize => (_collections?.All(static collection => collection.CanResize) ?? true) && !IsReadOnly
-                             && !(_list?.IsFixedSize ?? false)
+                             && (ReplacesArrays || Owners.All(static owner => owner._list?.IsFixedSize != true))
                              && (!IsDictionary || CanInventKey);
 
-    /// <summary>Whether entries may be moved: a writable list or array (arrays reorder but never resize).</summary>
+    /// <summary>Whether entries may be moved: a writable list or array, which reorders in place.</summary>
     public bool CanReorder => (_collections?.All(
         static collection => collection.CanReorder) ?? true) && !IsReadOnly && _list is not null;
 
@@ -62,6 +73,13 @@ public sealed class CollectionField
     /// <param name="field">The field to classify.</param>
     /// <returns>A collection view over the field, or null.</returns>
     public static CollectionField? TryCreate(FormField field)
+        => TryCreate(field, null);
+
+    /// <summary>Creates a collection view using a render-pass read-only snapshot when supplied.</summary>
+    /// <param name="field">The field holding the collection.</param>
+    /// <param name="readOnlyOverride">The read-only state captured for the current GUI pass.</param>
+    /// <returns>A collection view, or null when the value is not a supported collection.</returns>
+    internal static CollectionField? TryCreate(FormField field, bool? readOnlyOverride)
     {
         ArgumentNullException.ThrowIfNull(field);
 
@@ -72,14 +90,15 @@ public sealed class CollectionField
 
         if (field.Sources.Count > 1)
         {
-            var shared = field.Sources.Select(TryCreate).ToArray();
+            var shared = field.Sources.Select(source => TryCreate(source, readOnlyOverride)).ToArray();
             if (shared.Any(static collection => collection is null))
             {
                 return null;
             }
 
             var first = shared[0]!;
-            return new CollectionField(field, first._list, first._dictionary, first._keyType, first.ElementType)
+            return new CollectionField(field, first._list, first._dictionary, first._keyType, first.ElementType,
+                readOnlyOverride)
             { _collections = [.. shared.OfType<CollectionField>()] };
         }
 
@@ -87,14 +106,14 @@ public sealed class CollectionField
         {
             IDictionary map => new CollectionField(field, null, map,
                 ArgumentOf(map.GetType(), typeof(IDictionary<,>), 0),
-                ArgumentOf(map.GetType(), typeof(IDictionary<,>), 1)),
+                ArgumentOf(map.GetType(), typeof(IDictionary<,>), 1), readOnlyOverride),
             IList entries => new CollectionField(field, entries, null, typeof(int),
-                ArgumentOf(entries.GetType(), typeof(IList<>), 0)),
+                ArgumentOf(entries.GetType(), typeof(IList<>), 0), readOnlyOverride),
             _ => null,
         };
     }
 
-    /// <summary>Whether <see cref="TryCreate"/> would succeed for this field.</summary>
+    /// <summary>Whether <see cref="TryCreate(FormField)"/> would succeed for this field.</summary>
     /// <param name="field">The field to classify.</param>
     /// <returns>True when the field holds a list, array or dictionary.</returns>
     public static bool IsCollection(FormField field) => TryCreate(field) is not null;
@@ -114,11 +133,25 @@ public sealed class CollectionField
         if (_dictionary is { } map)
         {
             var keys = Keys();
-            return [.. keys.Select(key => new FormField(
-                key?.ToString() ?? "null", ElementType, _source.Target,
-                () => map.Contains(key!) ? map[key!] : null,
-                value => Mutate($"{_source.Name}[{key}]", () => map[key!] = value),
-                _ => _source.Touch(), IsReadOnly) { Options = _source.Options })];
+            return [.. keys.Select(key =>
+            {
+                var entry = new FormField(
+                    key?.ToString() ?? "null", ElementType, _source.Target,
+                    () => map.Contains(key!) ? map[key!] : null,
+                    value =>
+                    {
+                        var oldValue = map.Contains(key!) ? map[key!] : null;
+                        if (Equals(oldValue, value)) { return false; }
+                        return Mutate($"{_source.Name}[{key}]", () => map[key!] = value,
+                            new CollectionChange(CollectionChangeKind.SetKey, -1, -1, key, oldValue, value));
+                    },
+                    _ => _source.Touch(), IsReadOnly) { Options = _source.Options };
+                entry.StageWriter = value => _source.StageCollectionEntry(entry, true, key, value);
+                entry.CollectionPathAttribute = (Attribute?)_source.Attribute<FilePathAttribute>()
+                    ?? _source.Attribute<FolderPathAttribute>();
+                entry.BindPathValidation(_source.Attribute<FilePathAttribute>(), _source.Attribute<FolderPathAttribute>());
+                return entry;
+            })];
         }
 
         if (_list is not { } entries)
@@ -126,65 +159,52 @@ public sealed class CollectionField
             return [];
         }
 
-        return [.. Enumerable.Range(0, entries.Count).Select(index => new FormField(
-            $"[{index}]", ElementType, _source.Target,
-            () => index < entries.Count ? entries[index] : null,
-            value => index < entries.Count && Mutate($"{_source.Name}[{index}]", () => entries[index] = value),
-            _ => _source.Touch(), IsReadOnly)
+        // Reads the current array, so an entry kept across an array replacement still addresses the owner's array.
+        return [.. Enumerable.Range(0, entries.Count).Select(index =>
         {
-            Options = _source.Options,
-            CollectionMember = _source.Name,
-            CollectionIndex = index,
+            var entry = new FormField(
+                $"[{index}]", ElementType, _source.Target,
+                () => index < CurrentList.Count ? CurrentList[index] : null,
+                value =>
+                {
+                    if (index >= CurrentList.Count) { return false; }
+                    var oldValue = CurrentList[index];
+                    if (Equals(oldValue, value)) { return false; }
+                    if (ElementRefusal(CurrentList, index, value) is { } reason)
+                    {
+                        _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name,
+                            new InvalidOperationException(reason));
+                        return false;
+                    }
+                    return Mutate($"{_source.Name}[{index}]", () => CurrentList[index] = value,
+                        new CollectionChange(CollectionChangeKind.ItemEdit, index, index, null, oldValue, value));
+                },
+                _ => _source.Touch(), IsReadOnly)
+            {
+                Options = _source.Options,
+                CollectionMember = _source.Name,
+                CollectionIndex = index,
+                Refusal = value => ElementRefusal(CurrentList, index, value),
+            };
+            entry.StageWriter = value => _source.StageCollectionEntry(entry, false, index, value);
+            entry.InheritElementBounds(_source);
+            entry.InheritElementTypeFilter(_source);
+            entry.CollectionPathAttribute = (Attribute?)_source.Attribute<FilePathAttribute>()
+                ?? _source.Attribute<FolderPathAttribute>();
+            entry.BindPathValidation(_source.Attribute<FilePathAttribute>(), _source.Attribute<FolderPathAttribute>());
+            if (_source.ElementDropdownPolicy is { DrawElements: true } dropdown)
+            {
+                entry.BindElementOptions(() => _source.ElementOptions(index, CurrentList, dropdown), dropdown.Settings);
+            }
+            return entry;
         })];
     }
 
-    /// <summary>Appends a default entry, inventing a key when the collection is a dictionary.</summary>
-    /// <returns>True when an entry was added.</returns>
-    public bool Add()
-    {
-        if (!CanResize)
-        {
-            return false;
-        }
-
-        if (_collections is not null)
-        {
-            return ApplyAll(_collections, collection => collection.Add());
-        }
-
-        if (_dictionary is not { } map)
-        {
-            return Mutate(_source.Name, () => _list!.Add(Default(ElementType)));
-        }
-
-        return InventKey() is { } key && Mutate(_source.Name, () => map[key] = Default(ElementType));
-    }
-
-    /// <summary>Removes the entry at <paramref name="index"/> in enumeration order.</summary>
-    /// <param name="index">Zero-based position among <see cref="Entries"/>.</param>
-    /// <returns>True when an entry was removed.</returns>
-    public bool RemoveAt(int index)
-    {
-        if (!CanResize || index < 0 || index >= Count)
-        {
-            return false;
-        }
-
-        if (_collections is not null)
-        {
-            var entry = SharedEntries()[index];
-            return ApplyAll(_collections, collection => collection.RemoveAt(
-                collection.Entries().ToList().FindIndex(candidate => candidate.Name == entry.Name)));
-        }
-
-        if (_dictionary is not { } map)
-        {
-            return Mutate($"{_source.Name}[{index}]", () => _list!.RemoveAt(index));
-        }
-
-        var key = Keys()[index]!;
-        return Mutate($"{_source.Name}[{key}]", () => map.Remove(key));
-    }
+    /// <summary>Why a list element may not take <paramref name="value"/>, or null when it may.</summary>
+    string? ElementRefusal(IList entries, int index, object? value) =>
+        _source.ElementDropdownPolicy is { IsUnique: true } && FormField.HeldByOther(entries, index, value)
+            ? $"Value '{value}' is already in the list."
+            : null;
 
     /// <summary>
     /// Moves the entry at <paramref name="from"/> so it ends up at <paramref name="to"/>, shifting the entries
@@ -195,7 +215,7 @@ public sealed class CollectionField
     /// <returns>True when the entry moved.</returns>
     public bool Move(int from, int to)
     {
-        if (!CanReorder || from == to || (uint)from >= (uint)Count || (uint)to >= (uint)Count)
+        if (!CanReorder || IsLiveReadOnly || from == to || (uint)from >= (uint)Count || (uint)to >= (uint)Count)
         {
             return false;
         }
@@ -205,6 +225,7 @@ public sealed class CollectionField
             return ApplyAll(_collections, collection => collection.Move(from, to));
         }
 
+        var movedValue = _list![from];
         return Mutate($"{_source.Name}[{from}]", () =>
         {
             var entries = _list!;
@@ -216,7 +237,7 @@ public sealed class CollectionField
             }
 
             entries[to] = moved;
-        });
+        }, new CollectionChange(CollectionChangeKind.Move, from, to, null, movedValue, movedValue));
     }
 
     /// <summary>
@@ -225,17 +246,38 @@ public sealed class CollectionField
     /// </summary>
     /// <param name="member">The collection member and entry, for the failure report.</param>
     /// <param name="change">The mutation.</param>
+    /// <param name="context">The change details passed to the owner callback, when one is bound.</param>
     /// <returns>True when the change was applied.</returns>
-    bool Mutate(string member, Action change)
+    bool Mutate(string member, Action change, CollectionChange? context = null)
     {
+        if (IsLiveReadOnly)
+        {
+            return false;
+        }
+
         try
         {
+            if (context is not null)
+            {
+                _source.NotifyCollectionChanging(context);
+            }
             change();
         }
         catch (Exception ex)
         {
             _source.Options.Report(FormFailureKind.Write, _source.Target, member, ex);
             return false;
+        }
+
+        if (context?.Kind is CollectionChangeKind.Add or CollectionChangeKind.RemoveIndex
+            or CollectionChangeKind.RemoveKey or CollectionChangeKind.Move)
+        {
+            _source.ClearStagedCollectionEntries();
+        }
+
+        if (context is not null)
+        {
+            _source.NotifyCollectionChanged(context);
         }
 
         _source.Touch();
@@ -257,7 +299,7 @@ public sealed class CollectionField
         return result;
     }
 
-    static bool ApplyAll(IEnumerable<CollectionField> sources, Func<CollectionField, bool> change)
+    static bool ApplyAll<T>(IEnumerable<T> sources, Func<T, bool> change)
     {
         var success = true;
         foreach (var source in sources)
@@ -303,23 +345,4 @@ public sealed class CollectionField
             .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
             ?.GetGenericArguments()[index]
         ?? typeof(object);
-
-    /// <summary>
-    /// A new entry's starting value. Reference types other than string start empty rather than
-    /// constructed: a form cannot know which constructor the owning type meant.
-    /// </summary>
-    static object? Default(Type type)
-    {
-        if (type == typeof(string))
-        {
-            return string.Empty;
-        }
-
-        if (!type.IsValueType)
-        {
-            return type.GetConstructor(Type.EmptyTypes) is null ? null : Activator.CreateInstance(type);
-        }
-
-        return Activator.CreateInstance(type);
-    }
 }
