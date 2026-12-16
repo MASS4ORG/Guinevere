@@ -4,7 +4,7 @@ namespace Autoformers;
 /// Draws form models, sections and fields with Excalibur controls. Call from the same call site in both passes:
 /// drawers build identical nodes in each and apply input only in the render pass.
 /// </summary>
-public static class FormRenderer
+public static partial class FormRenderer
 {
     sealed record SummaryMetadata(MemberMetadata? Name, MemberMetadata? Path);
 
@@ -131,8 +131,14 @@ public static class FormRenderer
     }
 
     static void DrawLayout(Gui gui, IReadOnlyList<FormLayoutItem> items, IReadOnlyList<FormField> identityFields,
-        string id, FormRenderContext context)
+        string id, FormRenderContext context, FormGroupStyle? row = null)
     {
+        if (row is not null)
+        {
+            DrawRow(gui, items, identityFields, id, context, row);
+            return;
+        }
+
         foreach (var item in items)
         {
             if (item.Field is { } field)
@@ -151,125 +157,9 @@ public static class FormRenderer
         }
     }
 
-    static void DrawGroup(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string id,
-        FormRenderContext context)
-    {
-        var groupId = GroupId(id, group);
-        if (group.Kind == FormGroupKind.Column)
-        {
-            DrawColumns(gui, group, identityFields, groupId, context);
-        }
-        else if (group.Kind == FormGroupKind.Button)
-        {
-            DrawActionRow(gui, group, identityFields, groupId, context);
-        }
-        else
-        {
-            DrawFieldGroup(gui, group, groupId, context);
-        }
-    }
-
-    static void DrawColumns(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string groupId,
-        FormRenderContext context)
-    {
-        using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
-        {
-            for (var column = 0; column < group.Items.Count; column++)
-            {
-                using (gui.Node(-1, -1, $"{groupId}/c{column}").ExpandWidth().Direction(Axis.Vertical)
-                           .Gap(2f).Enter())
-                {
-                    DrawLayout(gui, [group.Items[column]], identityFields, groupId, context);
-                }
-            }
-        }
-    }
-
-    static void DrawActionRow(Gui gui, FormGroup group, IReadOnlyList<FormField> identityFields, string groupId,
-        FormRenderContext context)
-    {
-        if (!HasVisibleActions(group.Items, groupId, context, gui.Pass))
-        {
-            return;
-        }
-
-        using (gui.Node(-1, -1, groupId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
-        {
-            DrawLayout(gui, group.Items, identityFields, groupId, context);
-        }
-    }
-
-    static void DrawFieldGroup(Gui gui, FormGroup group, string groupId, FormRenderContext context)
-    {
-        var members = Flatten(group.Items);
-        var actionsVisible = HasVisibleActions(group.Items, groupId, context, gui.Pass);
-        // A group with no fields has nothing else to show, so its hidden actions hide the whole group.
-        if (members.Count == 0 && !actionsVisible)
-        {
-            return;
-        }
-
-        FormGroups.DrawAttributeGroup(gui, group.Name, groupId, group.Kind,
-            group.Expanded, members, context,
-            () => DrawLayout(gui, group.Items, members, groupId, context), actionsVisible, group.Style);
-    }
-
-    /// <summary>Whether an action in the layout is drawn this frame; a group of hidden actions stays hidden.</summary>
-    static bool HasVisibleActions(IReadOnlyList<FormLayoutItem> items, string id, FormRenderContext context, Pass pass)
-    {
-        foreach (var item in items)
-        {
-            if (item.Button is { } button && context.ButtonVisible(ButtonId(id, button), button, pass))
-            {
-                return true;
-            }
-
-            if (item.Group is { } group && HasVisibleActions(group.Items, GroupId(id, group), context, pass))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     static string GroupId(string id, FormGroup group) => $"{id}/group{group.FirstFieldIndex}";
 
     static string ButtonId(string id, Button button) => $"{id}/b{button.Identity ?? button.Label}";
-
-    static void DrawAction(Gui gui, Button button, string id, FormRenderContext context)
-    {
-        var buttonId = ButtonId(id, button);
-        if (!context.ButtonVisible(buttonId, button, gui.Pass))
-        {
-            return;
-        }
-
-        var enabled = context.ButtonEnabled(buttonId, button, gui.Pass);
-        for (var argument = 0; argument < button.Arguments.Count; argument++)
-        {
-            gui.FormField(button.Arguments[argument], $"{buttonId}/a{argument}", context);
-        }
-
-        var clicked = false;
-        void DrawButton() => clicked = FormControls.TextButton(gui, button.Label, buttonId, enabled, button.Icon,
-            button.Size);
-
-        if (button.Tint is { } tint && button.TintOwner is { } owner)
-        {
-            GuiColorDrawer.DrawTint(gui, owner, tint, buttonId, context, DrawButton);
-        }
-        else
-        {
-            DrawButton();
-        }
-
-        // The action checks its live rules again, so a disabled button never runs even when called directly.
-        if (clicked && enabled)
-        {
-            button.Invoke();
-        }
-    }
 
     static IReadOnlyList<FormField> Flatten(IReadOnlyList<FormLayoutItem> items)
     {
@@ -307,15 +197,9 @@ public static class FormRenderer
     {
         var attributes = field.Metadata?.Attributes ?? [];
         var firstValidation = attributes.OfType<ValidateInputAttribute>().FirstOrDefault();
-        var chain = DecoratorChain(attributes, firstValidation, context);
-
-        var next = inner;
-        for (var i = chain.Length - 1; i >= 0; i--)
-        {
-            var (attribute, _, drawer) = chain[i];
-            var continuation = next;
-            next = () => drawer!.Draw(gui, field, attribute, id, context, continuation);
-        }
+        var chain = DecoratorChain(attributes, context, entry => entry.attribute is not ValidateInputAttribute
+            || ReferenceEquals(entry.attribute, firstValidation));
+        var next = Wrap(gui, field, id, context, chain, inner);
 
         if (firstValidation is null && context.ValidationResults(id, field, gui.Pass).Count > 0)
         {
@@ -327,13 +211,53 @@ public static class FormRenderer
         }
     }
 
+    /// <summary>
+    /// Wraps a <c>[Button]</c> action in its <c>[Title]</c>, <c>[InfoBox]</c> and <c>[PropertySpace]</c>
+    /// decorators; the other attributes on the method have their own handling.
+    /// </summary>
+    static void DecorateButton(Gui gui, Button button, string id, FormRenderContext context, Action inner)
+    {
+        if (button.Decorators.Count == 0 || button.DecoratorOwner is not { } owner)
+        {
+            inner();
+            return;
+        }
+
+        Wrap(gui, owner, id, context, DecoratorChain(button.Decorators, context, static _ => true), inner)();
+    }
+
+    static Action Wrap(Gui gui, FormField field, string id, FormRenderContext context,
+        (Attribute attribute, int index, IAttributeDrawer? drawer)[] chain, Action inner)
+    {
+        var next = inner;
+        var seen = new Dictionary<Type, int>();
+        var ids = new string[chain.Length];
+        // A repeated attribute type needs its own identity per instance, so stacked callouts do not share nodes.
+        for (var i = 0; i < chain.Length; i++)
+        {
+            var type = chain[i].attribute.GetType();
+            seen[type] = seen.GetValueOrDefault(type) + 1;
+            ids[i] = seen[type] == 1 ? id : $"{id}~{seen[type] - 1}";
+        }
+
+        for (var i = chain.Length - 1; i >= 0; i--)
+        {
+            var (attribute, _, drawer) = chain[i];
+            var continuation = next;
+            var instanceId = ids[i];
+            next = () => drawer!.Draw(gui, field, attribute, instanceId, context, continuation);
+        }
+
+        return next;
+    }
+
     static (Attribute attribute, int index, IAttributeDrawer? drawer)[] DecoratorChain(
-        IReadOnlyList<Attribute> attributes, ValidateInputAttribute? firstValidation, FormRenderContext context)
+        IReadOnlyList<Attribute> attributes, FormRenderContext context,
+        Func<(Attribute attribute, int index, IAttributeDrawer? drawer), bool> include)
     {
         var chain = attributes
             .Select((attribute, index) => (attribute, index, drawer: context.Drawers.AttributeDrawer(attribute.GetType())))
-            .Where(entry => entry.attribute is not ValidateInputAttribute
-                || ReferenceEquals(entry.attribute, firstValidation))
+            .Where(include)
             .Where(entry => entry.drawer is not null)
             .OrderBy(entry => entry.drawer!.Order)
             .ThenBy(entry => entry.index)
@@ -354,7 +278,17 @@ public static class FormRenderer
             return;
         }
 
-        drawer ??= readOnly ? BuiltinDrawers.Summary : BuiltinDrawers.For(field.ValueType);
+        if (drawer is ValueDropdownDrawer && field.DropdownSettings is { HideChildProperties: false }
+            && Inline(field, context) is { } nested)
+        {
+            drawer.Draw(gui, field, id, context);
+            FormGroups.DrawNested(gui, field, nested, id, context);
+            return;
+        }
+
+        drawer ??= readOnly && !BuiltinDrawers.DrawsWhenReadOnly(field)
+            ? BuiltinDrawers.Summary
+            : BuiltinDrawers.For(field.ValueType);
         if (!(hideLabel || HidesLabel(field)) || !DrawWithoutLabel(gui, drawer, field, id, context))
         {
             drawer.Draw(gui, field, id, context);
@@ -393,8 +327,16 @@ public static class FormRenderer
         }
         else if (field.HasTypeFilter)
         {
+            var target = Inline(field, context);
+            if (target is not null && field.TypeFilter!.DrawValueNormally)
+            {
+                FormGroups.DrawNested(gui, field, target, id, context,
+                    () => TypeFilterDrawer.DrawPicker(gui, field, id, context));
+                return true;
+            }
+
             TypeFilterDrawer.Draw(gui, field, id, context);
-            if (Inline(field, context) is { } target)
+            if (target is not null)
             {
                 FormGroups.DrawNested(gui, field, target, id, context);
             }
@@ -420,8 +362,10 @@ public static class FormRenderer
             if (drawn)
             {
                 FormControls.DrawInlineButtons(gui, field, id, context);
+                var icons = FormIcons.RowIcons.For(gui, field, id, context);
                 FormControls.DrawSuffix(gui, id, FormControls.PresentedSuffix(gui, field, id, context),
-                    field.Attribute<SuffixLabelAttribute>()?.Overlay == true);
+                    field.Attribute<SuffixLabelAttribute>()?.Overlay == true, icons.SuffixIcon,
+                    icons.SuffixIconColor);
             }
 
             return drawn;

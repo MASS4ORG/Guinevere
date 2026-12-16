@@ -19,16 +19,14 @@ public class VectorRangeRenderingTests
         void Draw(Gui gui) => gui.FormField(field, "amount");
 
         harness.Frame(Draw);
-        var minimum = Find(harness.Gui.RootNode!, "amount/minimum");
-        var maximum = Find(harness.Gui.RootNode!, "amount/maximum");
-        Assert.NotNull(minimum);
-        Assert.NotNull(maximum);
-        harness.Click(Draw, new Vector2(minimum.Rect.X + minimum.Rect.W - 3, minimum.Rect.Center.Y));
-        Assert.InRange(first.Amount.X, 0, first.Amount.Y);
-        Assert.InRange(second.Amount.X, 0, second.Amount.Y);
+        var range = Find(harness.Gui.RootNode!, "amount/range");
+        Assert.NotNull(range);
+        harness.Click(Draw, new Vector2(range.Rect.X + 3, range.Rect.Center.Y));
+        Assert.InRange(first.Amount.X, 0, 1);
+        Assert.InRange(second.Amount.X, 0, 1);
         Assert.Equal(8, first.Amount.Y);
         Assert.Equal(9, second.Amount.Y);
-        harness.Click(Draw, new Vector2(maximum.Rect.X + maximum.Rect.W - 3, maximum.Rect.Center.Y));
+        harness.Click(Draw, new Vector2(range.Rect.X + range.Rect.W - 3, range.Rect.Center.Y));
 
         Assert.InRange(first.Amount.Y, 9.9f, 10f);
         Assert.Equal(first.Amount.Y, second.Amount.Y);

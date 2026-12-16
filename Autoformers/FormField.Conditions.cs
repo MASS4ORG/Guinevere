@@ -120,8 +120,8 @@ public sealed partial class FormField
     {
         foreach (var attribute in metadata.GetAttributes<ValidateInputAttribute>())
         {
-            var message = attribute.Message ?? $"{Label} is invalid";
-            if (!ValidatorResolver.TryBind(target.GetType(), attribute.ValidatorName, ValueType, out var isValid,
+            var message = attribute.DefaultMessage ?? $"{Label} is invalid";
+            if (!ValidatorResolver.TryBind(target.GetType(), attribute.Condition, ValueType, out var check,
                     out var failure))
             {
                 options.Report(FormFailureKind.Validation, target, metadata.Member.Name, failure!);
@@ -129,7 +129,8 @@ public sealed partial class FormField
                 continue;
             }
 
-            (_validators ??= []).Add((isValid, message, attribute.ValidatorName, ValidationSeverity.Information));
+            AddValidator(new FieldValidator(check, message, attribute.Condition, SeverityOf(attribute.MessageType),
+                ResolvesMember: true));
         }
     }
 

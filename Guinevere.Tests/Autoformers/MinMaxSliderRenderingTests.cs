@@ -99,16 +99,14 @@ public class MinMaxSliderRenderingTests
         void Draw(Gui gui) => gui.FormField(field, "amount");
 
         harness.Frame(Draw);
-        var minimum = Find(harness.Gui.RootNode!, "amount/minimum");
-        var maximum = Find(harness.Gui.RootNode!, "amount/maximum");
-        Assert.NotNull(minimum);
-        Assert.NotNull(maximum);
-        harness.Click(Draw, new Vector2(minimum.Rect.X + minimum.Rect.W - 3f, minimum.Rect.Center.Y));
-        Assert.InRange(first.Amount.Minimum, 0f, first.Amount.Maximum);
-        Assert.InRange(second.Amount.Minimum, 0f, second.Amount.Maximum);
+        var range = Find(harness.Gui.RootNode!, "amount/range");
+        Assert.NotNull(range);
+        harness.Click(Draw, new Vector2(range.Rect.X + 3f, range.Rect.Center.Y));
+        Assert.InRange(first.Amount.Minimum, 0f, 1f);
+        Assert.InRange(second.Amount.Minimum, 0f, 1f);
         Assert.Equal(8f, first.Amount.Maximum);
         Assert.Equal(9f, second.Amount.Maximum);
-        harness.Click(Draw, new Vector2(maximum.Rect.X + maximum.Rect.W - 3f, maximum.Rect.Center.Y));
+        harness.Click(Draw, new Vector2(range.Rect.X + range.Rect.W - 3f, range.Rect.Center.Y));
 
         Assert.Equal(10f, first.Amount.Maximum);
         Assert.Equal(10f, second.Amount.Maximum);

@@ -66,11 +66,14 @@ public partial class FormGroupsTests
     public void HorizontalGroupLimitOptionsReachItsLayoutStyle()
     {
         var items = FormBuilder.Build(new HorizontalLimits()).Sections[0].Layout;
-        var row = items[0].Group!.Style;
-        var capped = items[1].Group!.Style;
-        var floored = items[2].Group!.Style;
+        var row = items[0].Group!;
+        var first = row.Items[0].Cell;
+        var capped = items[1].Group!.Items[0].Cell;
+        var floored = items[2].Group!.Items[0].Cell;
 
-        Assert.Equal((140f, 12f, 0.1f), (row.LabelWidth, row.PaddingLeft, row.PaddingRight));
+        Assert.Equal(140f, row.Style.LabelWidth);
+        Assert.Equal((12f, 0.1f), (first.PaddingLeft, first.PaddingRight));
+        Assert.Equal(FormCellStyle.Default, row.Items[1].Cell);
         Assert.Equal(300f, capped.MaxWidth);
         Assert.Equal((50f, 300f), (floored.Width, floored.MinWidth));
     }
@@ -78,10 +81,10 @@ public partial class FormGroupsTests
     [Fact]
     public void HorizontalGroupLimitOptionsDefaultToUnset()
     {
-        var style = Assert.Single(FormBuilder.Build(new HorizontalSettings()).Sections[0].Layout).Group!.Style;
+        var group = Assert.Single(FormBuilder.Build(new HorizontalSettings()).Sections[0].Layout).Group!;
 
-        Assert.Equal((0f, 0f, 0f, 0f, 0f), (style.LabelWidth, style.PaddingLeft, style.PaddingRight, style.MinWidth,
-            style.MaxWidth));
+        Assert.Equal(0f, group.Style.LabelWidth);
+        Assert.All(group.Items, static item => Assert.Equal(FormCellStyle.Default, item.Cell));
     }
 
     [Fact]
@@ -112,11 +115,13 @@ public partial class FormGroupsTests
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "padded",
             new FormRenderContext()));
 
-        var group = Find(harness.Gui, "padded/s0/group0/group")!.Rect;
+        var row = Find(harness.Gui, "padded/s0/group0/group")!.Rect;
+        var cell = Find(harness.Gui, "padded/s0/group0/cell0")!.Rect;
         var first = Find(harness.Gui, "padded/s0/group0/f0")!.Rect;
         var second = Find(harness.Gui, "padded/s0/group0/f1")!.Rect;
-        Assert.Equal(12f, first.X - group.X, 0.5f);
-        Assert.Equal(group.W * 0.1f, group.X + group.W - (second.X + second.W), 0.5f);
+        Assert.Equal(12f, first.X - cell.X, 0.5f);
+        Assert.Equal(row.W * 0.1f, cell.X + cell.W - (first.X + first.W), 0.5f);
+        Assert.Equal(first.X + first.W + row.W * 0.1f, second.X, 0.5f);
     }
 
     [Fact]
@@ -126,7 +131,7 @@ public partial class FormGroupsTests
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "capped",
             new FormRenderContext()));
 
-        Assert.Equal(300f, Find(harness.Gui, "capped/s0/group2/group")!.Rect.W, 0.5f);
+        Assert.Equal(300f, Find(harness.Gui, "capped/s0/group2/cell0")!.Rect.W, 0.5f);
     }
 
     [Fact]
@@ -136,6 +141,6 @@ public partial class FormGroupsTests
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new HorizontalLimits()), "floored",
             new FormRenderContext()));
 
-        Assert.Equal(300f, Find(harness.Gui, "floored/s0/group3/group")!.Rect.W, 0.5f);
+        Assert.Equal(300f, Find(harness.Gui, "floored/s0/group3/cell0")!.Rect.W, 0.5f);
     }
 }

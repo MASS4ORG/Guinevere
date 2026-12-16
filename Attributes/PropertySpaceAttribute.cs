@@ -1,9 +1,9 @@
 namespace MASS4.Attributes;
 
-/// <summary>Adds explicit vertical space before and after a form member.</summary>
+/// <summary>Adds explicit vertical space before and after a form member or a <c>[Button]</c> method.</summary>
 /// <param name="spaceBefore">The pixels to add before the member.</param>
 /// <param name="spaceAfter">The pixels to add after the member.</param>
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = true)]
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, Inherited = true)]
 public sealed class PropertySpaceAttribute(float spaceBefore = 8f, float spaceAfter = 0f) : Attribute
 {
     float _spaceBefore = Validate(spaceBefore, nameof(spaceBefore));

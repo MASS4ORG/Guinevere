@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: Autoformers.Analyzer member-reference diagnostics #179
 - Added: explicit form validation and commit policies #183
 - Added: typed value dropdowns, custom list insertion and inline editor policies #181
 - Added: nested form layout groups with horizontal sizing and padding #180

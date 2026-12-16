@@ -1,11 +1,12 @@
 namespace Autoformers;
 
-static class FormLayout
+static partial class FormLayout
 {
     /// <summary>A group as one attribute or declaration describes it; NaN <paramref name="Order"/> anchors it at
-    /// its first member.</summary>
+    /// its first member. <paramref name="Path"/> is the full slash-separated path of the group; a tab declaration
+    /// names its set in <paramref name="Name"/> and its tab in <paramref name="Page"/>.</summary>
     internal readonly record struct GroupSpec(FormGroupKind Kind, string Name, bool Expanded, FormGroupStyle Style,
-        float Order = float.NaN);
+        float Order = float.NaN, string Path = "", string Page = "");
 
     internal static IReadOnlyList<FormLayoutItem> Build(IReadOnlyList<FormField> fields,
         IReadOnlyList<Button>? buttons = null)
@@ -28,15 +29,21 @@ static class FormLayout
     static void AddField(List<Entry> roots, FormField field, int index,
         IReadOnlyDictionary<string, GroupSpec> declarations)
     {
-        var siblings = roots;
         var priority = field.Metadata?.Priority ?? 0;
-        foreach (var group in ExpandAll(Groups(field), declarations))
+        var attributes = field.Metadata?.Attributes ?? [];
+        foreach (var chain in Chains(Groups(field)))
         {
-            var entry = FindOrAddGroup(siblings, group, index, priority);
-            siblings = entry.Group!.Items;
-        }
+            var siblings = roots;
+            GroupSpec? parent = null;
+            foreach (var group in ExpandAll(chain, declarations))
+            {
+                var entry = FindOrAddGroup(siblings, group, index, priority, CellIn(parent, attributes));
+                siblings = entry.Group!.Items;
+                parent = group;
+            }
 
-        siblings.Add(new Entry(field) { Key = priority });
+            siblings.Add(new Entry(field) { Key = priority, Cell = CellIn(parent, attributes) });
+        }
     }
 
     static void AddButtons(List<Entry> roots, IReadOnlyList<Button> buttons, int fieldCount,
@@ -51,88 +58,118 @@ static class FormLayout
     static void AddButton(List<Entry> roots, Button button, int index,
         IReadOnlyDictionary<string, GroupSpec> declarations)
     {
-        var siblings = roots;
-        foreach (var group in ButtonGroups(button, declarations))
+        foreach (var groups in ButtonGroups(button, declarations))
         {
-            siblings = FindOrAddGroup(siblings, group, index, 0).Group!.Items;
+            var siblings = roots;
+            GroupSpec? parent = null;
+            foreach (var group in groups)
+            {
+                siblings = FindOrAddGroup(siblings, group, index, button.Priority,
+                        CellIn(parent, button.GroupAttributes))
+                    .Group!.Items;
+                parent = group;
+            }
+            siblings.Add(new Entry(button)
+            {
+                Key = button.Priority,
+                Cell = CellIn(parent, button.GroupAttributes)
+            });
         }
-        siblings.Add(new Entry(button));
     }
 
-    /// <summary>The groups a button sits in: its group attributes, or else one button group named by its name.</summary>
-    static IReadOnlyList<GroupSpec> ButtonGroups(Button button, IReadOnlyDictionary<string, GroupSpec> declarations)
+    /// <summary>The group chains a button sits in: one per tab it is on, from its group attributes, or else one
+    /// button group named by its name.</summary>
+    static IEnumerable<IReadOnlyList<GroupSpec>> ButtonGroups(Button button,
+        IReadOnlyDictionary<string, GroupSpec> declarations)
     {
-        var groups = ExpandAll(button.GroupAttributes.Select(Group)
-            .Where(static group => group is not null).Select(static group => group!.Value), declarations).ToArray();
-        if (groups.Length > 0 || button.GroupName is null)
+        var specs = button.GroupAttributes.Select(Group).Where(static group => group is not null)
+            .Select(static group => group!.Value).ToArray();
+        if (specs.Length > 0)
         {
-            return groups;
+            return Chains(specs).Select(IReadOnlyList<GroupSpec> (chain) => [.. ExpandAll(chain, declarations)]);
         }
 
-        return Expand(new GroupSpec(FormGroupKind.Button, button.GroupName, true, FormGroupStyle.Default), declarations);
+        return [button.GroupName is null
+            ? []
+            : Expand(new GroupSpec(FormGroupKind.Button, button.GroupName, true, FormGroupStyle.Default),
+                declarations)];
     }
 
+    /// <summary>Expands a chain of declarations into nested groups; a declaration that repeats the groups of the one
+    /// before it continues inside them instead of opening them again.</summary>
     static IEnumerable<GroupSpec> ExpandAll(IEnumerable<GroupSpec> groups,
         IReadOnlyDictionary<string, GroupSpec> declarations)
     {
-        string? previousPath = null;
+        IReadOnlyList<GroupSpec> previous = [];
         foreach (var group in groups)
         {
-            var skip = previousPath is not null && group.Kind != FormGroupKind.Tab
-                && group.Name.StartsWith(previousPath + "/", StringComparison.Ordinal)
-                ? previousPath.Count(static ch => ch == '/') + 1
-                : 0;
-            foreach (var part in Expand(group, declarations).Skip(skip))
+            var parts = Expand(group, declarations);
+            var skip = 0;
+            while (skip < previous.Count && skip < parts.Count - 1 && previous[skip].Kind == parts[skip].Kind
+                && previous[skip].Path == parts[skip].Path)
+            {
+                skip++;
+            }
+
+            foreach (var part in parts.Skip(skip))
             {
                 yield return part;
             }
-            previousPath = group.Kind == FormGroupKind.Tab ? null : group.Name;
+            previous = parts;
         }
     }
 
-    /// <summary>The first declaration of each named path; unnamed groups have no path and declare nothing.</summary>
+    /// <summary>Every declaration of a path merged into one, in declaration order: a setting changed from its
+    /// default by any member's attribute applies to the whole group.</summary>
     static Dictionary<string, GroupSpec> Declarations(IReadOnlyList<FormField> fields, IReadOnlyList<Button>? buttons)
     {
         var declarations = new Dictionary<string, GroupSpec>(StringComparer.Ordinal);
         foreach (var attribute in GroupAttributes(fields, buttons))
         {
-            if (Group(attribute) is { } group && IsDeclaration(group))
+            if (Group(attribute) is not { } group)
             {
-                declarations.TryAdd(group.Name, group);
+                continue;
+            }
+
+            if (group.Kind == FormGroupKind.Tab)
+            {
+                Declare(declarations, SetKey(group.Name), group);
+                Declare(declarations, PageKey(group.Name, group.Page),
+                    group with { Kind = FormGroupKind.TabPage, Name = group.Page, Order = float.NaN });
+            }
+            else
+            {
+                Declare(declarations, Key(group), group);
             }
         }
         return declarations;
     }
 
+    static void Declare(Dictionary<string, GroupSpec> declarations, string key, GroupSpec group) =>
+        declarations[key] = declarations.TryGetValue(key, out var first) ? Combine(first, group) : group;
+
     static IEnumerable<Attribute> GroupAttributes(IReadOnlyList<FormField> fields, IReadOnlyList<Button>? buttons) =>
         fields.SelectMany(static field => field.Metadata?.Attributes ?? [])
             .Concat(buttons?.SelectMany(static button => button.GroupAttributes) ?? []);
 
-    /// <summary>Tabs and unnamed groups declare no path; every other named group declares its path.</summary>
-    static bool IsDeclaration(GroupSpec group) => group.Kind != FormGroupKind.Tab && group.Name.Length > 0;
+    /// <summary>The declaration key: a named group's path, or the kind for an unnamed group.</summary>
+    static string Key(GroupSpec group) => group.Name.Length > 0 ? group.Name : "\0" + group.Kind;
 
-    static IReadOnlyList<GroupSpec> Expand(GroupSpec group, IReadOnlyDictionary<string, GroupSpec> declarations)
-    {
-        if (group.Kind == FormGroupKind.Tab || !group.Name.Contains('/'))
-        {
-            return [group];
-        }
-
-        var parts = group.Name.Split('/');
-        var result = new GroupSpec[parts.Length];
-        for (var index = 0; index < parts.Length; index++)
-        {
-            var path = string.Join('/', parts.Take(index + 1));
-            result[index] = declarations.GetValueOrDefault(path, group) with { Name = parts[index] };
-        }
-        return result;
-    }
+    /// <summary>The cell this member's own horizontal attribute sets in its <paramref name="parent"/> group; the
+    /// default when the parent is not horizontal or the member declares none for it.</summary>
+    static FormCellStyle CellIn(GroupSpec? parent, IEnumerable<Attribute> attributes) =>
+        parent is { Kind: FormGroupKind.Horizontal } row
+        && attributes.OfType<HorizontalGroupAttribute>().FirstOrDefault(horizontal =>
+            string.Equals(horizontal.Name ?? string.Empty, row.Path, StringComparison.Ordinal)) is { } own
+            ? new FormCellStyle(own.Width, own.MarginLeft, own.MarginRight, own.PaddingLeft, own.PaddingRight,
+                own.MinWidth, own.MaxWidth)
+            : FormCellStyle.Default;
 
     internal static bool IsGroup(Attribute attribute) => Group(attribute) is not null;
 
     /// <summary>Finds the sibling group a member joins, or adds it. A group sorts by its order, or by the priority
     /// of its first member (<paramref name="anchor"/>) when it declares none.</summary>
-    static Entry FindOrAddGroup(List<Entry> siblings, GroupSpec spec, int index, float anchor)
+    static Entry FindOrAddGroup(List<Entry> siblings, GroupSpec spec, int index, float anchor, FormCellStyle cell)
     {
         var entry = siblings.FirstOrDefault(candidate => candidate.Group is { } current
             && current.Kind == spec.Kind && current.Name == spec.Name);
@@ -141,7 +178,11 @@ static class FormLayout
             return entry;
         }
 
-        entry = new Entry(new GroupBuilder(spec, index)) { Key = float.IsNaN(spec.Order) ? anchor : spec.Order };
+        entry = new Entry(new GroupBuilder(spec, index))
+        {
+            Key = float.IsNaN(spec.Order) ? anchor : spec.Order,
+            Cell = cell
+        };
         siblings.Add(entry);
         return entry;
     }
@@ -165,66 +206,6 @@ static class FormLayout
         return groups;
     }
 
-    /// <summary>The group an attribute declares; an unnamed box or horizontal group has an empty name and shares
-    /// one group with the other unnamed members of its container.</summary>
-    static GroupSpec? Group(Attribute attribute) =>
-        (GroupCore(attribute) ?? GroupAdditional(attribute)) is { } group
-            ? group with { Order = attribute is PropertyGroupAttribute ordered ? ordered.Order : float.NaN }
-            : null;
-
-    static GroupSpec? GroupCore(Attribute attribute) => attribute switch
-    {
-        BoxGroupAttribute box => Box(box),
-        FoldoutGroupAttribute foldout => new GroupSpec(FormGroupKind.Foldout, foldout.Name, foldout.Expanded,
-            FormGroupStyle.Default),
-        TabGroupAttribute tab => new GroupSpec(FormGroupKind.Tab, TabName(tab.Name), true, FormGroupStyle.Default),
-        HorizontalGroupAttribute horizontal => Horizontal(horizontal),
-        VerticalGroupAttribute vertical => Named(FormGroupKind.Vertical, vertical.Name),
-        _ => null
-    };
-
-    static GroupSpec? GroupAdditional(Attribute attribute) => attribute switch
-    {
-        ColumnGroupAttribute column => Named(FormGroupKind.Column, column.Name),
-        TitleGroupAttribute title => Named(FormGroupKind.Title, title.Name),
-        ToggleGroupAttribute toggle => Named(FormGroupKind.Toggle, toggle.Name),
-        ButtonGroupAttribute button => Named(FormGroupKind.Button, button.Name),
-        _ => null
-    };
-
-    static GroupSpec Named(FormGroupKind kind, string name) => new(kind, name, true, FormGroupStyle.Default);
-
-    static GroupSpec Box(BoxGroupAttribute group) =>
-        new(FormGroupKind.Box, group.Name ?? string.Empty, true,
-            FormGroupStyle.Default with
-            {
-                ShowLabel = group.ShowLabel,
-                CenterLabel = group.CenterLabel,
-                Title = group.LabelText
-            });
-
-    static GroupSpec Horizontal(HorizontalGroupAttribute group) =>
-        new(FormGroupKind.Horizontal, group.Name ?? string.Empty, true,
-            FormGroupStyle.Default with
-            {
-                Width = group.Width,
-                MarginLeft = group.MarginLeft,
-                MarginRight = group.MarginRight,
-                Gap = group.Gap,
-                Title = group.Title,
-                LabelWidth = group.LabelWidth,
-                PaddingLeft = group.PaddingLeft,
-                PaddingRight = group.PaddingRight,
-                MinWidth = group.MinWidth,
-                MaxWidth = group.MaxWidth
-            });
-
-    static string TabName(string name)
-    {
-        var parts = name.Split('/', 2);
-        return parts[0] + "/" + (parts.Length == 2 ? parts[1] : "Default");
-    }
-
     /// <summary>Sorts siblings by key; the sort is stable, so equal keys keep their declaration order.</summary>
     static IReadOnlyList<FormLayoutItem> Freeze(List<Entry> entries) =>
         entries.OrderBy(static entry => entry.Key).Select(static entry =>
@@ -232,8 +213,9 @@ static class FormLayout
             ? new FormLayoutItem(null, new FormGroup(group.Kind, group.Name, group.Expanded, group.FirstFieldIndex,
                 Freeze(group.Items))
             { Style = group.Style })
-            : entry.Field is { } field ? new FormLayoutItem(field, null)
-            : new FormLayoutItem(null, null) { Button = entry.Button }).ToArray();
+            { Cell = entry.Cell }
+            : entry.Field is { } field ? new FormLayoutItem(field, null) { Cell = entry.Cell }
+            : new FormLayoutItem(null, null) { Button = entry.Button, Cell = entry.Cell }).ToArray();
 
     sealed class Entry(FormField? field)
     {
@@ -243,6 +225,9 @@ static class FormLayout
 
         /// <summary>The sibling sort key: a field's priority, a group's order or its first member's priority.</summary>
         internal float Key { get; init; }
+
+        /// <summary>The cell this entry's own attribute sets when its parent is a horizontal group.</summary>
+        internal FormCellStyle Cell { get; init; } = FormCellStyle.Default;
 
         internal Entry(GroupBuilder group) : this((FormField?)null) => Group = group;
         internal Entry(Button button) : this((FormField?)null) => Button = button;

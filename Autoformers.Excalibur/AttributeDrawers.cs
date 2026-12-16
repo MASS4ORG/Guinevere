@@ -1,50 +1,5 @@
 namespace Autoformers;
 
-/// <summary>Draws a <c>[Title]</c> heading, optional subtitle and separating line above the field.</summary>
-sealed class TitleDrawer : IAttributeDrawer
-{
-    internal static readonly TitleDrawer Instance = new();
-
-    /// <summary>Outermost, so the heading sits above every other decoration.</summary>
-    public int Order => -100;
-
-    public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
-    {
-        var title = (TitleAttribute)attribute;
-        var style = new FormStyle(gui);
-
-        using (gui.Node(-1, -1, $"{id}/title").ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
-        {
-            using (gui.Node(-1, style.RowHeight, $"{id}/title/text").ExpandWidth().AlignContentY(0.5f).Enter())
-            {
-                gui.DrawText(title.Title, style.FontSize + 1f, style.Ink, centerInRect: false,
-                    effects: FormControls.Emphasis(title.Bold, style.Ink));
-            }
-
-            if (title.Subtitle is { } subtitle)
-            {
-                using (gui.Node(-1, style.FontSize + 4f, $"{id}/title/subtitle").ExpandWidth().Enter())
-                {
-                    gui.DrawText(subtitle, style.FontSize - 1f, style.InkDim, centerInRect: false);
-                }
-            }
-
-            if (title.HorizontalLine)
-            {
-                using (gui.Node(-1, 1f, $"{id}/title/line").ExpandWidth().Enter())
-                {
-                    if (gui.Pass == Pass.Pass2Render)
-                    {
-                        gui.DrawBackgroundRect(style.Divider);
-                    }
-                }
-            }
-
-            next();
-        }
-    }
-}
-
 /// <summary>Draws an error under a <c>[Required]</c> field while its value is missing.</summary>
 sealed class RequiredDrawer : IAttributeDrawer
 {
@@ -58,38 +13,13 @@ sealed class RequiredDrawer : IAttributeDrawer
         using (gui.Node(-1, -1, $"{id}/required").ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
         {
             next();
-            if (!context.RequiredMissing(id, field, gui.Pass))
+            if (context.RequiredResult(id, field, gui.Pass) is { } result)
             {
-                return;
-            }
-
-            var style = new FormStyle(gui);
-            using (gui.Node(-1, style.RowHeight, $"{id}/required/error").ExpandWidth().Padding(0f, 6f, 0f, 6f)
-                       .AlignContentY(0.5f).Enter())
-            {
-                var negative = style.Negative;
-                if (gui.Pass == Pass.Pass2Render)
-                {
-                    gui.DrawBackgroundRect(Color.FromArgb(40, negative.R, negative.G, negative.B), 3f);
-                }
-
-                gui.DrawText(Message(field, (RequiredAttribute)attribute), style.FontSize, negative,
-                    centerInRect: false);
+                ValidateInputDrawer.DrawRow(gui, new FormStyle(gui), $"{id}/required/error", result.Severity,
+                    ValidateInputDrawer.Message(result.Message, context));
             }
         }
     }
-
-    /// <summary>Null, an empty string or an empty collection.</summary>
-    internal static bool IsMissing(object? value) => value switch
-    {
-        null => true,
-        string text => text.Length == 0,
-        System.Collections.ICollection collection => collection.Count == 0,
-        _ => false,
-    };
-
-    internal static string Message(FormField field, RequiredAttribute required) =>
-        required.Message ?? $"{field.Label} is required";
 }
 
 /// <summary>Shows localized validation feedback below the field without rejecting its edits.</summary>
@@ -117,20 +47,34 @@ sealed class ValidateInputDrawer : IAttributeDrawer
             for (var index = 0; index < results.Count; index++)
             {
                 var result = results[index];
-                var severity = SeverityColor(gui, result.Severity);
-                using (gui.Node(-1, style.RowHeight, $"{id}/validate-input/error/{index}")
-                           .ExpandWidth().Padding(0f, 6f, 0f, 6f).AlignContentY(0.5f).Enter())
-                {
-                    if (gui.Pass == Pass.Pass2Render)
-                    {
-                        gui.DrawBackgroundRect(Color.FromArgb(40, severity.R, severity.G, severity.B), 3f);
-                    }
-
-                    gui.DrawText(Message(result.Message, context), style.FontSize, severity, centerInRect: false);
-                }
+                DrawRow(gui, style, $"{id}/validate-input/error/{index}", result.Severity,
+                    Message(result.Message, context));
             }
         }
     }
+
+    /// <summary>A tinted row with the severity glyph and color, so information is not mistaken for text.</summary>
+    internal static void DrawRow(Gui gui, FormStyle style, string id, ValidationSeverity severity, string message)
+    {
+        var color = SeverityColor(gui, severity);
+        using (gui.Node(-1, style.RowHeight, id).ExpandWidth().Padding(0f, 6f, 0f, 6f).AlignContentY(0.5f).Enter())
+        {
+            if (gui.Pass == Pass.Pass2Render)
+            {
+                gui.DrawBackgroundRect(Color.FromArgb(40, color.R, color.G, color.B), 3f);
+            }
+
+            FormIcons.DrawLine(gui, id, SeverityIcon(severity), null, message, style.FontSize, color);
+        }
+    }
+
+    /// <summary>The glyph shown before a result of the given severity.</summary>
+    internal static string SeverityIcon(ValidationSeverity severity) => severity switch
+    {
+        ValidationSeverity.Information => WidgetIcons.CircleInfo,
+        ValidationSeverity.Warning => WidgetIcons.TriangleExclamation,
+        _ => WidgetIcons.CircleXmark,
+    };
 
     internal static string Message(string message, FormRenderContext context) =>
         context.Translate?.Invoke(message) ?? message;
@@ -138,7 +82,7 @@ sealed class ValidateInputDrawer : IAttributeDrawer
     internal static Color SeverityColor(Gui gui, ValidationSeverity severity) =>
         ExcaliburStyles.TokenColor(gui, severity switch
         {
-            ValidationSeverity.Information => "text",
+            ValidationSeverity.Information => "info",
             ValidationSeverity.Warning => "warning",
             ValidationSeverity.Error => "negative",
             _ => "negative",

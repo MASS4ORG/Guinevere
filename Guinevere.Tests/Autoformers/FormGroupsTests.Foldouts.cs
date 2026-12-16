@@ -71,12 +71,13 @@ public partial class FormGroupsTests
         void Draw(Gui gui) => gui.Form(FormBuilder.Build(new TabSettings()), "tabs", context);
 
         harness.Frame(Draw);
-        Assert.NotNull(Find(harness.Gui, "tabs/s0/group0/f0"));
-        Assert.Null(Find(harness.Gui, "tabs/s0/group1/f0"));
-        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "tabs/s0/group1/head")!));
+        Assert.NotNull(Find(harness.Gui, "tabs/s0/group0/body"));
+        Assert.NotNull(Find(harness.Gui, "tabs/s0/group0/group0/f0"));
+        Assert.Null(Find(harness.Gui, "tabs/s0/group0/group1/f0"));
+        harness.Click(Draw, FrameHarness.Center(Find(harness.Gui, "tabs/s0/group0/head0/Audio")!));
         harness.Frame(Draw);
-        Assert.Null(Find(harness.Gui, "tabs/s0/group0/f0"));
-        Assert.NotNull(Find(harness.Gui, "tabs/s0/group1/f0"));
+        Assert.Null(Find(harness.Gui, "tabs/s0/group0/group0/f0"));
+        Assert.NotNull(Find(harness.Gui, "tabs/s0/group0/group1/f0"));
     }
 
     [Fact]

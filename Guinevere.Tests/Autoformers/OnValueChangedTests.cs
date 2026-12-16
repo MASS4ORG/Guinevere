@@ -130,8 +130,111 @@ public sealed class OnValueChangedTests
         Assert.Equal(1, target.ChangeCount);
     }
 
+    [Fact]
+    public void StaticCallbackRuns()
+    {
+        StaticSettings.Calls = 0;
+        var field = Field(new StaticSettings(), nameof(StaticSettings.Value));
+
+        Assert.True(field.SetValue(2));
+
+        Assert.Equal(1, StaticSettings.Calls);
+    }
+
+    [Fact]
+    public void InvokeOnInitializeRunsOncePerOwnerNoMatterHowOftenTheFormIsRebuilt()
+    {
+        var first = new InitializedSettings();
+        var second = new InitializedSettings();
+
+        FormBuilder.Build(first);
+        FormBuilder.Build(first);
+        FormBuilder.Build(second);
+
+        Assert.Equal(1, first.Calls);
+        Assert.Equal(1, second.Calls);
+        Assert.Equal(0, first.Plain);
+    }
+
+    [Fact]
+    public void IncludeChildrenRunsTheCallbackForNestedMemberEdits()
+    {
+        var target = new ParentSettings();
+        var parent = Field(target, nameof(ParentSettings.Child));
+        var child = FormField.ForMember(typeof(ChildSettings).GetProperty(nameof(ChildSettings.Count))!, target.Child,
+            new FormOptions { MutationNotifier = _ => parent.Touch() });
+
+        var shallowParent = Field(target, nameof(ParentSettings.Shallow));
+        var shallowChild = FormField.ForMember(typeof(ChildSettings).GetProperty(nameof(ChildSettings.Count))!,
+            target.Shallow, new FormOptions { MutationNotifier = _ => shallowParent.Touch() });
+
+        Assert.True(child.SetValue(4));
+        Assert.True(shallowChild.SetValue(4));
+
+        Assert.Equal(1, target.ChildCalls);
+        Assert.Equal(0, target.ShallowCalls);
+    }
+
+    [Fact]
+    public void IncludeChildrenRunsTheCallbackForCollectionEdits()
+    {
+        var target = new ParentSettings { Items = [1] };
+        var collection = CollectionField.TryCreate(Field(target, nameof(ParentSettings.Items)))!;
+
+        Assert.True(collection.Add());
+        Assert.True(collection.Entries()[0].SetValue(9));
+
+        Assert.Equal(2, target.ItemCalls);
+    }
+
     static FormField Field<T>(T target, string name, FormOptions? options = null) where T : class =>
         FormField.ForMember(typeof(T).GetProperty(name)!, target, options);
+
+    sealed class StaticSettings
+    {
+        public static int Calls;
+
+        [OnValueChanged(nameof(OnChanged))]
+        public int Value { get; set; }
+
+        static void OnChanged() => Calls++;
+    }
+
+    sealed class InitializedSettings
+    {
+        public int Calls { get; private set; }
+        public int Plain { get; set; }
+
+        [OnValueChanged(nameof(OnChanged), InvokeOnInitialize = true)]
+        public int Value { get; set; }
+
+        void OnChanged() => Calls++;
+    }
+
+    sealed class ChildSettings
+    {
+        public int Count { get; set; }
+    }
+
+    sealed class ParentSettings
+    {
+        public int ChildCalls { get; private set; }
+        public int ShallowCalls { get; private set; }
+        public int ItemCalls { get; private set; }
+
+        [OnValueChanged(nameof(ChildChanged), true)]
+        public ChildSettings Child { get; set; } = new();
+
+        [OnValueChanged(nameof(ShallowChanged))]
+        public ChildSettings Shallow { get; set; } = new();
+
+        [OnValueChanged(nameof(ItemChanged), includeChildren: true)]
+        public List<int> Items { get; set; } = [];
+
+        void ChildChanged() => ChildCalls++;
+        void ShallowChanged() => ShallowCalls++;
+        void ItemChanged() => ItemCalls++;
+    }
 
     sealed class Settings
     {

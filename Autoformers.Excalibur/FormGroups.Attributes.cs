@@ -15,10 +15,11 @@ static partial class FormGroups
             });
 
     /// <summary>
-    /// Draws a group's box. A horizontal group is unframed like Odin's: no border, padding only when set, a heading
-    /// only when its <see cref="FormGroupStyle.Title"/> is set, and members spaced by its gap. It takes its width,
-    /// margins, padding, width bounds and label width from <paramref name="layout"/>; other kinds keep the bordered
-    /// box and its label settings.
+    /// Draws a group's box. Horizontal, vertical and title groups are unframed like Odin's: no border, and a heading
+    /// only for a title group or a horizontal group whose <see cref="FormGroupStyle.Title"/> is set. A horizontal
+    /// group spaces its members by its gap and sets their label column from its label width; a vertical group pads
+    /// its top and bottom; a title group draws its title, subtitle and line and can indent its members. Other kinds
+    /// keep the bordered box and its label settings.
     /// </summary>
     internal static void DrawAttributeGroup(Gui gui, string title, string id, FormGroupKind kind, bool expanded,
         IReadOnlyList<FormField> fields, FormRenderContext context, Action drawContents, bool hasActions = false,
@@ -32,17 +33,18 @@ static partial class FormGroups
         var style = new FormStyle(gui);
         var depth = style.Depth;
         layout ??= FormGroupStyle.Default;
-        var horizontal = kind == FormGroupKind.Horizontal;
-        using (GroupNode(gui, id, style, horizontal, layout).Enter())
+        var framed = kind is not (FormGroupKind.Horizontal or FormGroupKind.Vertical or FormGroupKind.Title);
+        using (GroupNode(gui, id, style, kind, layout).Enter())
         {
-            if (!horizontal)
+            if (framed)
             {
                 DrawCompartment(gui, style, depth);
             }
 
             InitializeGroup(context, id, expanded);
             var controllerName = title;
-            title = ResolveGroupTitle(gui, context, layout.Title ?? (horizontal ? string.Empty : title), id, kind,
+            var untitled = kind is FormGroupKind.Horizontal or FormGroupKind.Vertical;
+            title = ResolveGroupTitle(gui, context, layout.Title ?? (untitled ? string.Empty : title), id, kind,
                 fields);
             var isOpen = DrawGroupHeading(gui, title, controllerName, id, kind, fields, context, style, layout);
             if (!isOpen)
@@ -53,32 +55,6 @@ static partial class FormGroups
             DrawGroupContents(gui, id, kind, depth, layout, drawContents);
         }
     }
-
-    /// <summary>The group's box, not yet entered. A framed group pads by its compartment inset; a horizontal group
-    /// takes its width, bounds, margins and padding from <paramref name="layout"/>, in the same units.</summary>
-    static LayoutNode GroupNode(Gui gui, string id, FormStyle style, bool horizontal, FormGroupStyle layout)
-    {
-        var node = gui.Node(-1, -1, $"{id}/group").Direction(Axis.Vertical).Gap(2f);
-        if (!horizontal)
-        {
-            var inset = style.CompartmentPadding;
-            return node.Width(Size.Expand()).MinWidth(null).MaxWidth(null).Margin(0f, default, 0f, default)
-                .Padding(inset, inset, inset, inset);
-        }
-
-        return node.Width(layout.Width > 0f ? GroupSize(layout.Width) : Size.Expand())
-            .MinWidth(GroupBound(layout.MinWidth)).MaxWidth(GroupBound(layout.MaxWidth))
-            .Margin(0f, GroupSize(layout.MarginRight), 0f, GroupSize(layout.MarginLeft))
-            .Padding(0f, GroupSize(layout.PaddingRight), 0f, GroupSize(layout.PaddingLeft));
-    }
-
-    /// <summary>Reads an Odin-style size: 0 is unset, 0 to 1 is a fraction of the parent, larger values are pixels.
-    /// </summary>
-    static Size GroupSize(float value) =>
-        value <= 0f ? default : value <= 1f ? Size.Percentage(value) : Size.Pixels(value);
-
-    /// <summary>Reads an optional bound: 0 sets none, otherwise the same units as <see cref="GroupSize"/>.</summary>
-    static Size? GroupBound(float value) => value > 0f ? GroupSize(value) : null;
 
     static void InitializeGroup(FormRenderContext context, string id, bool expanded)
     {
@@ -128,23 +104,30 @@ static partial class FormGroups
     {
         var isOpen = kind switch
         {
-            FormGroupKind.Tab => DrawTabHeading(gui, title, id, context),
-            FormGroupKind.Toggle => DrawToggleHeading(gui, controllerName, title, id, fields, context),
+            FormGroupKind.Toggle => DrawToggleHeading(gui, controllerName, title, id, fields, context, layout),
             FormGroupKind.Foldout => Heading(gui, title, id, context.Collapsed, false, null),
+            FormGroupKind.Title => DrawTitleHeading(gui, title, id, fields, context, layout),
             _ => DrawBoxHeading(gui, title, id, style, layout)
         };
         return isOpen;
     }
 
-    /// <summary>Draws a group's members. A horizontal group spaces them by its gap and overrides the label column of
-    /// every row inside when its label width is positive; otherwise the form's default stands.</summary>
+    /// <summary>Draws a group's members. A horizontal group overrides the label column of every row inside when its
+    /// label width is positive, and spaces its members by a pixel gap; a title group indents them when asked.
+    /// Otherwise the form's default stands.</summary>
     static void DrawGroupContents(Gui gui, string id, FormGroupKind kind, int depth, FormGroupStyle layout,
         Action drawContents)
     {
         var horizontal = kind == FormGroupKind.Horizontal;
         var labelWidth = horizontal ? layout.LabelWidth : 0f;
-        using (gui.StyledNode("form-group-values", id: $"{id}/body").ExpandWidth()
-                   .Direction(horizontal ? Axis.Horizontal : Axis.Vertical).Gap(horizontal ? layout.Gap : 2f).Enter())
+        var node = gui.StyledNode("form-group-values", id: $"{id}/body").ExpandWidth()
+            .Direction(horizontal ? Axis.Horizontal : Axis.Vertical).Gap(horizontal ? PixelGap(layout.Gap) : 2f);
+        if (kind == FormGroupKind.Title && layout.Indent)
+        {
+            node.Margin(0f, 0f, 0f, new FormStyle(gui).Indent);
+        }
+
+        using (node.Enter())
         {
             gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
             if (labelWidth > 0f)
@@ -155,40 +138,16 @@ static partial class FormGroups
         }
     }
 
-    static bool DrawTabHeading(Gui gui, string title, string id, FormRenderContext context)
-    {
-        var separator = title.IndexOf('/');
-        var set = separator < 0 ? title : title[..separator];
-        var tab = separator < 0 ? title : title[(separator + 1)..];
-        var parent = id[..id.LastIndexOf("/group", StringComparison.Ordinal)];
-        var stateId = $"{parent}/tabs/{set}";
-        var active = context.TabSelected(stateId, tab, gui.Pass);
-        var style = new FormStyle(gui);
-        using (gui.StyledNode("form-group-title", id: $"{id}/head").ExpandWidth().Height(style.RowHeight)
-                   .AlignContentY(0.5f).Enter())
-        {
-            var interactable = gui.GetInteractable();
-            var hot = interactable.OnHover();
-            if (gui.Pass == Pass.Pass2Render && hot && interactable.OnClick())
-            {
-                context.SelectedTabs[stateId] = tab;
-            }
-
-            var titleStyle = gui.ResolvePart("form-group-title");
-            gui.DrawText($"{set}: {tab}", titleStyle.GetLength("font-size") ?? style.FontSize,
-                hot || active ? style.Accent : titleStyle.GetColor("color") ?? style.Ink, centerInRect: false);
-        }
-
-        return active;
-    }
-
+    /// <summary>Draws a toggle group's header, a fold arrow and the controller's checkbox.</summary>
+    /// <returns>Whether the group's members are drawn: its controller is valid and the group is expanded.</returns>
     static bool DrawToggleHeading(Gui gui, string memberName, string title, string id, IReadOnlyList<FormField> fields,
-        FormRenderContext context)
+        FormRenderContext context, FormGroupStyle layout)
     {
+        context.ToggleSiblings(id[..id.LastIndexOf("/group", StringComparison.Ordinal)]).Add(id);
         if (gui.Pass == Pass.Pass2Render && context.ToggleGroupValues.TryGetValue(id, out var snapshot))
         {
-            DrawToggleControl(gui, title, id, snapshot.Value, snapshot.Controller);
-            return snapshot.Controller is not null;
+            var open = DrawToggleControl(gui, title, id, snapshot.Value, snapshot.Controller, context, layout);
+            return snapshot.Controller is not null && open;
         }
 
         var ownerField = fields.FirstOrDefault();
@@ -214,9 +173,9 @@ static partial class FormGroups
             }).ToArray();
             var controller = FormField.Combine(controllers);
             var value = !controller.HasMixedValue && controller.GetValue() is true;
-            DrawToggleControl(gui, title, id, value, controller);
+            var isOpen = DrawToggleControl(gui, title, id, value, controller, context, layout);
             context.ToggleGroupValues[id] = (value, controller);
-            return true;
+            return isOpen;
         }
         catch (Exception exception)
         {
@@ -226,15 +185,53 @@ static partial class FormGroups
         }
     }
 
-    static void DrawToggleControl(Gui gui, string memberName, string id, bool value, FormField? controller)
+    static bool DrawToggleControl(Gui gui, string memberName, string id, bool value, FormField? controller,
+        FormRenderContext context, FormGroupStyle layout)
     {
-        using (gui.Node(-1, new FormStyle(gui).RowHeight, $"{id}/head").ExpandWidth().Enter())
+        var style = new FormStyle(gui);
+        var isOpen = !context.Collapsed.Contains(id);
+        using (gui.Node(-1, style.RowHeight, $"{id}/head").ExpandWidth().Direction(Axis.Horizontal).Gap(4f)
+                   .AlignContentY(0.5f).Enter())
         {
+            using (gui.Node(14f, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f).AlignContentY(0.5f).Enter())
+            {
+                if (gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick())
+                {
+                    ToggleFold(context, id, layout);
+                }
+
+                FormControls.FoldArrow(gui, isOpen);
+            }
+
             if (gui.Checkbox(ref value, memberName, mixed: controller?.HasMixedValue == true,
                     enabled: controller is not null && !controller.IsReadOnly, id: $"{id}/enabled")
                 && controller is not null)
             {
                 controller.SetValue(value);
+            }
+        }
+
+        return isOpen;
+    }
+
+    /// <summary>Folds a toggle group; expanding it collapses the toggle groups beside it when its settings ask.
+    /// </summary>
+    static void ToggleFold(FormRenderContext context, string id, FormGroupStyle layout)
+    {
+        if (context.Collapsed.Add(id))
+        {
+            return;
+        }
+
+        context.Collapsed.Remove(id);
+        if (layout.CollapseOthers)
+        {
+            foreach (var sibling in context.ToggleSiblings(id[..id.LastIndexOf("/group", StringComparison.Ordinal)]))
+            {
+                if (sibling != id)
+                {
+                    context.Collapsed.Add(sibling);
+                }
             }
         }
     }
@@ -338,7 +335,7 @@ static partial class FormGroups
 
     /// <summary>A clickable fold heading: arrow and title in the label column, optional actions beside it.</summary>
     /// <returns>Whether the group is open.</returns>
-    static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions,
+    internal static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions,
         bool showFoldout = true)
     {
         var style = new FormStyle(gui);

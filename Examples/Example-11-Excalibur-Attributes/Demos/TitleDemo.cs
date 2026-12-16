@@ -14,4 +14,10 @@ public sealed class TitleDemo
 
     /// <summary>Control sensitivity grouped under a plain controls heading.</summary>
     [Title("Controls", bold: false, horizontalLine: false)] public float Sensitivity { get; set; } = 1;
+
+    /// <summary>A centered heading.</summary>
+    [Title("Video", "Display options", TitleAlignments.Centered)] public bool Fullscreen { get; set; }
+
+    /// <summary>A split heading with the subtitle at the right edge.</summary>
+    [Title("Network", "Online play", TitleAlignments.Split)] public int Port { get; set; } = 7777;
 }

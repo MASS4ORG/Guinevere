@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Autoformers;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Autoformers;
 /// <see cref="FormField.Target"/>, the first selected object). A reference that cannot be read is reported and shown
 /// as written, so the mistake stays visible in the form.
 /// </summary>
-static class PresentationMember
+static partial class PresentationMember
 {
     const BindingFlags Flags =
         BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;

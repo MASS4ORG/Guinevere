@@ -96,8 +96,7 @@ public class PresentationAttributeRenderingTests
 
         harness.Frame(Draw);
 
-        Assert.NotNull(Find(harness.Gui.RootNode!, "interval/minimum"));
-        Assert.NotNull(Find(harness.Gui.RootNode!, "interval/maximum"));
+        Assert.NotNull(Find(harness.Gui.RootNode!, "interval/range"));
         Assert.NotNull(Find(harness.Gui.RootNode!, "interval/minimum-field"));
         Assert.NotNull(Find(harness.Gui.RootNode!, "interval/maximum-field"));
     }
@@ -111,8 +110,7 @@ public class PresentationAttributeRenderingTests
 
         harness.Frame(gui => gui.FormField(field, "vector-range"));
 
-        Assert.NotNull(Find(harness.Gui.RootNode!, "vector-range/minimum"));
-        Assert.NotNull(Find(harness.Gui.RootNode!, "vector-range/maximum"));
+        Assert.NotNull(Find(harness.Gui.RootNode!, "vector-range/range"));
         Assert.NotNull(Find(harness.Gui.RootNode!, "vector-range/minimum-field"));
     }
 

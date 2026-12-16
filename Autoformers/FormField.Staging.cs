@@ -18,12 +18,25 @@ public sealed partial class FormField
             return false;
         }
 
+        // A shared field leaves a member-bounded [Range] to each owner, which reads its own limits.
+        if (_sources is null && HasRangeGetter && !TryClampToRange(ref value))
+        {
+            return false;
+        }
+
         if (!TryPrepareNumericCandidate(value, out var candidate))
         {
             return SetValidatedValue(candidate);
         }
 
-        return SetValidatedValue(ClampNumericCandidate(candidate!));
+        // A shared field with member bounds leaves clamping to each owner, which reads its own bounds.
+        if (_sources is not null && HasMemberBound)
+        {
+            return SetValidatedValue(candidate);
+        }
+
+        return TryResolveBounds(out var minimum, out var maximum)
+            && SetValidatedValue(ClampNumericCandidate(candidate!, minimum, maximum));
     }
 
     bool TryPrepareNumericCandidate(object? value, out object? candidate)
@@ -60,13 +73,13 @@ public sealed partial class FormField
         }
     }
 
-    object ClampNumericCandidate(object value)
+    object ClampNumericCandidate(object value, MinValueAttribute? minimum, MaxValueAttribute? maximum)
     {
-        if (_minimum is not null)
+        if (minimum is not null)
         {
-            value = NumericMinimum.Clamp(value, ValueType, _minimum, Range);
+            value = NumericMinimum.Clamp(value, ValueType, minimum, Range);
         }
-        return _maximum is null ? value : NumericMinimum.ClampMaximum(value, ValueType, _maximum, Range);
+        return maximum is null ? value : NumericMinimum.ClampMaximum(value, ValueType, maximum, Range);
     }
 
     bool SetValidatedValue(object? value)

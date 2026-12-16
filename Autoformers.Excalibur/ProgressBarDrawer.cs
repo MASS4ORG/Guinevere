@@ -1,7 +1,10 @@
 namespace Autoformers;
 
-/// <summary>Shows a numeric field's current value as a progress bar beneath its editor.</summary>
-sealed class ProgressBarDrawer : IAttributeDrawer
+/// <summary>
+/// Resolves a <c>[ProgressBar]</c> field's bounds and value. The bar itself is drawn as the field's editor (see
+/// <see cref="DrawEditor"/>); as an attribute drawer this only reports a field that is not numeric.
+/// </summary>
+sealed partial class ProgressBarDrawer : IAttributeDrawer
 {
     internal static readonly ProgressBarDrawer Instance = new();
 
@@ -9,32 +12,15 @@ sealed class ProgressBarDrawer : IAttributeDrawer
 
     public void Draw(Gui gui, FormField field, Attribute attribute, string id, FormRenderContext context, Action next)
     {
-        using (gui.Node(-1, -1, $"{id}/progress").ExpandWidth().Direction(Axis.Vertical).Gap(3f).Enter())
-        {
-            next();
-            // Resolved once per frame so a failing bound is reported once, not once per pass.
-            var fraction = context.Presented($"{id}/progress/value", gui.Pass,
-                () => Fraction(field, (ProgressBarAttribute)attribute));
-            gui.ProgressBar(fraction, id: $"{id}/progress/bar").Height(6f).Width(Size.Expand());
-        }
+        // Resolved once per frame so a mistake is reported once, not once per pass.
+        context.Presented($"{id}/progress/type", gui.Pass, () => IsNumeric(field));
+        next();
     }
 
     /// <summary>The bar's fill for the current value, or null when the value or its bounds cannot be shown.</summary>
     internal static float? Fraction(FormField field, ProgressBarAttribute range)
     {
-        if (!TryResolveBounds(field, range, out var min, out var max))
-        {
-            return null;
-        }
-        var valueType = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
-        if (!FormControls.IsNumeric(valueType))
-        {
-            Report(field, new InvalidOperationException(
-                $"A progress bar requires a numeric value, but '{field.ValueType}' is not numeric."));
-            return null;
-        }
-
-        if (!ValidBounds(field, range, min, max))
+        if (!TryBounds(field, range, out var min, out var max))
         {
             return null;
         }
@@ -47,13 +33,33 @@ sealed class ProgressBarDrawer : IAttributeDrawer
         return ToFraction(field, value, min, max);
     }
 
-    static bool ValidBounds(FormField field, ProgressBarAttribute range, double min, double max)
+    /// <summary>The bounds, resolved and validated; false after reporting when they cannot be used.</summary>
+    static bool TryBounds(FormField field, ProgressBarAttribute range, out double min, out double max)
     {
+        if (!TryResolveBounds(field, range, out min, out max) || !IsNumeric(field))
+        {
+            return false;
+        }
+
         if (double.IsFinite(min) && double.IsFinite(max) && max > min)
         {
             return true;
         }
+
         Report(field, new ArgumentOutOfRangeException(nameof(range), "Progress bar bounds must be finite and increasing."));
+        return false;
+    }
+
+    static bool IsNumeric(FormField field)
+    {
+        var valueType = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
+        if (FormControls.IsNumeric(valueType))
+        {
+            return true;
+        }
+
+        Report(field, new InvalidOperationException(
+            $"A progress bar requires a numeric value, but '{field.ValueType}' is not numeric."));
         return false;
     }
 

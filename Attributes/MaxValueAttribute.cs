@@ -28,8 +28,28 @@ public sealed class MaxValueAttribute : Attribute
     /// <param name="maximum">The inclusive maximum.</param>
     public MaxValueAttribute(ulong maximum) { Maximum = maximum; ExactMaximum = maximum; }
 
-    /// <summary>The inclusive maximum value.</summary>
+    /// <summary>
+    /// Creates a maximum read live from a member of the inspected object, resolved once per frame for each owner.
+    /// </summary>
+    /// <param name="expression">
+    /// A field, property or parameterless method, instance or static, returning a number; <c>$</c> is optional.
+    /// </param>
+    public MaxValueAttribute(string expression)
+    {
+        Expression = string.IsNullOrWhiteSpace(expression)
+            ? throw new ArgumentException("A member name is required.", nameof(expression))
+            : expression;
+        Maximum = double.PositiveInfinity;
+    }
+
+    /// <summary>The inclusive maximum; positive infinity while a member supplies it.</summary>
     public double Maximum { get; }
+
+    /// <summary>The same value as <see cref="Maximum"/>, under Odin's name.</summary>
+    public double MaxValue => Maximum;
+
+    /// <summary>The member that supplies the maximum, or null for a fixed maximum.</summary>
+    public string? Expression { get; }
 
     /// <summary>The exact decimal representation when the maximum is within the decimal range.</summary>
     public decimal? ExactMaximum { get; }

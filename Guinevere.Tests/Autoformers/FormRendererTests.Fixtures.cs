@@ -93,7 +93,7 @@ public partial class FormRendererTests
     {
         [PropertySpace(11, 7)] public int First { get; set; }
         [PropertySpace(-5)] public int Overlap { get; set; }
-        [Indent(12)] public int Indented { get; set; }
+        [Indent] public int Indented { get; set; }
         [InfoBox("This callout explains the field.", InfoBoxType.Warning)] public int Advised { get; set; }
     }
 

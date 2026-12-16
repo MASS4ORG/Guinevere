@@ -46,6 +46,45 @@ public sealed partial class FormField
         return null;
     }
 
+    static readonly ConditionalWeakTable<object, HashSet<string>> InitializedMembers = new();
+
+    /// <summary>
+    /// Runs the <c>InvokeOnInitialize</c> callback the first time any form builds this member for its owner. Tracked
+    /// per owner object so a form rebuilt every frame does not repeat it; a struct owner, copied on every read, is
+    /// skipped.
+    /// </summary>
+    internal void InvokeInitialCallback()
+    {
+        if (_valueChanged is null || Target.GetType().IsValueType
+            || _metadata?.GetAttribute<OnValueChangedAttribute>() is not { InvokeOnInitialize: true })
+        {
+            return;
+        }
+
+        var done = InitializedMembers.GetValue(Target, static _ => []);
+        lock (done)
+        {
+            if (!done.Add(Name))
+            {
+                return;
+            }
+        }
+
+        var value = GetValue();
+        _valueChanged(value, value);
+    }
+
+    /// <summary>Runs the value callback when a child of this value was edited and the attribute asks for it.</summary>
+    void NotifyChildChanged()
+    {
+        if (_valueChanged is not null
+            && _metadata?.GetAttribute<OnValueChangedAttribute>() is { IncludeChildren: true })
+        {
+            var value = GetValue();
+            _valueChanged(value, value);
+        }
+    }
+
     static void InvokeValueChanged(Action<object, object?, object?> callback, object target, FormOptions options,
         string member, object? oldValue, object? newValue)
     {

@@ -22,6 +22,48 @@ public sealed class ValueDropdownAttribute(string providerName) : Attribute
     /// list's add control picks the new element from the options.
     /// </summary>
     public bool DrawDropdownForListElements { get; set; } = true;
+
+    /// <summary>Shows the popup as a tree when option labels contain '/'; true keeps a flat list of full paths.</summary>
+    public bool FlattenTreeView { get; set; }
+
+    /// <summary>Starts every tree group expanded.</summary>
+    public bool ExpandAllMenuItems { get; set; }
+
+    /// <summary>A popup header; a <c>$member</c> reference reads the owner member's text.</summary>
+    public string? DropdownTitle { get; set; }
+
+    /// <summary>Sorts the options by label, ordinal and ignoring case, keeping the provider's order on ties.</summary>
+    public bool SortDropdownItems { get; set; }
+
+    /// <summary>The option count from which the popup shows a search box.</summary>
+    public int NumberOfItemsBeforeEnablingSearch { get; set; } = 10;
+
+    /// <summary>The popup width in pixels; 0 matches the field.</summary>
+    public int DropdownWidth { get; set; }
+
+    /// <summary>The popup height in pixels; 0 fits the options.</summary>
+    public int DropdownHeight { get; set; }
+
+    /// <summary>A click only highlights an option; a double click or Enter confirms it.</summary>
+    public bool DoubleClickToConfirm { get; set; }
+
+    /// <summary>Accepted for Odin parity; the dropdown always writes the value when an option is confirmed.</summary>
+    public bool OnlyChangeValueOnConfirm { get; set; }
+
+    /// <summary>Does not draw the nested fields of a complex value picked from the dropdown.</summary>
+    public bool HideChildProperties { get; set; }
+
+    /// <summary>On a list, keeps the plain add button instead of adding by dropdown.</summary>
+    public bool DisableListAddButtonBehaviour { get; set; }
+
+    /// <summary>Assigns a shallow copy of a picked reference-type option instead of the option itself.</summary>
+    public bool CopyValues { get; set; } = true;
+
+    /// <summary>Draws the value's normal editor and appends the dropdown as a compact selector button.</summary>
+    public bool AppendNextDrawer { get; set; }
+
+    /// <summary>With <see cref="AppendNextDrawer"/>, makes the normal editor read-only.</summary>
+    public bool DisableGUIInAppendedDrawer { get; set; }
 }
 
 /// <summary>Constrains the runtime types accepted by a host's nested-object editor.</summary>
@@ -45,15 +87,18 @@ public sealed class TypeFilterAttribute : Attribute
     public IReadOnlyList<Type> AllowedTypes { get; }
 
     /// <summary>The named member that supplies accepted types, or null for a fixed type list.</summary>
-    public string? ProviderName { get; }
-}
+    public string? ProviderName { get; private set; }
 
-/// <summary>Controls whether a reference value can be expanded as a nested form.</summary>
-/// <param name="enabled">Whether inline editing is enabled for the member.</param>
-[PublicAPI]
-[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
-public sealed class InlineEditorAttribute(bool enabled = true) : Attribute
-{
-    /// <summary>Whether the field should use the nested form editor.</summary>
-    public bool Enabled { get; } = enabled;
+    /// <summary>Odin's name for <see cref="ProviderName"/>.</summary>
+    public string? FilterGetter
+    {
+        get => ProviderName;
+        set => ProviderName = value;
+    }
+
+    /// <summary>A header for the type picker popup; a <c>$member</c> reference reads the owner member's text.</summary>
+    public string? DropdownTitle { get; set; }
+
+    /// <summary>Draws the value's nested form as usual, with the type picker beside the label.</summary>
+    public bool DrawValueNormally { get; set; }
 }

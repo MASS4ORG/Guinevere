@@ -46,7 +46,7 @@ public sealed partial class CollectionField
         Array.Copy(current, index + 1, next, index, current.Length - index - 1);
 
         return new ArrayEdit(this, next,
-            new CollectionChange(CollectionChangeKind.Remove, index, -1, null, current.GetValue(index), null));
+            new CollectionChange(CollectionChangeKind.RemoveIndex, index, -1, null, current.GetValue(index), null));
     }
 
     /// <summary>Plans every owner's replacement, or returns null as soon as one owner refuses, so none is written.</summary>

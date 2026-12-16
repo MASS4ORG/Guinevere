@@ -30,10 +30,14 @@ static class NumericMinimum
         }
 
         return RangeMinimumIncompatibility(range, value)
-            ?? FloatingMinimumIncompatibility(IsVector(fieldType) ? typeof(float) : fieldType, value)
-            ?? DecimalMinimumIncompatibility(fieldType, minimum, range, value)
-            ?? IntegralMinimumIncompatibility(fieldType, minimum, range, value);
+            ?? TypeMinimumIncompatibility(fieldType, minimum, range, value);
     }
+
+    static Exception? TypeMinimumIncompatibility(Type fieldType, MinValueAttribute minimum,
+        (float Min, float Max)? range, double value) =>
+        FloatingMinimumIncompatibility(IsVector(fieldType) ? typeof(float) : fieldType, value)
+        ?? DecimalMinimumIncompatibility(fieldType, minimum, range, value)
+        ?? IntegralMinimumIncompatibility(fieldType, minimum, range, value);
 
     static Exception? RangeMinimumIncompatibility((float Min, float Max)? range, double value)
     {

@@ -21,6 +21,7 @@ public sealed class MemberMetadata
         InitializeAttributeViews();
         Priority = GetAttribute<SetOrderAttribute>()?.Priority ?? 0;
         IsReadOnly = GetAttribute<ReadOnlyAttribute>() is not null || !IsAssignable(member);
+        IsStatic = member is FieldInfo { IsStatic: true } || member is PropertyInfo { GetMethod.IsStatic: true };
         IsVisible = IsShown(member);
     }
 
@@ -32,8 +33,11 @@ public sealed class MemberMetadata
         RenderingHints = Select(IsRenderingHintAttribute);
     }
 
-    string ResolveLabel(MemberInfo member) => GetAttribute<LabelTextAttribute>()?.Text
-        ?? FormField.Humanize(member.Name);
+    /// <summary>A <c>$member</c> label resolves per frame in the renderer, so the static label is the member's name.</summary>
+    string ResolveLabel(MemberInfo member) => GetAttribute<LabelTextAttribute>() is { } label
+        && !label.Text.StartsWith('$')
+            ? label.NicifyText ? FormField.Humanize(label.Text) : label.Text
+            : FormField.Humanize(member.Name);
 
     /// <summary>Returns the shared metadata for a reflected member.</summary>
     public static MemberMetadata For(MemberInfo member)
@@ -65,6 +69,8 @@ public sealed class MemberMetadata
     public bool IsVisible { get; }
     /// <summary>Whether editing is disabled.</summary>
     public bool IsReadOnly { get; }
+    /// <summary>Whether the member belongs to the type rather than to an instance; shown only with <c>[Show]</c>.</summary>
+    public bool IsStatic { get; }
 
     /// <summary>Reads a live value using the getter compiled when metadata was created.</summary>
     public object? GetValue(object target) => _read.Value(target);
@@ -99,7 +105,7 @@ public sealed class MemberMetadata
     /// </summary>
     bool IsShown(MemberInfo member) =>
         member is not FieldInfo { IsLiteral: true }
-        && ((IsShownByDefault(member) && GetAttribute<HideAttribute>() is null)
+        && ((IsShownByDefault(member) && !IsStatic && GetAttribute<HideAttribute>() is null)
             || GetAttribute<ShowAttribute>() is not null);
 
     static Type ValueTypeOf(MemberInfo member) => member switch
@@ -134,8 +140,8 @@ public sealed class MemberMetadata
         var instance = Expression.Convert(target, member.DeclaringType!);
         Expression access = member switch
         {
-            PropertyInfo property => Expression.Property(instance, property),
-            FieldInfo field => Expression.Field(instance, field),
+            PropertyInfo property => Expression.Property(property.GetMethod!.IsStatic ? null : instance, property),
+            FieldInfo field => Expression.Field(field.IsStatic ? null : instance, field),
             _ => throw new ArgumentException("Expected a field or property", nameof(member))
         };
         return Expression.Lambda<Func<object, object?>>(

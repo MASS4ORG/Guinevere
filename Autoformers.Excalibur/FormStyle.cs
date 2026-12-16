@@ -17,6 +17,14 @@ readonly struct FormTint : IStyleToken<Color> { public static Color Default => C
 /// <summary>How many compartments enclose the current node; set by the renderer, read to alternate fills.</summary>
 readonly struct FormNestingDepth : IStyleToken<int> { public static int Default => 0; }
 
+/// <summary>How the buttons of an action group look: height in pixels (0 keeps the default), icon side and whether
+/// they stretch over the row.</summary>
+readonly record struct ButtonRowLayout(float Height = 0f,
+    IconAlignment IconAlignment = IconAlignment.LeftOfText, bool Stretch = true);
+
+/// <summary>The layout of the buttons in the enclosing action group.</summary>
+readonly struct FormButtonRow : IStyleToken<ButtonRowLayout> { public static ButtonRowLayout Default => new(); }
+
 /// <summary>Glyph of an expanded collection or nested-object heading.</summary>
 public readonly struct FormCaretOpen : IStyleToken<string> { public static string Default => WidgetIcons.ChevronDown; }
 
@@ -46,6 +54,7 @@ readonly struct FormStyle(Gui gui)
     public float Indent => Get<FormIndent, float>();
     public string CaretOpen => Get<FormCaretOpen, string>();
     public string CaretClosed => Get<FormCaretClosed, string>();
+    public ButtonRowLayout ButtonRow => Get<FormButtonRow, ButtonRowLayout>();
     public Color Ink => Sheet.GetColor("color") ?? Color.Black;
     public Color InkDim => Sheet.GetColor("dim-color") ?? Color.Gray;
     public Color Field => Sheet.GetColor("background-color") ?? Color.White;

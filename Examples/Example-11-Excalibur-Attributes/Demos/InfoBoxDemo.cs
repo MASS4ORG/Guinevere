@@ -16,4 +16,21 @@ public sealed class InfoBoxDemo
     /// <summary>An error callout that still leaves the retry count editable.</summary>
     [InfoBox("The last operation failed. Adjust the retry count and try again.", InfoBoxType.Error)]
     public int RetryCount { get; set; } = 3;
+
+    /// <summary>Stacked callouts: a plain box, then a custom glyph with its own color.</summary>
+    [InfoBox("Callouts stack in declaration order.", InfoBoxType.None)]
+    [InfoBox("This one has its own glyph and color.", InfoBoxType.Warning, Icon = "\uf06a", IconColor = "#E0A030")]
+    public bool Stacked { get; set; }
+
+    /// <summary>A callout that only shows while a flag is on.</summary>
+    [InfoBox("The flag is on.", nameof(Stacked))]
+    public string Conditional { get; set; } = "";
+
+    /// <summary>A callout and heading around a button.</summary>
+    [Title("Actions", "Run once", TitleAlignments.Split)]
+    [InfoBox("Buttons take titles and callouts too.")]
+    [Button]
+    public void RunNow()
+    {
+    }
 }

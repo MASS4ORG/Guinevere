@@ -22,7 +22,7 @@ public class GroupPresentationTests
         var group = Assert.Single(FormBuilder.Build(new UnnamedRow()).Sections[0].Layout).Group!;
 
         Assert.Equal((FormGroupKind.Horizontal, string.Empty), (group.Kind, group.Name));
-        Assert.InRange(group.Style.Width, 0.499f, 0.501f);
+        Assert.InRange(Assert.Single(group.Items).Cell.Width, 0.499f, 0.501f);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class GroupPresentationTests
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new WidthSettings()), "widths",
             new FormRenderContext()));
 
-        Assert.InRange(Find(harness.Gui, "widths/s0/group0/group")!.Rect.W, 199.5f, 200.5f);
+        Assert.InRange(Find(harness.Gui, "widths/s0/group0/cell0")!.Rect.W, 199.5f, 200.5f);
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public class GroupPresentationTests
         using var harness = new FrameHarness(800, 600);
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new WidthSettings()), "widths",
             new FormRenderContext()));
-        var half = Find(harness.Gui, "widths/s0/group1/group")!.Rect.W;
-        var full = Find(harness.Gui, "widths/s0/group2/group")!.Rect.W;
+        var half = Find(harness.Gui, "widths/s0/group1/cell0")!.Rect.W;
+        var full = Find(harness.Gui, "widths/s0/group2/cell0")!.Rect.W;
 
         Assert.InRange(half, full * 0.5f - 0.5f, full * 0.5f + 0.5f);
     }
@@ -103,8 +103,8 @@ public class GroupPresentationTests
         using var harness = new FrameHarness(800, 600);
         harness.Frame(static gui => gui.Form(FormBuilder.Build(new WidthSettings()), "widths",
             new FormRenderContext()));
-        var full = Find(harness.Gui, "widths/s0/group2/group")!.Rect;
-        var shifted = Find(harness.Gui, "widths/s0/group3/group")!.Rect;
+        var full = Find(harness.Gui, "widths/s0/group2/cell0")!.Rect;
+        var shifted = Find(harness.Gui, "widths/s0/group3/cell0")!.Rect;
 
         Assert.InRange(shifted.X - full.X, 39.5f, 40.5f);
         Assert.InRange(full.W - shifted.W, 59.5f, 60.5f);

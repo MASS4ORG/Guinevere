@@ -15,7 +15,7 @@ public sealed class CollectionChangeTests
         Assert.Equal(new CollectionChange(CollectionChangeKind.Add, -1, 3, null, null, 0),
             target.Changes[^1]);
         Assert.True(collection.RemoveAt(1));
-        Assert.Equal(new CollectionChange(CollectionChangeKind.Remove, 1, -1, null, 20, null),
+        Assert.Equal(new CollectionChange(CollectionChangeKind.RemoveIndex, 1, -1, null, 20, null),
             target.Changes[^1]);
         Assert.True(collection.Move(0, 1));
         Assert.Equal(new CollectionChange(CollectionChangeKind.Move, 0, 1, null, 10, 10),
@@ -25,6 +25,21 @@ public sealed class CollectionChangeTests
             target.Changes[^1]);
         Assert.False(collection.Entries()[0].SetValue(42));
         Assert.Equal(4, target.Changes.Count);
+    }
+
+    [Fact]
+    public void DictionaryEditsReportKeyBasedKinds()
+    {
+        var target = new MapOwner { Values = new Dictionary<string, int> { ["a"] = 1 } };
+        var collection = CollectionField.TryCreate(FormField.ForMember(
+            typeof(MapOwner).GetProperty(nameof(MapOwner.Values))!, target))!;
+
+        Assert.True(collection.Entries()[0].SetValue(5));
+        Assert.Equal(new CollectionChange(CollectionChangeKind.SetKey, -1, -1, "a", 1, 5), target.Changes[^1]);
+        Assert.True(collection.Add());
+        Assert.Equal(CollectionChangeKind.Add, target.Changes[^1].Kind);
+        Assert.True(collection.RemoveAt(0));
+        Assert.Equal(new CollectionChange(CollectionChangeKind.RemoveKey, 0, -1, "a", 5, null), target.Changes[^1]);
     }
 
     [Fact]
@@ -113,6 +128,14 @@ public sealed class CollectionChangeTests
         public List<int> Values { get; set; } = [];
         public List<CollectionChange> Changes { get; } = [];
 
+        void OnChanged(CollectionChange change) => Changes.Add(change);
+    }
+
+    sealed class MapOwner
+    {
+        [OnCollectionChanged(nameof(OnChanged))]
+        public Dictionary<string, int> Values { get; set; } = [];
+        public List<CollectionChange> Changes { get; } = [];
         void OnChanged(CollectionChange change) => Changes.Add(change);
     }
 

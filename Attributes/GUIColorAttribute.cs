@@ -39,6 +39,16 @@ public sealed class GuiColorAttribute : Attribute
     /// <summary>Alpha, 0–1.</summary>
     public float A { get; }
 
+    /// <summary>Parses hex, a named color or an RGB/RGBA value into channels in 0–1; false when it is none of these.</summary>
+    /// <param name="text">The color text.</param>
+    /// <param name="color">The parsed red, green, blue and alpha channels.</param>
+    public static bool TryParseColor(string? text, out (float R, float G, float B, float A) color)
+    {
+        var parsed = Parse(text);
+        color = parsed ?? default;
+        return parsed is not null;
+    }
+
     static (float, float, float, float)? Parse(string? hex) => ParseNamedOrRgb(hex) ?? ParseHex(hex);
 
     static (float, float, float, float)? ParseNamedOrRgb(string? text)

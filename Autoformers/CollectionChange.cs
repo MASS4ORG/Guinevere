@@ -1,15 +1,22 @@
 namespace Autoformers;
 
-/// <summary>Identifies the kind of form edit made to a collection.</summary>
+/// <summary>
+/// Identifies the kind of form edit made to a collection, using Odin's names where the form can make the edit.
+/// The form never inserts at a position, clears or removes by value, so those kinds do not exist.
+/// </summary>
 public enum CollectionChangeKind
 {
-    /// <summary>An entry was added.</summary>
+    /// <summary>An entry was added at the end of a list or array, or under a new key.</summary>
     Add,
-    /// <summary>An entry was removed.</summary>
-    Remove,
+    /// <summary>A list or array entry was removed by position.</summary>
+    RemoveIndex,
+    /// <summary>A dictionary entry was removed by key.</summary>
+    RemoveKey,
+    /// <summary>A dictionary value was set through its key.</summary>
+    SetKey,
     /// <summary>An existing list entry moved.</summary>
     Move,
-    /// <summary>An entry value was edited.</summary>
+    /// <summary>A list or array entry value was edited.</summary>
     ItemEdit,
 }
 

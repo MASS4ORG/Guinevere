@@ -36,8 +36,28 @@ public sealed class MinValueAttribute : Attribute
         ExactMinimum = minimum;
     }
 
-    /// <summary>The inclusive minimum value.</summary>
+    /// <summary>
+    /// Creates a minimum read live from a member of the inspected object, resolved once per frame for each owner.
+    /// </summary>
+    /// <param name="expression">
+    /// A field, property or parameterless method, instance or static, returning a number; <c>$</c> is optional.
+    /// </param>
+    public MinValueAttribute(string expression)
+    {
+        Expression = string.IsNullOrWhiteSpace(expression)
+            ? throw new ArgumentException("A member name is required.", nameof(expression))
+            : expression;
+        Minimum = double.NegativeInfinity;
+    }
+
+    /// <summary>The inclusive minimum; negative infinity while a member supplies it.</summary>
     public double Minimum { get; }
+
+    /// <summary>The same value as <see cref="Minimum"/>, under Odin's name.</summary>
+    public double MinValue => Minimum;
+
+    /// <summary>The member that supplies the minimum, or null for a fixed minimum.</summary>
+    public string? Expression { get; }
 
     /// <summary>The exact decimal representation when the minimum is within the decimal range.</summary>
     public decimal? ExactMinimum { get; }

@@ -47,10 +47,10 @@ static class MemberWriter
             switch (member)
             {
                 case FieldInfo field:
-                    field.SetValue(target, value);
+                    field.SetValue(field.IsStatic ? null : target, value);
                     return true;
                 case PropertyInfo { CanWrite: true } property:
-                    property.SetValue(target, value);
+                    property.SetValue(property.SetMethod!.IsStatic ? null : target, value);
                     return true;
                 default:
                     return false;

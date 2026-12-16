@@ -29,6 +29,12 @@ public static class WidgetIcons
     public const string Copy = "\uf0c5";
     /// <summary>Paste from the clipboard.</summary>
     public const string Paste = "\uf0ea";
+    /// <summary>Circle with an "i", for information.</summary>
+    public const string CircleInfo = "";
+    /// <summary>Triangle with an exclamation mark, for warnings.</summary>
+    public const string TriangleExclamation = "";
+    /// <summary>Circle with a cross, for errors.</summary>
+    public const string CircleXmark = "";
     /// <summary>Eyedropper.</summary>
     public const string Eyedropper = "\uf1fb";
 }

@@ -50,7 +50,15 @@ static class ConditionResolver
     }
 
     static bool Matches(object? value, bool hasExpectedValue, object? expectedValue) =>
-        hasExpectedValue ? Equals(value, expectedValue) : value is bool result ? result : value is not null;
+        hasExpectedValue ? ValueMatches(value, expectedValue) : value is bool result ? result : value is not null;
+
+    /// <summary>Equality, except that a <c>[Flags]</c> enum needs every bit of a non-zero value.</summary>
+    static bool ValueMatches(object? value, object? expected) =>
+        value is Enum flags && expected is Enum bits && value.GetType() == expected.GetType()
+        && flags.GetType().IsDefined(typeof(FlagsAttribute), false)
+        && !Equals(bits, Activator.CreateInstance(bits.GetType()))
+            ? flags.HasFlag(bits)
+            : Equals(value, expected);
 
     static Resolution Resolve(Type ownerType, string memberName)
     {

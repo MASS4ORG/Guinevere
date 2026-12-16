@@ -1,9 +1,9 @@
 namespace Autoformers;
 
 /// <summary>The fallback drawers for booleans, text, enums and numbers, plus the read-only summary.</summary>
-static class BuiltinDrawers
+static partial class BuiltinDrawers
 {
-    sealed record EnumMetadata(string[] Names, string[] Labels);
+    sealed record EnumMetadata(string[] Names, string[] Labels, string?[] Icons);
 
     static readonly ConditionalWeakTable<Type, EnumMetadata> EnumMetadataByType = [];
 
@@ -36,6 +36,11 @@ static class BuiltinDrawers
             : Summary;
     }
 
+    /// <summary>Whether a read-only field keeps its editor: a progress bar still shows its value as a bar.</summary>
+    internal static bool DrawsWhenReadOnly(FormField field) =>
+        field.Attribute<ProgressBarAttribute>() is not null
+        && FormControls.IsNumeric(Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType);
+
     static void DrawBool(Gui gui, FormField field)
     {
         // Checkbox builds its own nodes, so it runs in both passes; only the render pass writes.
@@ -61,7 +66,7 @@ static class BuiltinDrawers
         gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
         if (field.Attribute<TextAreaAttribute>() is { } area)
         {
-            DrawTextArea(gui, field, id, area, current, placeholder, delayed, ref next);
+            DrawTextArea(gui, field, id, area, current, placeholder, delayed, context, ref next);
         }
         else
         {
@@ -79,11 +84,11 @@ static class BuiltinDrawers
     }
 
     static void DrawTextArea(Gui gui, FormField field, string id, TextAreaAttribute area, string current,
-        string placeholder, bool delayed, ref string next)
+        string placeholder, bool delayed, FormRenderContext context, ref string next)
     {
         var input = gui.TextArea(ref next, placeholder, id: $"{id}/text").Width(Size.Expand())
             .Height(TextAreaHeight(gui, current, area)).Padding(4);
-        if (delayed && gui.Pass == Pass.Pass2Render && input.Submitted)
+        if (delayed && Confirmed(gui, input, context, id) && next != field.GetValue() as string)
         {
             field.SetValue(next);
         }
@@ -94,12 +99,16 @@ static class BuiltinDrawers
     {
         var input = gui.TextInput(ref next, placeholder, id: $"{id}/text").Width(Size.Expand()).Height(rowHeight)
             .Padding(4);
-        if (delayed && gui.Pass == Pass.Pass2Render && input.Submitted)
+        if (delayed && Confirmed(gui, input, context, id) && next != field.GetValue() as string)
         {
             field.SetValue(next);
             context.SetDelayedText(id, next);
         }
     }
+
+    /// <summary>Whether a delayed text editor commits this frame: the user confirmed it or clicked away from it.</summary>
+    static bool Confirmed(Gui gui, LayoutNode input, FormRenderContext context, string id) =>
+        gui.Pass == Pass.Pass2Render && (context.FocusLost($"{id}/text", gui.HasFocus(input.Id)) || input.Submitted);
 
     /// <summary>
     /// A text area's height: its explicit lines clamped to <c>[TextArea]</c>'s range, never shorter than a row.
@@ -116,7 +125,9 @@ static class BuiltinDrawers
     static float? RowHeightFor(Gui gui, FormField field, bool readOnly) =>
         field.Attribute<TextAreaAttribute>() is { } area && !readOnly
             ? TextAreaHeight(gui, field.GetValue() as string ?? string.Empty, area)
-            : null;
+            : field.Attribute<ProgressBarAttribute>() is { } bar && bar.Height > new FormStyle(gui).RowHeight
+                ? bar.Height
+                : null;
 
     static void DrawEnum(Gui gui, FormField field, Type type, string id, FormRenderContext context)
     {
@@ -124,10 +135,13 @@ static class BuiltinDrawers
         var metadata = EnumMetadataByType.GetValue(type, static t =>
         {
             var names = Enum.GetNames(t);
-            return new EnumMetadata(names,
-                [.. names.Select(name => t.GetField(name)?.GetCustomAttribute<EnumLabelAttribute>()?.Label ?? name)]);
+            var labels = names.Select(name => t.GetField(name)?.GetCustomAttribute<EnumLabelAttribute>()).ToArray();
+            return new EnumMetadata(names, [.. names.Select((name, index) => labels[index]?.Label ?? name)],
+                [.. labels.Select(static label => label?.Icon)]);
         });
-        var labels = context.Translate is { } translate ? [.. metadata.Labels.Select(translate)] : metadata.Labels;
+        var translated = context.Translate is { } translate ? [.. metadata.Labels.Select(translate)] : metadata.Labels;
+        var labels = translated.Select((label, index) =>
+            string.IsNullOrEmpty(metadata.Icons[index]) ? label : $"{metadata.Icons[index]} {label}").ToArray();
         var current = field.GetValue() as Enum ?? (Enum)Enum.ToObject(type, 0);
         var presentation = field.Attribute<EnumButtonsAttribute>() is not null
             ? EnumPresentation.ToggleButtons
@@ -177,19 +191,37 @@ static class BuiltinDrawers
     static void DrawNumber(Gui gui, FormField field, Type type, string id, FormRenderContext context)
     {
         var current = Convert.ToDouble(field.GetValue() ?? 0, CultureInfo.InvariantCulture);
-        var (min, max) = NumberBounds(field, FormControls.TypeRange(type));
+        var (min, max) = PresentedBounds(gui, field, id, context, FormControls.TypeRange(type));
+        if (min > max)
+        {
+            // Limits that cannot be used refuse writes, so show the value instead of an editor that cannot apply.
+            Summary.DrawValue(gui, field, id, context);
+            return;
+        }
+
+        if (field.Attribute<ProgressBarAttribute>() is { } bar)
+        {
+            ProgressBarDrawer.DrawEditor(gui, field, type, id, context, bar, context.IsReadOnly(id, field, gui.Pass));
+            return;
+        }
+
         if (field.Attribute<DelayedAttribute>() is not null)
         {
             DrawDelayedNumber(gui, field, type, id, current, min, max);
             return;
         }
 
-        if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
+        if (field.Attribute<MinMaxSliderAttribute>() is { } slider
+            && DrawNumberSlider(gui, field, type, id, current, min, max, slider, context))
         {
-            if (DrawNumberSlider(gui, field, type, id, current, min, max, slider, context))
-            {
-                return;
-            }
+            return;
+        }
+
+        // A [MinMaxSlider] that could not be drawn leaves the plain editor, not a slider over its [Range].
+        if (field.Attribute<RangeAttribute>() is not null && field.Attribute<MinMaxSliderAttribute>() is null)
+        {
+            DrawRangeSlider(gui, field, type, id, current, min, max);
+            return;
         }
 
         DrawNumberEditor(gui, field, type, id, current, min, max);
@@ -240,86 +272,6 @@ static class BuiltinDrawers
         return true;
     }
 
-    /// <summary>The slider's limits for this frame, resolved once so both passes choose the same editor.</summary>
-    internal static bool PresentedSliderBounds(FormRenderContext context, Pass pass, string id, FormField field,
-        MinMaxSliderAttribute slider, out double min, out double max)
-    {
-        var (valid, lower, upper) = context.Presented($"{id}/slider-bounds", pass, () =>
-        {
-            var resolved = SliderBounds(field, slider, out var low, out var high);
-            return (resolved, low, high);
-        });
-        min = lower;
-        max = upper;
-        return valid;
-    }
-
-    /// <summary>The slider's limits; false when a reference fails or the limits are not finite and ascending.</summary>
-    internal static bool SliderBounds(FormField field, MinMaxSliderAttribute slider, out double min, out double max)
-    {
-        min = slider.Min;
-        max = slider.Max;
-        var resolved = slider.MinMaxGetter is { } both
-            ? TryRangeBounds(field, both, out min, out max)
-            : TryEndpoint(field, slider.MinGetter, ref min) && TryEndpoint(field, slider.MaxGetter, ref max);
-        if (!resolved)
-        {
-            return false;
-        }
-
-        if (double.IsFinite(min) && double.IsFinite(max) && max > min)
-        {
-            return true;
-        }
-
-        PresentationMember.Report(field,
-            $"MinMaxSlider limits must be finite and increasing, but resolved to {min} to {max}.");
-        return false;
-    }
-
-    /// <summary>One endpoint from its member reference; without a reference the fixed limit stands.</summary>
-    static bool TryEndpoint(FormField field, string? getter, ref double endpoint) =>
-        getter is null || PresentationMember.TryNumber(field, getter, out endpoint);
-
-    static bool TryRangeBounds(FormField field, string member, out double min, out double max)
-    {
-        min = 0;
-        max = 0;
-        if (!PresentationMember.TryRead(field, member, out var range) || range is null)
-        {
-            return false;
-        }
-
-        try
-        {
-            var lower = RangeComponent(range, "Minimum", "X");
-            var upper = RangeComponent(range, "Maximum", "Y");
-            if (lower is null || upper is null)
-            {
-                return false;
-            }
-            min = Convert.ToDouble(lower, CultureInfo.InvariantCulture);
-            max = Convert.ToDouble(upper, CultureInfo.InvariantCulture);
-            return true;
-        }
-        catch (Exception exception) when (IsRangeFailure(exception))
-        {
-            field.Options.FailureReporter?.Invoke(new FormFailure(FormFailureKind.Presentation, field.Target,
-                field.Name, exception));
-            return false;
-        }
-    }
-
-    /// <summary>A range's bound: its named property when it has one, otherwise the field with the given name.</summary>
-    static object? RangeComponent(object range, string property, string field)
-    {
-        var type = range.GetType();
-        return type.GetProperty(property)?.GetValue(range) ?? type.GetField(field)?.GetValue(range);
-    }
-
-    static bool IsRangeFailure(Exception exception) =>
-        exception is InvalidCastException or FormatException or OverflowException or TargetInvocationException;
-
     static void DrawNumberEditor(Gui gui, FormField field, Type type, string id, double current, double min,
         double max)
     {
@@ -330,141 +282,30 @@ static class BuiltinDrawers
         }
     }
 
-    sealed class RangeDrawer : IPropertyDrawer
-    {
-        public void Draw(Gui gui, FormField field, string id, FormRenderContext context) =>
-            FormControls.Row(gui, field.Label, id, () => DrawValue(gui, field, id, context), context.Modified(field),
-                inlineField: field, context: context,
-                suffix: field.Attribute<SuffixLabelAttribute>()?.Text);
+    /// <summary>The bounds read once per frame, so a bound that follows a member is the same in both GUI passes.</summary>
+    static (double Min, double Max) PresentedBounds(Gui gui, FormField field, string id, FormRenderContext context,
+        (double Min, double Max)? defaultBounds) =>
+        context.Presented($"{id}/bounds", gui.Pass, () => NumberBounds(field, defaultBounds));
 
-        public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
-        {
-            var rangeType = Nullable.GetUnderlyingType(field.ValueType) ?? field.ValueType;
-            var type = rangeType.GetGenericArguments()[0];
-            if (context.IsReadOnly(id, field, gui.Pass))
-            {
-                return Summary.DrawValue(gui, field, id, context);
-            }
-
-            if (!FormControls.IsNumeric(type) || field.GetValue() is not { } boxed)
-            {
-                return false;
-            }
-
-            var minimum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Minimum))!.GetValue(boxed),
-                CultureInfo.InvariantCulture);
-            var maximum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Maximum))!.GetValue(boxed),
-                CultureInfo.InvariantCulture);
-            if (!TryLimits(gui, field, id, context, type, out var limitMin, out var limitMax))
-            {
-                return false;
-            }
-
-            if (field.Attribute<MinMaxSliderAttribute>()?.ShowFields == true)
-            {
-                DrawSliders(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
-                return DrawRangeFields(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
-            }
-            return DrawSliders(gui, field, id, rangeType, type, minimum, maximum, limitMin, limitMax);
-        }
-
-        /// <summary>The range's limits, narrowed by its slider; false when unresolved or inverted.</summary>
-        static bool TryLimits(Gui gui, FormField field, string id, FormRenderContext context, Type type,
-            out double limitMin, out double limitMax)
-        {
-            (limitMin, limitMax) = NumberBounds(field, FormControls.TypeRange(type));
-            if (field.Attribute<MinMaxSliderAttribute>() is { } slider)
-            {
-                if (!PresentedSliderBounds(context, gui.Pass, id, field, slider, out var sliderMin, out var sliderMax))
-                {
-                    return false;
-                }
-                limitMin = Math.Max(limitMin, sliderMin);
-                limitMax = Math.Min(limitMax, sliderMax);
-            }
-
-            return !(limitMin > limitMax);
-        }
-
-        static bool DrawRangeFields(Gui gui, FormField field, string id, Type rangeType, Type type,
-            double minimum, double maximum, double limitMin, double limitMax)
-        {
-            var changed = false;
-            changed |= FormControls.NumberEditor(gui, minimum, $"{id}/minimum-field", FormControls.IsIntegral(type),
-                limitMin, maximum, out var nextMinimum);
-            changed |= FormControls.NumberEditor(gui, maximum, $"{id}/maximum-field", FormControls.IsIntegral(type),
-                minimum, limitMax, out var nextMaximum);
-            if (gui.Pass == Pass.Pass2Render && changed)
-            {
-                ApplySliderChanges(field, rangeType, type, !nextMinimum.Equals(minimum),
-                    !nextMaximum.Equals(maximum), nextMinimum, nextMaximum, limitMin, limitMax);
-            }
-            return true;
-        }
-
-        static bool DrawSliders(Gui gui, FormField field, string id, Type rangeType, Type type, double minimum,
-            double maximum, double limitMin, double limitMax)
-        {
-            minimum = Math.Clamp(minimum, limitMin, limitMax);
-            maximum = Math.Clamp(maximum, minimum, limitMax);
-            var rowHeight = new FormStyle(gui).RowHeight;
-            var minValue = (float)minimum;
-            var minControl = gui.Slider(ref minValue, (float)limitMin, (float)maximum,
-                step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/minimum")
-                .Width(Size.Expand()).Height(rowHeight);
-            var maxValue = (float)maximum;
-            var maxControl = gui.Slider(ref maxValue, minValue, (float)limitMax,
-                step: FormControls.IsIntegral(type) ? 1f : 0f, showValue: true, id: $"{id}/maximum")
-                .Width(Size.Expand()).Height(rowHeight);
-            if (gui.Pass == Pass.Pass2Render && (minControl.Changed || maxControl.Changed))
-            {
-                ApplySliderChanges(field, rangeType, type, minControl.Changed, maxControl.Changed, minValue, maxValue,
-                    limitMin, limitMax);
-            }
-
-            return true;
-        }
-
-        static void ApplySliderChanges(FormField field, Type rangeType, Type type, bool minimumChanged,
-            bool maximumChanged, double minimum, double maximum, double limitMin, double limitMax)
-        {
-            foreach (var source in field.Sources)
-            {
-                if (source.GetValue() is not { } own)
-                {
-                    continue;
-                }
-
-                var ownMinimum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Minimum))!
-                    .GetValue(own), CultureInfo.InvariantCulture);
-                var ownMaximum = Convert.ToDouble(rangeType.GetProperty(nameof(NumericRange<int>.Maximum))!
-                    .GetValue(own), CultureInfo.InvariantCulture);
-                ownMinimum = Math.Clamp(ownMinimum, limitMin, limitMax);
-                ownMaximum = Math.Clamp(ownMaximum, ownMinimum, limitMax);
-                var nextMinimum = minimumChanged
-                    ? Math.Clamp(minimum, limitMin, Math.Min(ownMaximum, limitMax))
-                    : ownMinimum;
-                var nextMaximum = maximumChanged
-                    ? Math.Clamp(maximum, Math.Max(ownMinimum, limitMin), limitMax)
-                    : ownMaximum;
-                nextMinimum = Math.Min(nextMinimum, nextMaximum);
-                nextMaximum = Math.Max(nextMaximum, nextMinimum);
-                var next = Activator.CreateInstance(rangeType, FormControls.ToNumber(nextMinimum, type),
-                    FormControls.ToNumber(nextMaximum, type));
-                source.SetValue(next);
-            }
-        }
-    }
-
+    /// <summary>
+    /// The limits an edit is clamped to, with member-referenced <c>[Range]</c> limits read now. A <c>[Range]</c>
+    /// that cannot be read yields inverted limits (minimum above maximum), which callers treat as unusable.
+    /// </summary>
     internal static (double Min, double Max) NumberBounds(FormField field,
         (double Min, double Max)? defaultBounds = null)
     {
-        var (min, max) = field.Range ?? defaultBounds ?? (float.MinValue, float.MaxValue);
-        if (field.Minimum is { } minimum)
+        if (!field.TryCurrentRange(out var range))
+        {
+            return (double.PositiveInfinity, double.NegativeInfinity);
+        }
+
+        var (min, max) = range ?? defaultBounds ?? (float.MinValue, float.MaxValue);
+        var (lowest, highest) = field.CurrentBounds();
+        if (lowest is { } minimum)
         {
             min = Math.Max(min, minimum);
         }
-        if (field.Maximum is { } maximum)
+        if (highest is { } maximum)
         {
             max = Math.Min(max, maximum);
         }
@@ -488,7 +329,7 @@ static class BuiltinDrawers
 
         public bool DrawValue(Gui gui, FormField field, string id, FormRenderContext context)
         {
-            if (context.IsReadOnly(id, field, gui.Pass) && !ReferenceEquals(this, Summary))
+            if (context.IsReadOnly(id, field, gui.Pass) && !ReferenceEquals(this, Summary) && !DrawsWhenReadOnly(field))
             {
                 return Summary.DrawValue(gui, field, id, context);
             }

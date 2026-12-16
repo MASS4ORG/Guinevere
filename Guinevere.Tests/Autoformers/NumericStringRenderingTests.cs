@@ -70,8 +70,7 @@ public class NumericStringRenderingTests
 
         harness.Frame(Draw);
 
-        Assert.Null(Find(harness.Gui.RootNode!, "range/minimum"));
-        Assert.Null(Find(harness.Gui.RootNode!, "range/maximum"));
+        Assert.Null(Find(harness.Gui.RootNode!, "range/range"));
     }
 
     [Fact]
@@ -83,8 +82,7 @@ public class NumericStringRenderingTests
 
         harness.Frame(Draw);
 
-        Assert.Null(Find(harness.Gui.RootNode!, "empty/minimum"));
-        Assert.Null(Find(harness.Gui.RootNode!, "empty/maximum"));
+        Assert.Null(Find(harness.Gui.RootNode!, "empty/range"));
     }
 
     [Fact]
@@ -96,8 +94,7 @@ public class NumericStringRenderingTests
 
         harness.Frame(Draw);
 
-        Assert.Null(Find(harness.Gui.RootNode!, "readonly-range/minimum"));
-        Assert.Null(Find(harness.Gui.RootNode!, "readonly-range/maximum"));
+        Assert.Null(Find(harness.Gui.RootNode!, "readonly-range/range"));
     }
 
     [Fact]

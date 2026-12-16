@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Autoformers;
 
-/// <summary>Resolves instance methods used by <c>[OnValueChanged]</c>.</summary>
+/// <summary>Resolves instance and static methods used by <c>[OnValueChanged]</c>.</summary>
 static class CallbackResolver
 {
     sealed record Resolution(MethodInfo? Method, Exception? Failure);
@@ -46,8 +46,8 @@ static class CallbackResolver
 
     static MethodInfo[] FindCollectionCandidates(Type ownerType, Type collectionType, string methodName)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-            | BindingFlags.FlattenHierarchy;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
         var methods = new List<MethodInfo>();
         for (var current = ownerType; current is not null; current = current.BaseType)
         {
@@ -61,7 +61,7 @@ static class CallbackResolver
 
     static bool IsCollectionCallback(MethodInfo method, Type collectionType)
     {
-        if (method.IsStatic || method.IsGenericMethodDefinition || method.ReturnType != typeof(void))
+        if (method.IsGenericMethodDefinition || method.ReturnType != typeof(void))
         {
             return false;
         }
@@ -79,8 +79,8 @@ static class CallbackResolver
 
     static Resolution Resolve(Type ownerType, Type valueType, string methodName)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-            | BindingFlags.FlattenHierarchy;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
         var methods = new List<MethodInfo>();
         for (var current = ownerType; current is not null; current = current.BaseType)
         {
@@ -89,7 +89,7 @@ static class CallbackResolver
         }
 
         var candidates = methods.DistinctBy(static method => method.GetBaseDefinition())
-            .Where(method => !method.IsStatic && !method.IsGenericMethodDefinition
+            .Where(method => !method.IsGenericMethodDefinition
             && method.ReturnType == typeof(void) && ValidParameters(method, valueType)).ToArray();
         if (candidates.Length == 1)
         {
@@ -97,7 +97,7 @@ static class CallbackResolver
         }
 
         var reason = candidates.Length > 1 ? "is ambiguous"
-            : "must name an instance method returning void with no parameters or two compatible value parameters";
+            : "must name a method returning void with no parameters or two compatible value parameters";
         return new Resolution(null, new InvalidOperationException(
             $"OnValueChanged callback '{methodName}' on '{ownerType}' {reason}."));
     }

@@ -25,20 +25,22 @@ static partial class FormGroups
         var settings = field.Attribute<ListDrawerSettingsAttribute>() ?? DefaultListSettings;
         var entries = collection.Entries();
         var view = Paging(entries.Count, settings, context.Pages, id);
+        var hooks = ListHooks.For(field, settings, id, context, gui.Pass);
+        context.SeedFold(id, settings.DefaultExpandedState);
         var isOpen = Heading(gui, collection.Label, id, context.Collapsed, context.Modified(field),
-            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context),
+            actions: () => HeaderActions(gui, collection, entries.Count, view, settings, id, context, hooks),
             showFoldout: settings.ShowFoldout);
         if (!isOpen)
         {
             return;
         }
 
-        DrawCollectionEntries(gui, field, collection, id, context, settings, entries, view);
+        DrawCollectionEntries(gui, field, collection, id, context, settings, entries, view, hooks);
     }
 
     static void DrawCollectionEntries(Gui gui, FormField field, CollectionField collection, string id,
         FormRenderContext context, ListDrawerSettingsAttribute settings, IReadOnlyList<FormField> entries,
-        PageView view)
+        PageView view, ListHooks hooks)
     {
         var draggable = settings.DraggableItems && collection.CanReorder;
         var hideLabels = !settings.ShowIndexLabels && string.IsNullOrEmpty(settings.ListElementLabelName)
@@ -50,60 +52,12 @@ static partial class FormGroups
                 ApplyElementLabel(gui, field, entries[i], settings.ListElementLabelName);
             }
 
-            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels, settings))
+            if (DrawEntry(gui, collection, entries[i], i, id, context, draggable, hideLabels, settings, hooks))
             {
                 return;
             }
         }
     }
-
-    static void ApplyElementLabel(Gui gui, FormField collection, FormField entry, string memberName)
-    {
-        try
-        {
-            entry.Label = ElementLabel(entry.GetValue(), memberName);
-        }
-        catch (Exception exception)
-        {
-            if (gui.Pass == Pass.Pass1Build)
-            {
-                collection.Options.Report(FormFailureKind.Read, entry.GetValue() ?? collection.Target, memberName,
-                    exception);
-            }
-        }
-    }
-
-    /// <summary>The text an element shows for its label member, read from a non-null element and never blank.</summary>
-    internal static string ElementLabel(object? element, string memberName)
-    {
-        if (element is null)
-        {
-            throw new InvalidOperationException(
-                $"List element label member '{memberName}' cannot be read from a null element.");
-        }
-
-        var label = ReadLabelMember(ElementLabelMember(element.GetType(), memberName), element, memberName);
-        return label?.ToString() is { Length: > 0 } text
-            ? text
-            : throw new InvalidOperationException($"List element label member '{memberName}' returned no text.");
-    }
-
-    static MemberInfo ElementLabelMember(Type type, string memberName)
-    {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var members = type.GetMember(memberName, flags)
-            .Where(static member => member is PropertyInfo or FieldInfo).ToArray();
-        return members.Length == 1 ? members[0] : throw new MissingMemberException(type.FullName, memberName);
-    }
-
-    static object? ReadLabelMember(MemberInfo member, object element, string memberName) => member switch
-    {
-        PropertyInfo { GetMethod: not null } property when property.GetIndexParameters().Length == 0 =>
-            property.GetValue(element),
-        FieldInfo field => field.GetValue(element),
-        _ => throw new InvalidOperationException(
-            $"List element label member '{memberName}' must be a readable, non-indexed property or field.")
-    };
 
     /// <summary>The page to show, clamped to the pages that exist; one page holding everything without paging.</summary>
     internal static PageView Paging(int count, ListDrawerSettingsAttribute settings, IDictionary<string, int> pages,
@@ -121,7 +75,7 @@ static partial class FormGroups
     }
 
     static void HeaderActions(Gui gui, CollectionField collection, int count, PageView view,
-        ListDrawerSettingsAttribute settings, string id, FormRenderContext context)
+        ListDrawerSettingsAttribute settings, string id, FormRenderContext context, ListHooks hooks)
     {
         if (settings.ShowItemCount)
         {
@@ -131,6 +85,8 @@ static partial class FormGroups
         {
             PageControls(gui, view, id, context.Pages);
         }
+
+        hooks.Title(gui);
 
         // A new entry lands at the end, so follow it to the last page.
         if (!settings.HideAddButton && collection.CanResize
@@ -154,7 +110,9 @@ static partial class FormGroups
         var style = new FormStyle(gui);
         gui.CurrentNodeScope.Set(ControlStyles.Value<ControlFontSize, float>(style.FontSize));
         gui.Dropdown([.. options.Select(static option => (Content)option.Label)], ref picked, "Add...",
-            enabled: options.Count > 0, id: $"{id}/add").Height(style.RowHeight);
+            enabled: options.Count > 0, id: $"{id}/add",
+            popup: ValueDropdownDrawer.Popup(gui, collection.Field, $"{id}/add", context, options.Count))
+            .Height(style.RowHeight);
         return gui.Pass == Pass.Pass1Build && picked >= 0 && picked < options.Count
             && collection.AddValue(options[picked].Value);
     }
@@ -187,11 +145,38 @@ static partial class FormGroups
     /// <returns>True when the entry was removed, which shifts every later entry, so the rest of this frame's
     /// rows no longer address what they were built for.</returns>
     static bool DrawEntry(Gui gui, CollectionField collection, FormField entry, int index, string id,
-        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings)
+        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings,
+        ListHooks hooks)
+    {
+        if (!hooks.WrapsElements)
+        {
+            return DrawEntryRow(gui, collection, entry, index, id, context, draggable, hideLabel, settings, hooks);
+        }
+
+        using (gui.Node(-1, -1, $"{id}/entry{index}/block").ExpandWidth().Direction(Axis.Vertical).Enter())
+        {
+            hooks.Begin(gui, index);
+            var removed = DrawEntryRow(gui, collection, entry, index, id, context, draggable, hideLabel, settings,
+                hooks);
+            hooks.End(gui, index);
+            return removed;
+        }
+    }
+
+    static bool DrawEntryRow(Gui gui, CollectionField collection, FormField entry, int index, string id,
+        FormRenderContext context, bool draggable, bool hideLabel, ListDrawerSettingsAttribute settings,
+        ListHooks hooks)
     {
         var entryId = $"{id}/entry{index}";
         using (gui.Node(-1, -1, entryId).ExpandWidth().Direction(Axis.Horizontal).Gap(4f).Enter())
         {
+            if (hooks.TintsElements
+                && context.Presented($"{entryId}/tint", gui.Pass, () => hooks.ElementColor(gui, index)) is { } tint
+                && gui.Pass == Pass.Pass2Render)
+            {
+                gui.DrawBackgroundRect(tint, new FormStyle(gui).CornerRadius);
+            }
+
             if (draggable)
             {
                 DragHandle(gui, new EntryDrag(id, index), $"{entryId}/handle");
@@ -257,53 +242,11 @@ static partial class FormGroups
         }
     }
 
-    /// <summary>
-    /// A nested object as a compartment: a bordered panel holding a fold heading and, when open, the object's own
-    /// members indented below it. Panels alternate their fill with nesting depth so boxes inside boxes stay
-    /// distinct. The form inherits the field's options, so null rules, failure reporting and read-only state carry
-    /// through; a struct is written back to its owner after each edit, since the form edits a boxed copy.
-    /// </summary>
-    internal static void DrawNested(Gui gui, FormField field, object target, string id, FormRenderContext context)
-    {
-        // Read from the parent: the box keeps its scope across both passes, so depth read inside would grow.
-        var style = new FormStyle(gui);
-        var depth = style.Depth;
-        var padding = style.CompartmentPadding;
-
-        using (gui.Node(-1, -1, $"{id}/box").ExpandWidth().Direction(Axis.Vertical).Gap(2f)
-                   .Padding(padding, padding, padding, padding).Enter())
-        {
-            DrawCompartment(gui, style, depth);
-            var isOpen = Heading(gui, FormRenderer.Summary(field, target), id, context.Collapsed,
-                context.Modified(field), actions: null);
-            if (!isOpen)
-            {
-                return;
-            }
-
-            var forms = field.Sources.Select(static source => (Source: source, Value: source.GetValue()))
-                .Where(static entry => entry.Value is not null)
-                .Select(
-                    entry =>
-                        FormBuilder.Build(entry.Value!, NestedOptions(entry.Source, entry.Value!,
-                            context.IsReadOnly(id, field, gui.Pass))).Sections[0])
-                .ToArray();
-            var fields = forms.Length != field.Sources.Count ? [] : SharedFields(forms);
-
-            using (gui.Node(-1, -1, $"{id}/body").ExpandWidth().Direction(Axis.Vertical)
-                       .Margin(0f, 0f, 0f, style.Indent).Enter())
-            {
-                gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
-                FormRenderer.DrawFields(gui, fields, id, context);
-            }
-        }
-    }
-
     /// <summary>The panel behind a compartment, slightly toward the text color, alternating with depth.</summary>
     internal static Color CompartmentFill(Color background, Color ink, int depth) =>
         GuiColorDrawer.Blend(background, ink, depth % 2 == 0 ? 0.04f : 0.08f);
 
-    static void DrawCompartment(Gui gui, FormStyle style, int depth)
+    internal static void DrawCompartment(Gui gui, FormStyle style, int depth)
     {
         if (gui.Pass != Pass.Pass2Render)
         {

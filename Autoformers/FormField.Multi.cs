@@ -14,6 +14,7 @@ public sealed partial class FormField
         _minimumFailure = source._minimumFailure;
         _maximum = source._maximum;
         _maximumFailure = source._maximumFailure;
+        _inheritedRange = source._inheritedRange;
         Label = label;
         Options = source.Options;
         CollectionMember = source.CollectionMember;
@@ -31,7 +32,11 @@ public sealed partial class FormField
     public static FormField Combine(IEnumerable<FormField> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        var all = fields.SelectMany(field => field.Sources).ToArray();
+        // A static member is one value shared by every owner, so it is drawn and written once.
+        var all = fields.SelectMany(field => field.Sources)
+            .DistinctBy<FormField, object>(static field => field.Metadata is { IsStatic: true } metadata
+                ? metadata.Member : field)
+            .ToArray();
         if (all.Length == 0)
         {
             throw new ArgumentException("At least one field is required.", nameof(fields));

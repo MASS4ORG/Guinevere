@@ -5,7 +5,9 @@ public sealed partial class FormField
 {
     Func<IReadOnlyList<FormValueOption>>? _valueOptions;
     ElementDropdown? _elementDropdown;
-    readonly Func<object, IEnumerable<Type>>? _typeProvider;
+    ValueDropdownAttribute? _dropdownSettings;
+    Func<object, IEnumerable<Type>>? _typeProvider;
+    TypeFilterAttribute? _inheritedTypeFilter;
 
     /// <summary>
     /// A dropdown on a list: each element picks from the provider's element options, and the list's policy decides
@@ -15,8 +17,9 @@ public sealed partial class FormField
     /// <param name="IsUnique">Whether a pick may not duplicate another element.</param>
     /// <param name="ExcludeExisting">Whether options held by other elements are hidden from an element.</param>
     /// <param name="DrawElements">Whether each element draws its own dropdown; false leaves the add control to pick.</param>
+    /// <param name="Settings">The attribute whose popup and copy settings each element and the add control follow.</param>
     internal sealed record ElementDropdown(Func<IReadOnlyList<FormValueOption>> ReadOptions, bool IsUnique,
-        bool ExcludeExisting, bool DrawElements);
+        bool ExcludeExisting, bool DrawElements, ValueDropdownAttribute Settings);
 
     /// <summary>The element dropdown policy of a list field, or null when the field is not a list with one.</summary>
     internal ElementDropdown? ElementDropdownPolicy => _elementDropdown;
@@ -30,7 +33,8 @@ public sealed partial class FormField
 
         // A list shows its provider's values per element, so the provider is bound for the element type.
         var elementType = ListElementType(ValueType);
-        var bound = ValueDropdownResolver.TryBind(target.GetType(), elementType ?? ValueType, dropdown.ProviderName,
+        var providerName = dropdown.ProviderName.StartsWith('$') ? dropdown.ProviderName[1..] : dropdown.ProviderName;
+        var bound = ValueDropdownResolver.TryBind(target.GetType(), elementType ?? ValueType, providerName,
             out var provider, out var failure);
         if (!bound)
         {
@@ -38,8 +42,9 @@ public sealed partial class FormField
         }
 
         Func<IReadOnlyList<FormValueOption>> read = bound
-            ? () => ReadValueOptions(provider, target, options, Name, elementType ?? ValueType)
+            ? () => SortedOptions(ReadValueOptions(provider, target, options, Name, elementType ?? ValueType), dropdown)
             : static () => [];
+        _dropdownSettings = dropdown;
         if (elementType is null)
         {
             _valueOptions = read;
@@ -47,7 +52,55 @@ public sealed partial class FormField
         else
         {
             _elementDropdown = new ElementDropdown(read, dropdown.IsUniqueList, dropdown.ExcludeExistingValuesInList,
-                dropdown.DrawDropdownForListElements);
+                dropdown.DrawDropdownForListElements, dropdown);
+        }
+    }
+
+    /// <summary>The options by label, ordinal and ignoring case, when the attribute sorts; the sort is stable.</summary>
+    static IReadOnlyList<FormValueOption> SortedOptions(IReadOnlyList<FormValueOption> options,
+        ValueDropdownAttribute dropdown) => dropdown.SortDropdownItems
+        ? [.. options.OrderBy(static option => option.Label, StringComparer.OrdinalIgnoreCase)]
+        : options;
+
+    /// <summary>The attribute settings of this field's value dropdown, or null when it has none.</summary>
+    internal ValueDropdownAttribute? DropdownSettings =>
+        _dropdownSettings ?? _sources?.Select(static source => source.DropdownSettings).FirstOrDefault(
+            static settings => settings is not null);
+
+    /// <summary>The dropdown popup title with any <c>$member</c> reference read from the owner, or null for none.</summary>
+    internal string? DropdownTitle(string? title) =>
+        string.IsNullOrEmpty(title) ? null : PresentationMember.Text(this, title);
+
+    /// <summary>
+    /// Writes a picked option. A reference-type option is copied first when the dropdown copies values, once per owner
+    /// so no two owners share an instance; a copy that fails is reported and nothing is written.
+    /// </summary>
+    internal bool SetPicked(object? value)
+    {
+        if (DropdownSettings is not { CopyValues: true } || value is null || value is string || value.GetType().IsValueType)
+        {
+            return SetValue(value);
+        }
+
+        if (_sources is { } sources)
+        {
+            var written = true;
+            foreach (var source in sources)
+            {
+                written &= source.SetPicked(value);
+            }
+
+            return written;
+        }
+
+        try
+        {
+            return SetValue(ValueCloner.Clone(value));
+        }
+        catch (Exception exception)
+        {
+            Options.Report(FormFailureKind.Write, Target, Name, exception);
+            return false;
         }
     }
 
@@ -110,7 +163,11 @@ public sealed partial class FormField
     }
 
     /// <summary>Gives a list element the options its list allows it to pick.</summary>
-    internal void BindElementOptions(Func<IReadOnlyList<FormValueOption>> options) => _valueOptions = options;
+    internal void BindElementOptions(Func<IReadOnlyList<FormValueOption>> options, ValueDropdownAttribute settings)
+    {
+        _valueOptions = options;
+        _dropdownSettings = settings;
+    }
 
     /// <summary>Sets live typed options supplied by a strongly typed owner rule.</summary>
     /// <typeparam name="TOwner">The owner type.</typeparam>
@@ -190,24 +247,42 @@ public sealed partial class FormField
 
     internal bool AllowsInlineType(Type type)
     {
-        if (_metadata?.GetAttribute<InlineEditorAttribute>() is { Enabled: false })
+        if (InlineEditorFor(type) is { Enabled: false })
         {
             return false;
         }
 
-        var filter = _metadata?.GetAttribute<TypeFilterAttribute>();
+        var filter = TypeFilter;
         return filter is null || ReadAllowedTypes(filter).Any(allowed => allowed.IsAssignableFrom(type));
     }
 
+    /// <summary>The inline editor settings of this member, else those declared on the value's type.</summary>
+    internal InlineEditorAttribute? InlineEditorFor(Type valueType) =>
+        _metadata?.GetAttribute<InlineEditorAttribute>()
+        ?? valueType.GetCustomAttribute<InlineEditorAttribute>(true);
+
     /// <summary>Whether this field has a type filter that can offer runtime type choices.</summary>
-    internal bool HasTypeFilter => _metadata is { } metadata
-        && metadata.GetAttribute<TypeFilterAttribute>() is { } filter
+    internal bool HasTypeFilter => TypeFilter is { } filter
         && (filter.AllowedTypes.Count > 0 || filter.ProviderName is not null);
+
+    /// <summary>The type filter on this member, or on the list this element belongs to.</summary>
+    internal TypeFilterAttribute? TypeFilter => _metadata?.GetAttribute<TypeFilterAttribute>() ?? _inheritedTypeFilter;
+
+    /// <summary>Gives a list element the type filter of its list, so each element offers the type picker.</summary>
+    internal void InheritElementTypeFilter(FormField collection)
+    {
+        _inheritedTypeFilter = collection.TypeFilter;
+        _typeProvider = collection._typeProvider;
+    }
+
+    /// <summary>Whether a type picker offers a None entry: a writable, non-required field the form options let hold null.</summary>
+    internal bool AllowsNullType => !IsReadOnly && Attribute<RequiredAttribute>() is null
+        && Options.CanAssignNull(ValueType);
 
     /// <summary>Runtime types this field may create, limited to constructible types accepted by its declared type.</summary>
     internal IReadOnlyList<Type> SelectableTypes(Func<Type, bool>? canInline)
     {
-        if (_metadata?.GetAttribute<TypeFilterAttribute>() is not { } filter || IsReadOnly)
+        if (TypeFilter is not { } filter || IsReadOnly)
         {
             return [];
         }
@@ -254,9 +329,14 @@ public sealed partial class FormField
         return [.. perOwner[0].Distinct().Where(type => supported.All(types => types.Contains(type)))];
     }
 
-    /// <summary>Creates and assigns a new allowed runtime value through the normal field write path.</summary>
-    internal bool SelectType(Type type)
+    /// <summary>Creates and assigns a new allowed runtime value, or null for a null type, through the normal write path.</summary>
+    internal bool SelectType(Type? type)
     {
+        if (type is null)
+        {
+            return AllowsNullType && SetValue(null);
+        }
+
         if (!SelectableTypes(null).Contains(type))
         {
             return false;

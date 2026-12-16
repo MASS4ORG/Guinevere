@@ -9,6 +9,9 @@ namespace Autoformers;
 public sealed partial class CollectionField
 {
     readonly FormField _source;
+
+    /// <summary>The form field this collection edits.</summary>
+    internal FormField Field => _source;
     // Replaced, not mutated, when an array resizes through its owner.
     IList? _list;
     IList CurrentList => _list!;
@@ -140,7 +143,7 @@ public sealed partial class CollectionField
                         var oldValue = map.Contains(key!) ? map[key!] : null;
                         if (Equals(oldValue, value)) { return false; }
                         return Mutate($"{_source.Name}[{key}]", () => map[key!] = value,
-                            new CollectionChange(CollectionChangeKind.ItemEdit, -1, -1, key, oldValue, value));
+                            new CollectionChange(CollectionChangeKind.SetKey, -1, -1, key, oldValue, value));
                     },
                     _ => _source.Touch(), IsReadOnly) { Options = _source.Options };
                 entry.StageWriter = value => _source.StageCollectionEntry(entry, true, key, value);
@@ -184,197 +187,17 @@ public sealed partial class CollectionField
                 Refusal = value => ElementRefusal(CurrentList, index, value),
             };
             entry.StageWriter = value => _source.StageCollectionEntry(entry, false, index, value);
+            entry.InheritElementBounds(_source);
+            entry.InheritElementTypeFilter(_source);
             entry.CollectionPathAttribute = (Attribute?)_source.Attribute<FilePathAttribute>()
                 ?? _source.Attribute<FolderPathAttribute>();
             entry.BindPathValidation(_source.Attribute<FilePathAttribute>(), _source.Attribute<FolderPathAttribute>());
             if (_source.ElementDropdownPolicy is { DrawElements: true } dropdown)
             {
-                entry.BindElementOptions(() => _source.ElementOptions(index, CurrentList, dropdown));
+                entry.BindElementOptions(() => _source.ElementOptions(index, CurrentList, dropdown), dropdown.Settings);
             }
             return entry;
         })];
-    }
-
-    /// <summary>Appends a default entry, inventing a key when the collection is a dictionary.</summary>
-    /// <returns>True when an entry was added.</returns>
-    public bool Add()
-    {
-        if (!CanResize || IsLiveReadOnly)
-        {
-            return false;
-        }
-
-        if (ReplacesArrays)
-        {
-            return PlanAll(Owners, static owner => owner.PlanArrayAdd()) is { } adds && ApplyArrayEdits(adds);
-        }
-
-        if (_collections is not null)
-        {
-            // Each owner's new entry is chosen once, before any owner is written, so a refused add leaves all owners as they were.
-            var writes = new List<Func<bool>>(_collections.Count);
-            foreach (var collection in _collections)
-            {
-                if (!collection.TryPlanAdd(out var write))
-                {
-                    return false;
-                }
-                writes.Add(write);
-            }
-            return ApplyAll(writes, static write => write());
-        }
-
-        return TryPlanAdd(out var single) && single();
-    }
-
-    /// <summary>
-    /// Whether the add control picks the new element from the options instead of appending a default. A custom add
-    /// function supplies the element itself, so it takes precedence over a picker.
-    /// </summary>
-    public bool AddsByDropdown => _collections is null
-        ? _source.ElementDropdownPolicy is { DrawElements: false } && _source.CustomAddPolicy is null
-        : _collections[0].AddsByDropdown;
-
-    /// <summary>
-    /// The options the add-by-dropdown control offers now. A shared list offers only the options every owner offers.
-    /// </summary>
-    /// <returns>The options, or none when the list does not add by dropdown.</returns>
-    internal IReadOnlyList<FormValueOption> AddOptions()
-    {
-        if (_collections is { } shared)
-        {
-            var perOwner = shared.Select(static collection => collection.AddOptions()).ToArray();
-            return [.. perOwner[0].Where(option => perOwner.All(
-                options => options.Any(candidate => Equals(candidate.Value, option.Value))))];
-        }
-
-        return _source.ElementDropdownPolicy is { DrawElements: false } policy && _list is not null
-            ? _source.AddOptions(_list, policy)
-            : [];
-    }
-
-    /// <summary>
-    /// Appends a value picked from <see cref="AddOptions"/>. A unique or exclude-existing list refuses a value an
-    /// element already holds; a shared list checks every owner before writing any.
-    /// </summary>
-    /// <param name="value">The value to append.</param>
-    /// <returns>True when the value was appended to every owner.</returns>
-    public bool AddValue(object? value)
-    {
-        if (!CanResize || IsLiveReadOnly)
-        {
-            return false;
-        }
-
-        var owners = _collections ?? [this];
-        if (owners.Select(owner => owner.AddRefusal(value)).FirstOrDefault(static reason => reason is not null)
-            is { } refusal)
-        {
-            _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name,
-                new InvalidOperationException(refusal));
-            return false;
-        }
-
-        if (ReplacesArrays)
-        {
-            return PlanAll(owners, owner => owner.PlanArrayAppend(value)) is { } appends && ApplyArrayEdits(appends);
-        }
-
-        return ApplyAll(owners, owner => owner.AppendValue(value));
-    }
-
-    /// <summary>Why this list refuses to append <paramref name="value"/> as a new element, or null when it may.</summary>
-    string? AddRefusal(object? value) =>
-        _source.ElementDropdownPolicy is { } policy && (policy.IsUnique || policy.ExcludeExisting)
-        && FormField.HeldByOther(_list!, -1, value)
-            ? $"Value '{value}' is already in the list."
-            : null;
-
-    /// <summary>Appends a value to this single list, notifying the owner.</summary>
-    bool AppendValue(object? value) =>
-        Mutate(_source.Name, () => _list!.Add(value),
-            new CollectionChange(CollectionChangeKind.Add, -1, _list!.Count, null, null, value));
-
-    /// <summary>Chooses the entry an add would append without writing it; the returned write appends that chosen entry.</summary>
-    bool TryPlanAdd(out Func<bool> write)
-    {
-        write = static () => false;
-        if (_dictionary is { } map)
-        {
-            if (InventKey() is not { } key || !TryDefault(out var newValue))
-            {
-                return false;
-            }
-            write = () => Mutate(_source.Name, () => map[key] = newValue,
-                new CollectionChange(CollectionChangeKind.Add, -1, -1, key, null, newValue));
-            return true;
-        }
-
-        if (!TryNewListValue(out var value))
-        {
-            return false;
-        }
-        write = () => Mutate(_source.Name, () => _list!.Add(value),
-            new CollectionChange(CollectionChangeKind.Add, -1, _list!.Count, null, null, value));
-        return true;
-    }
-
-    /// <summary>
-    /// The value a new list entry starts with. A unique list starts with its first option no entry holds, and
-    /// refuses the add when none is left; any other list starts from the element type's default.
-    /// </summary>
-    bool TryNewListValue(out object? value)
-    {
-        if (_source.CustomAddPolicy is { } custom)
-        {
-            value = null;
-            return custom.Create is { } create && TryCustomValue(custom.Name, create, out value);
-        }
-
-        if (_source.ElementDropdownPolicy is not { IsUnique: true } policy)
-        {
-            return TryDefault(out value);
-        }
-
-        foreach (var option in policy.ReadOptions())
-        {
-            if (!FormField.HeldByOther(_list!, -1, option.Value))
-            {
-                value = option.Value;
-                return true;
-            }
-        }
-
-        _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name,
-            new InvalidOperationException("No option is left that the unique list does not already hold."));
-        value = null;
-        return false;
-    }
-
-    /// <summary>
-    /// The element a custom add function returns. A throwing method is reported as a read failure; a returned value the
-    /// list refuses (a duplicate in a unique or exclude-existing list) is reported as a write failure.
-    /// </summary>
-    bool TryCustomValue(string member, Func<object, object?> create, out object? value)
-    {
-        try
-        {
-            value = create(_source.Target);
-        }
-        catch (Exception exception)
-        {
-            _source.Options.Report(FormFailureKind.Read, _source.Target, member, exception);
-            value = null;
-            return false;
-        }
-
-        if (AddRefusal(value) is not { } reason)
-        {
-            return true;
-        }
-
-        _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name, new InvalidOperationException(reason));
-        return false;
     }
 
     /// <summary>Why a list element may not take <paramref name="value"/>, or null when it may.</summary>
@@ -382,42 +205,6 @@ public sealed partial class CollectionField
         _source.ElementDropdownPolicy is { IsUnique: true } && FormField.HeldByOther(entries, index, value)
             ? $"Value '{value}' is already in the list."
             : null;
-
-    /// <summary>Removes the entry at <paramref name="index"/> in enumeration order.</summary>
-    /// <param name="index">Zero-based position among <see cref="Entries"/>.</param>
-    /// <returns>True when an entry was removed.</returns>
-    public bool RemoveAt(int index)
-    {
-        if (!CanResize || IsLiveReadOnly || index < 0 || index >= Count)
-        {
-            return false;
-        }
-
-        // Shared arrays hold the same index in every owner, so one index addresses each replacement.
-        if (ReplacesArrays)
-        {
-            return PlanAll(Owners, owner => owner.PlanArrayRemove(index)) is { } removals && ApplyArrayEdits(removals);
-        }
-
-        if (_collections is not null)
-        {
-            var entry = SharedEntries()[index];
-            return ApplyAll(_collections, collection => collection.RemoveAt(
-                collection.Entries().ToList().FindIndex(candidate => candidate.Name == entry.Name)));
-        }
-
-        if (_dictionary is not { } map)
-        {
-            var oldValue = _list![index];
-            return Mutate($"{_source.Name}[{index}]", () => _list.RemoveAt(index),
-                new CollectionChange(CollectionChangeKind.Remove, index, -1, null, oldValue, null));
-        }
-
-        var key = Keys()[index]!;
-        var removedValue = map[key];
-        return Mutate($"{_source.Name}[{key}]", () => map.Remove(key),
-            new CollectionChange(CollectionChangeKind.Remove, index, -1, key, removedValue, null));
-    }
 
     /// <summary>
     /// Moves the entry at <paramref name="from"/> so it ends up at <paramref name="to"/>, shifting the entries
@@ -482,7 +269,8 @@ public sealed partial class CollectionField
             return false;
         }
 
-        if (context?.Kind is CollectionChangeKind.Add or CollectionChangeKind.Remove or CollectionChangeKind.Move)
+        if (context?.Kind is CollectionChangeKind.Add or CollectionChangeKind.RemoveIndex
+            or CollectionChangeKind.RemoveKey or CollectionChangeKind.Move)
         {
             _source.ClearStagedCollectionEntries();
         }
@@ -557,38 +345,4 @@ public sealed partial class CollectionField
             .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
             ?.GetGenericArguments()[index]
         ?? typeof(object);
-
-    /// <summary>
-    /// A new entry's starting value. Reference types other than string start empty rather than
-    /// constructed: a form cannot know which constructor the owning type meant.
-    /// </summary>
-    static object? Default(Type type)
-    {
-        if (type == typeof(string))
-        {
-            return string.Empty;
-        }
-
-        if (!type.IsValueType)
-        {
-            return type.GetConstructor(Type.EmptyTypes) is null ? null : Activator.CreateInstance(type);
-        }
-
-        return Activator.CreateInstance(type);
-    }
-
-    bool TryDefault(out object? value)
-    {
-        try
-        {
-            value = Default(ElementType);
-            return true;
-        }
-        catch (Exception exception)
-        {
-            _source.Options.Report(FormFailureKind.Write, _source.Target, _source.Name, exception);
-            value = null;
-            return false;
-        }
-    }
 }

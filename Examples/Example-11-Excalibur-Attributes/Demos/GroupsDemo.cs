@@ -30,4 +30,36 @@ public sealed class GroupsDemo
     /// <summary>More settings inside the controls panel.</summary>
     [BoxGroup("Controls")]
     public bool InvertY { get; set; }
+
+    /// <summary>The first row member takes a quarter of the row.</summary>
+    [HorizontalGroup("Split", 0.25f)]
+    public int Narrow { get; set; }
+
+    /// <summary>The second row member is 150 pixels wide.</summary>
+    [HorizontalGroup("Split", 150)]
+    public int Fixed { get; set; }
+
+    /// <summary>The last row member shares the remaining space.</summary>
+    [HorizontalGroup("Split")]
+    public int Rest { get; set; }
+
+    /// <summary>A column of a row, drawn without a frame.</summary>
+    [HorizontalGroup("Columns", 0.5f), VerticalGroup("Columns/Left")]
+    public int LeftTop { get; set; }
+
+    /// <summary>The second member of the left column.</summary>
+    [VerticalGroup("Columns/Left")]
+    public int LeftBottom { get; set; }
+
+    /// <summary>The right column takes the remaining width.</summary>
+    [HorizontalGroup("Columns"), VerticalGroup("Columns/Right")]
+    public int Right { get; set; }
+
+    /// <summary>A title, subtitle and line without a frame; the members are indented.</summary>
+    [TitleGroup("Details", "Shown under the title", indent: true)]
+    public string Name { get; set; } = "Guinevere";
+
+    /// <summary>The second member of the title group.</summary>
+    [TitleGroup("Details")]
+    public int Level { get; set; } = 3;
 }

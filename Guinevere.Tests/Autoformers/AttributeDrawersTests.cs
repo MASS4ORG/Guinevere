@@ -42,16 +42,16 @@ public class AttributeDrawersTests
         Assert.Equal("", target.Present);
     }
 
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData("", true)]
-    [InlineData("a", false)]
-    [InlineData(0, false)]
-    public void IsMissingCoversNullEmptyTextAndEmptyCollections(object? value, bool missing)
+    [Fact]
+    public void RequiredCoversNullEmptyTextAndEmptyCollections()
     {
-        Assert.Equal(missing, RequiredDrawer.IsMissing(value));
-        Assert.True(RequiredDrawer.IsMissing(new List<int>()));
-        Assert.False(RequiredDrawer.IsMissing(new List<int> { 1 }));
+        var target = new Model { Name = "a", Tags = [], Present = null };
+
+        Assert.Empty(Field(target, nameof(Model.Name)).Validate());
+        Assert.Single(Field(target, nameof(Model.Tags)).Validate());
+        Assert.Single(Field(target, nameof(Model.Present)).Validate());
+        target.Tags.Add("x");
+        Assert.Empty(Field(target, nameof(Model.Tags)).Validate());
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public class AttributeDrawersTests
     {
         var target = new Model();
 
-        Assert.Equal("Name is required", RequiredDrawer.Message(Field(target, nameof(Model.Name)), new RequiredAttribute()));
-        Assert.Equal("Pick tags", RequiredDrawer.Message(Field(target, nameof(Model.Tags)), new RequiredAttribute("Pick tags")));
+        Assert.Equal("Name is required", Assert.Single(Field(target, nameof(Model.Name)).Validate()).Message);
+        Assert.Equal("Pick tags", Assert.Single(Field(target, nameof(Model.Tags)).Validate()).Message);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public class AttributeDrawersTests
         [TextArea] public string Notes { get; set; } = "";
         [TextArea()] public string Long { get; set; } = "";
         [Decorator("Helper text")] public int Decorated { get; set; }
-        [Indent(18f), Decorator("Nested helper text")] public int Indented { get; set; }
+        [Indent(2), Decorator("Nested helper text")] public int Indented { get; set; }
         public Inner Inner { get; set; } = new();
     }
 

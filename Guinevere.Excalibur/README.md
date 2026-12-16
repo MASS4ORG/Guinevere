@@ -48,7 +48,7 @@ public partial class App
 |-------|------|---------|
 | Actions | `Button`, `ImageButton`, `ButtonGroup` | Pointer and keyboard-activated buttons with focus feedback, and attached groups that act, select one or select many. |
 | Selection | `Checkbox`, `Toggle`, `RadioButton`, `RadioGroup`, `Dropdown`, `MultiDropdown`, `EnumDropdown` | Boolean, exclusive, list and flag selection, with searchable multi-selection and enum presentations. |
-| Text and values | `TextInput`, `PasswordInput`, `TextArea`, `NumberField`, `Slider`, `ObjectField` | Text editing, scrub editing, numeric ranges, and compact object fields. |
+| Text and values | `TextInput`, `PasswordInput`, `TextArea`, `NumberField`, `Slider`, `RangeSlider`, `ObjectField` | Text editing, scrub editing, numeric ranges, and compact object fields. |
 | Display | `Image`, `ProgressBar`, `WrappedText`, `Toast`, `Toasts`, `ClearToasts` | Images, progress, wrapping, and transient notifications. |
 | Navigation | `Tabs`, `TabBar`, `TabStrip`, `PillTabs`, `VerticalTabs`, `Breadcrumb`, `TreeView`, `FileBrowser` | Tabs, trails, virtualised trees, and an embeddable filesystem picker. Tabs are closable only with `closable: true`. |
 | Data | `Table` | A virtualised table over a counted, indexed data source, with a sticky header, custom cell renderers and empty and loading states. |
@@ -158,6 +158,7 @@ Token names are the palette's property names in kebab case (`SurfaceHover` → `
 | `MultiDropdown` | `dropdown`, children `chip`, `listbox`, `option`, `indicator` | caller classes and `id` | button `:open`, `:disabled`; chip `:hover`; option `:selected`, `:highlighted`; indicator `:checked`, `:mixed` | as `Dropdown`, plus chip background/radius/color and indicator border/radius |
 | `EnumDropdown` | `dropdown`; `button.segment` with `EnumPresentation.ToggleButtons` | `segment` (toggle buttons) plus caller classes | segment `:checked` | as `Dropdown`/`Button` |
 | `Slider` | `slider`, drawn children `track`, `fill`, `thumb` | caller classes and `id` on `slider` | `:hover`, `:active`, `:focus`, `:disabled`; `thumb:focus` | root box/text properties, `gap`, `flex-direction`, `align-items`; track `height`; thumb `width`, `height`, `max-width`, `max-height`; each part's background, border, radius, outline, shadow and opacity |
+| `RangeSlider` | `slider.range`, drawn children `track`, `fill` (between the thumbs), `thumb` | caller classes and `id` on `slider` | as `Slider`; `thumb:focus` marks the last-used thumb | as `Slider` |
 | `ProgressBar` | `progress`, drawn child `fill` | caller classes and `id` on `progress` | `:indeterminate` when the fraction is null | root `width`, `height`, `padding` and box properties; fill background, border, radius, outline, shadow and opacity |
 | `Splitter` | `splitter` | caller classes and `id` | `:horizontal`, `:vertical`, `:hover`, `:active` while captured | axis size, background, border, radius, outline, shadow, opacity and cursor |
 | `Tabs`/`PillTabs`/`VerticalTabs` | `tabs`, `tabbar`, `tab`, `tabpanel`, `tab-close`, `tab-nav` | `plain`, `pill`, `vertical` plus caller classes | tab `:hover`, `:selected`, `:focus`, `:disabled`; `tab-nav` `:hover`, `:disabled`; `tab-close` `:hover` | tabbar background/border/radius; tab color/background/radius/outline; tabpanel background/border/radius; close radius/color; nav color |
@@ -256,7 +257,9 @@ gui.Slider(ref _opacity, min: 0, max: 1, step: 0.05f, showValue: true);
 ```
 
 `NumberField` supports click-to-edit and drag scrubbing. `Slider` supports clicking, dragging beyond
-its track, and arrow-key adjustments while focused.
+its track, and arrow-key adjustments while focused. `RangeSlider(ref low, ref high, min, max)` is the
+two-thumb version: a press grabs the nearest thumb, the thumbs never cross, and the arrows, Home and End move
+the last-used thumb (`Home` the low one to `min`, `End` the high one to `max`).
 
 ## Overlays and dialogs
 

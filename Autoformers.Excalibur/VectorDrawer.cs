@@ -1,6 +1,9 @@
 namespace Autoformers;
 
-/// <summary>Vector2, Vector3 and Vector4 as one row of per-axis scrub fields.</summary>
+/// <summary>
+/// Vector2, Vector3 and Vector4 as one row of per-axis scrub fields, or a dual-thumb slider for a
+/// <c>[MinMaxSlider]</c> Vector2. A <c>[Delayed]</c> vector writes an axis only when typed text is committed.
+/// </summary>
 sealed class VectorDrawer : IPropertyDrawer
 {
     internal static readonly VectorDrawer Instance = new();
@@ -19,6 +22,7 @@ sealed class VectorDrawer : IPropertyDrawer
             return true;
         }
         var parts = Split(field.GetValue());
+        var delayed = field.Attribute<DelayedAttribute>() is not null;
         for (var i = 0; i < parts.Length; i++)
         {
             var axis = i;
@@ -28,7 +32,8 @@ sealed class VectorDrawer : IPropertyDrawer
                 own[axis] = updated;
                 return Compose(Array.ConvertAll(own, p => (float)p));
             });
-            if (FormControls.AxisField(gui, i, parts[i], $"{id}/a{i}", out var next, part.HasMixedValue))
+            if (FormControls.AxisField(gui, i, parts[i], $"{id}/a{i}", out var next, part.HasMixedValue,
+                    delayed))
             {
                 part.SetValue(next);
             }
@@ -41,18 +46,22 @@ sealed class VectorDrawer : IPropertyDrawer
         var value = field.GetValue() is Vector2 current ? current : default;
         var lower = Math.Clamp(value.X, (float)min, (float)max);
         var upper = Math.Clamp(value.Y, lower, (float)max);
-        var lowControl = gui.Slider(ref lower, (float)min, upper, id: $"{id}/minimum").Width(Size.Expand());
-        var highControl = gui.Slider(ref upper, lower, (float)max, id: $"{id}/maximum").Width(Size.Expand());
-        if (gui.Pass == Pass.Pass2Render && (lowControl.Changed || highControl.Changed))
+        var (shownLow, shownHigh) = (lower, upper);
+        gui.RangeSlider(ref lower, ref upper, (float)min, (float)max, id: $"{id}/range")
+            .Width(Size.Expand()).Height(new FormStyle(gui).RowHeight);
+        var lowChanged = !lower.Equals(shownLow);
+        var highChanged = !upper.Equals(shownHigh);
+        if (gui.Pass == Pass.Pass2Render && (lowChanged || highChanged))
         {
-            WriteRange(field, lower, upper, lowControl.Changed, highControl.Changed, (float)min, (float)max);
+            WriteRange(field, lower, upper, lowChanged, highChanged, (float)min, (float)max);
         }
         if (slider.ShowFields)
         {
-            var lowChanged = FormControls.NumberEditor(gui, lower, $"{id}/minimum-field", false, min, upper,
-                out var lowEdit, field.HasMixedValue);
-            var highChanged = FormControls.NumberEditor(gui, upper, $"{id}/maximum-field", false, lower, max,
-                out var highEdit, field.HasMixedValue);
+            var width = new FormStyle(gui).FontSize * 6f;
+            lowChanged = FormControls.NumberEditor(gui, lower, $"{id}/minimum-field", false, min, upper,
+                out var lowEdit, field.HasMixedValue, width: width);
+            highChanged = FormControls.NumberEditor(gui, upper, $"{id}/maximum-field", false, lower, max,
+                out var highEdit, field.HasMixedValue, width: width);
             if (gui.Pass == Pass.Pass2Render && (lowChanged || highChanged))
             {
                 WriteRange(field, (float)lowEdit, (float)highEdit, lowChanged, highChanged, (float)min, (float)max);

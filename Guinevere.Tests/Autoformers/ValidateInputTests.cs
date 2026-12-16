@@ -196,7 +196,7 @@ public sealed class ValidateInputTests
     }
 
     [Theory]
-    [InlineData(ValidationSeverity.Information, "text")]
+    [InlineData(ValidationSeverity.Information, "info")]
     [InlineData(ValidationSeverity.Warning, "warning")]
     [InlineData(ValidationSeverity.Error, "negative")]
     public void ValidationSeveritySelectsItsPresentationToken(ValidationSeverity severity, string token)

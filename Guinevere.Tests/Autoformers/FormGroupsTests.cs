@@ -143,13 +143,14 @@ public partial class FormGroupsTests
         var layout = FormBuilder.Build(new NamedGroupArguments()).Sections[0].Layout;
         var box = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Box).Group!;
         var row = Assert.Single(layout, static item => item.Group?.Kind == FormGroupKind.Horizontal).Group!;
+        var cell = Assert.Single(row.Items).Cell;
 
         Assert.False(box.Style.ShowLabel);
         Assert.True(box.Style.CenterLabel);
         Assert.Equal("Shown", box.Style.Title);
         Assert.Equal("Heading", row.Style.Title);
         Assert.Equal(6f, row.Style.Gap);
-        Assert.Equal(10f, row.Style.MarginLeft);
-        Assert.Equal(0.5f, row.Style.Width);
+        Assert.Equal(10f, cell.MarginLeft);
+        Assert.Equal(0.5f, cell.Width);
     }
 }

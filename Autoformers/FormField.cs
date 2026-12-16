@@ -8,10 +8,10 @@ namespace Autoformers;
 public sealed partial class FormField
 {
     readonly MemberMetadata? _metadata;
-    readonly MinValueAttribute? _minimum;
-    readonly Exception? _minimumFailure;
-    readonly MaxValueAttribute? _maximum;
-    readonly Exception? _maximumFailure;
+    MinValueAttribute? _minimum;
+    Exception? _minimumFailure;
+    MaxValueAttribute? _maximum;
+    Exception? _maximumFailure;
     readonly RequiredAttribute? _required;
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
@@ -22,7 +22,7 @@ public sealed partial class FormField
     readonly bool _forcedReadOnly;
     Func<object, bool>? _visibilityCondition;
     Func<object, bool>? _enabledCondition;
-    List<(Func<object, object?, bool> IsValid, string Message, string Name, ValidationSeverity Severity)>? _validators;
+    List<FieldValidator>? _validators;
     List<string>? _validatorFailures;
     object? _pendingValue;
     bool _hasPendingValue;
@@ -40,22 +40,8 @@ public sealed partial class FormField
         Label = metadata.Label;
         ValueType = metadata.ValueType;
         BindInlineButtons(metadata, target, options);
-        _minimum = metadata.GetAttribute<MinValueAttribute>();
-        _minimumFailure = _minimum is null ? null : NumericMinimum.Incompatibility(ValueType, _minimum,
-            metadata.GetAttribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null);
-        _maximum = metadata.GetAttribute<MaxValueAttribute>();
         _required = metadata.GetAttribute<RequiredAttribute>();
-        _maximumFailure = _maximum is null ? null : NumericMinimum.MaximumIncompatibility(ValueType, _maximum,
-            metadata.GetAttribute<RangeAttribute>() is { } maximumRange ? (maximumRange.Min, maximumRange.Max) : null);
-        _maximumFailure ??= BoundsOrderFailure(_minimum, _maximum);
-        if (_minimumFailure is { } minimumFailure)
-        {
-            options.Report(FormFailureKind.Validation, target, Name, minimumFailure);
-        }
-        if (_maximumFailure is { } maximumFailure)
-        {
-            options.Report(FormFailureKind.Validation, target, Name, maximumFailure);
-        }
+        BindBounds(metadata, target, options);
 
         _read = () =>
         {
@@ -86,8 +72,9 @@ public sealed partial class FormField
 
     static Func<object, IEnumerable<Type>>? BindTypeProvider(MemberMetadata metadata, object target, FormOptions options)
     {
-        if (metadata.GetAttribute<TypeFilterAttribute>()?.ProviderName is { } typeProviderName)
+        if (metadata.GetAttribute<TypeFilterAttribute>()?.ProviderName is { } rawProviderName)
         {
+            var typeProviderName = rawProviderName.StartsWith('$') ? rawProviderName[1..] : rawProviderName;
             if (TypeFilterResolver.TryBind(target.GetType(), typeProviderName, out var provider,
                     out var providerFailure))
             {
@@ -113,8 +100,6 @@ public sealed partial class FormField
         _write = write;
         _mutationNotifier = mutationNotifier;
         _forcedReadOnly = isReadOnly;
-        _minimum = null;
-        _minimumFailure = null;
 
         Target = target;
         Name = name;
@@ -175,22 +160,22 @@ public sealed partial class FormField
     /// Reports that the value behind this field was changed in place, for types edited through their
     /// own properties rather than by assignment — a transform, say.
     /// </summary>
-    public void Touch() => _mutationNotifier?.Invoke(Target);
+    public void Touch()
+    {
+        NotifyChildChanged();
+        _mutationNotifier?.Invoke(Target);
+    }
 
     internal void NotifyCollectionChanged(CollectionChange change) => _collectionChanged?.Invoke(Target, change);
 
     internal void NotifyCollectionChanging(CollectionChange change) => _collectionChanging?.Invoke(Target, change);
 
-    /// <summary>The inclusive bounds from <c>[Range]</c>, or null when the value is unbounded.</summary>
+    /// <summary>
+    /// The inclusive bounds declared by <c>[Range]</c>, or null when the value is unbounded. A limit that names a
+    /// member is the type's extreme here, because that member is read live when the field is drawn and written.
+    /// </summary>
     public (float Min, float Max)? Range =>
-        Attribute<RangeAttribute>() is { } range ? (range.Min, range.Max) : null;
-
-    /// <summary>The inclusive minimum from <c>[MinValue]</c>, or null when no minimum is configured.</summary>
-    public double? Minimum => _minimum?.Minimum;
-
-    /// <summary>The inclusive maximum from <c>[MaxValue]</c>, or null when no maximum is configured.</summary>
-    [PublicAPI]
-    public double? Maximum => _maximum?.Maximum;
+        (Attribute<RangeAttribute>() ?? _inheritedRange) is { } range ? (range.Min, range.Max) : null;
 
     /// <summary>Looks up an attribute on the member, for drawers that honour ranges, tooltips and such.</summary>
     /// <typeparam name="TAttribute">The attribute to find.</typeparam>
