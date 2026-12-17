@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.6.0] - 2026-12-17
+
 - Added: Autoformers.Analyzer member-reference diagnostics #179
 - Added: explicit form validation and commit policies #183
 - Added: typed value dropdowns, custom list insertion and inline editor policies #181
@@ -315,7 +317,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.4.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.6.0...HEAD
+[7.6.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.5.0...v7.6.0
 [7.4.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.1...v7.4.0
 [7.3.1]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...v7.3.1
 [7.3.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.2.0...v7.3.0
