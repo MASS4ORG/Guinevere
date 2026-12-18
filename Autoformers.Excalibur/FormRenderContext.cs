@@ -40,8 +40,15 @@ public sealed partial class FormRenderContext
     /// <summary>Whether a field differs from its source, drawn as a bold label and an accent margin bar.</summary>
     public Func<FormField, bool>? IsModified { get; init; }
 
-    /// <summary>Translates enum labels; null shows them as declared.</summary>
+    /// <summary>Translates enum and button labels; null shows them as declared.</summary>
     public Func<string, string>? Translate { get; init; }
+
+    /// <summary>
+    /// Wraps each field a form layout draws, receiving the field, its id and the action that draws it, so a host can
+    /// add marks or menus around a row. Null draws the field alone.
+    /// </summary>
+    [PublicAPI]
+    public Action<Gui, FormField, string, Action>? FieldDecorator { get; init; }
 
     internal bool Modified(FormField field) => IsModified?.Invoke(field) == true;
 

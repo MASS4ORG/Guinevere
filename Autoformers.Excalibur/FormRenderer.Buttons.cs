@@ -20,7 +20,7 @@ public static partial class FormRenderer
     static void DrawButtonBody(Gui gui, Button button, string buttonId, FormRenderContext context)
     {
         var enabled = context.ButtonEnabled(buttonId, button, gui.Pass);
-        var label = context.Presented($"{buttonId}/label", gui.Pass, () => ButtonLabel(button));
+        var label = context.Presented($"{buttonId}/label", gui.Pass, () => ButtonLabel(button, context.Translate));
         void Control() => DrawButtonControl(gui, button, label, buttonId, enabled, context);
         void Arguments()
         {
@@ -46,9 +46,9 @@ public static partial class FormRenderer
         DrawButtonResult(gui, button, buttonId, context);
     }
 
-    static string ButtonLabel(Button button) =>
+    static string ButtonLabel(Button button, Func<string, string>? translate) =>
         button.Label.StartsWith('$') && button.Owner is { } owner ? PresentationMember.Text(owner, button.Label)
-            : button.Label;
+            : translate?.Invoke(button.Label) ?? button.Label;
 
     /// <summary>
     /// The parameters in a bordered box with the button below. A box has a fold heading with the label; a compact

@@ -46,6 +46,32 @@ public static partial class FormRenderer
         }
     }
 
+    /// <summary>
+    /// Draws a section's groups, fields and <c>[Button]</c> actions without its heading, for a host that draws its
+    /// own heading.
+    /// </summary>
+    /// <param name="gui">The GUI for this frame.</param>
+    /// <param name="section">The section to draw.</param>
+    /// <param name="id">Optional explicit id; automatic identity uses call site and occurrence.</param>
+    /// <param name="context">Drawers, fold state and host rules; keep one per panel.</param>
+    /// <param name="filePath">Call site supplied by the compiler.</param>
+    /// <param name="lineNumber">Call site supplied by the compiler.</param>
+    [PublicAPI]
+    public static void FormBody(this Gui gui, FormSection section, string? id = null, FormRenderContext? context = null,
+        [CallerFilePath] string filePath = "", [CallerLineNumber] int lineNumber = 0)
+    {
+        ArgumentNullException.ThrowIfNull(gui);
+        ArgumentNullException.ThrowIfNull(section);
+        context ??= FallbackFor(gui);
+        context.TrackPass(gui.Pass);
+        id ??= gui.AutomaticId(filePath, lineNumber);
+
+        using (gui.Node(-1, -1, id).ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
+        {
+            DrawLayout(gui, FormLayout.Build(section.BodyFields, section.Buttons), section.BodyFields, id, context);
+        }
+    }
+
     /// <summary>Draws one field as a labelled row, or as a group for collections and nested objects.</summary>
     /// <param name="gui">The GUI for this frame.</param>
     /// <param name="field">The value to edit.</param>
@@ -143,8 +169,15 @@ public static partial class FormRenderer
         {
             if (item.Field is { } field)
             {
-                var index = IndexOf(identityFields, field);
-                gui.FormField(field, $"{id}/f{index}", context);
+                var fieldId = $"{id}/f{IndexOf(identityFields, field)}";
+                if (context.FieldDecorator is { } decorate)
+                {
+                    decorate(gui, field, fieldId, () => gui.FormField(field, fieldId, context));
+                }
+                else
+                {
+                    gui.FormField(field, fieldId, context);
+                }
             }
             else if (item.Button is { } button)
             {
