@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-12-18
+
 - Added: form sections
 
 ## [7.6.0] - 2026-12-17
@@ -319,7 +321,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.6.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.7.0...HEAD
+[7.7.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.6.0...v7.7.0
 [7.6.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.5.0...v7.6.0
 [7.4.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.1...v7.4.0
 [7.3.1]: https://github.com/MASS4ORG/Guinevere/compare/v7.3.0...v7.3.1
