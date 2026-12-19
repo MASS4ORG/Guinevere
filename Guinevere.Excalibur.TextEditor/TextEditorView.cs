@@ -23,6 +23,8 @@ sealed partial class TextEditorView
     float _size;
     int _tokenBudget = TokenBudget;
     int _layoutsVersion = -1;
+    int _overlayVersion = -1;
+    Rect _completionBounds;
 
     internal TextEditorView(Gui gui, TextEditorState state, TextEditorOptions options, LayoutNode node)
     {
@@ -79,6 +81,7 @@ sealed partial class TextEditorView
         {
             _gui.ClipContent();
             HandleInput();
+            ReportVisibleLines();
             _state.Update(_gui.Clock.Elapsed);
             if (_state.IsWaitingForProviders)
             {
@@ -129,10 +132,11 @@ sealed partial class TextEditorView
     /// </summary>
     internal EditorLineLayout LineLayout(int line)
     {
-        if (_layoutsVersion != _state.Document.Version)
+        if (_layoutsVersion != _state.Document.Version || _overlayVersion != _state.OverlayVersion)
         {
             _lineLayouts.Clear();
             _layoutsVersion = _state.Document.Version;
+            _overlayVersion = _state.OverlayVersion;
         }
 
         if (_lineLayouts.TryGetValue(line, out var cached))
@@ -161,12 +165,15 @@ sealed partial class TextEditorView
     EditorLineLayout StyledLine(int line)
     {
         var text = Buffer.Line(line);
-        var rich = new RichText(text);
-        StyleLine(rich, text, line);
-        return new EditorLineLayout(Layout(rich));
+        var hints = HintsOfLine(line, text.Length);
+        var rich = new RichText(hints is null ? text : hints.Insert(text));
+        StyleLine(rich, text, line, hints);
+        StyleSemanticTokens(rich, line, text.Length, hints);
+        StyleHints(rich, hints);
+        return new EditorLineLayout(Layout(rich), hints);
     }
 
-    void StyleLine(RichText rich, string text, int line)
+    void StyleLine(RichText rich, string text, int line, InlineHintMap? hints)
     {
         _tokens.Clear();
         if (_state.Tokens.TryTokenize(Buffer, line, ref _tokenBudget, _tokens))
@@ -176,13 +183,24 @@ sealed partial class TextEditorView
                 if (token.Length > 0 && token.Start + token.Length <= text.Length
                     && _colors.StyleOf(token.Kind) is { } style)
                 {
-                    rich.Style(token.Start, token.Length, style);
+                    StyleRange(rich, hints, token.Start, token.Length, style);
                 }
             }
         }
         else
         {
             _gui.RequestFrame();
+        }
+    }
+
+    /// <summary>Styles a range of source columns, which spans any hint label inside it.</summary>
+    static void StyleRange(RichText rich, InlineHintMap? hints, int start, int length, TextSpanStyle style)
+    {
+        var from = hints?.ToLayout(start, true) ?? start;
+        var to = hints?.ToLayout(start + length, false) ?? start + length;
+        if (to > from)
+        {
+            rich.Style(from, to - from, style);
         }
     }
 
@@ -233,17 +251,7 @@ sealed partial class TextEditorView
             _state.RevealCaret = false;
             var caret = _state.Document.Primary.Caret;
             _state.Folds.Reveal(Buffer.LineOf(caret));
-            var row = _state.Folds.RowOfLine(Buffer.LineOf(caret));
-            var top = row * LineHeight;
-            if (top < _state.ScrollY)
-            {
-                _state.ScrollY = top;
-            }
-            else if (top + LineHeight > _state.ScrollY + Inner.H)
-            {
-                _state.ScrollY = top + LineHeight - Inner.H;
-            }
-
+            RevealRow(_state.Folds.RowOfLine(Buffer.LineOf(caret)) * LineHeight);
             if (CaretRect(caret) is { } rect)
             {
                 var x = rect.X - TextLeft + _state.ScrollX;
@@ -262,5 +270,35 @@ sealed partial class TextEditorView
 
         _state.ScrollY = Math.Clamp(_state.ScrollY, 0f, MaxScrollY);
         _state.ScrollX = Math.Clamp(_state.ScrollX, 0f, MaxScrollX);
+    }
+
+    /// <summary>Scrolls a row at <paramref name="top"/> into view, to the middle of the view when it was off screen and centering was asked for.</summary>
+    void RevealRow(float top)
+    {
+        var offscreen = top < _state.ScrollY || top + LineHeight > _state.ScrollY + Inner.H;
+        if (_state.CenterCaret && offscreen)
+        {
+            _state.ScrollY = Math.Clamp(top - (Inner.H - LineHeight) * 0.5f, 0f, MaxScrollY);
+        }
+        else if (top < _state.ScrollY)
+        {
+            _state.ScrollY = top;
+        }
+        else if (top + LineHeight > _state.ScrollY + Inner.H)
+        {
+            _state.ScrollY = top + LineHeight - Inner.H;
+        }
+
+        _state.CenterCaret = false;
+    }
+
+    /// <summary>Tells the state which lines are drawn, so it can ask for inlay hints of them.</summary>
+    void ReportVisibleLines()
+    {
+        var (first, count) = VisibleRows();
+        if (_state.Language.InlayHints is not null && count > 0)
+        {
+            _state.VisibleLines = (_state.Folds.LineOfRow(first), _state.Folds.LineOfRow(first + count - 1));
+        }
     }
 }

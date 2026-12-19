@@ -128,13 +128,24 @@ public static partial class EditorCommands
         document.SetSelections(selections, primaryIndex);
     }
 
-    /// <summary>Closes the completion list or find bar first; then drops extra carets, then the selection.</summary>
+    /// <summary>
+    /// Closes the completion list, the code action list, the signature help or the find bar first, one per press;
+    /// then drops extra carets, then the selection.
+    /// </summary>
     static void Cancel(TextEditorState state)
     {
         var document = state.Document;
         if (state.Completion is not null)
         {
             state.CloseCompletion();
+        }
+        else if (state.IsCodeActionMenuOpen)
+        {
+            state.CloseCodeActionMenu();
+        }
+        else if (state.SignatureHelp is not null)
+        {
+            state.CloseSignatureHelp();
         }
         else if (state.Find.IsOpen)
         {
@@ -243,7 +254,10 @@ public static partial class EditorCommands
         }
     }
 
-    /// <summary>Replaces the typed prefix with the highlighted completion and closes the list.</summary>
+    /// <summary>
+    /// Replaces the typed prefix, or the range the item names, with the highlighted completion and applies its
+    /// additional edits in the same undo step; then closes the list.
+    /// </summary>
     static void AcceptCompletion(TextEditorState state)
     {
         if (state.Completion is not { SelectedItem: { } item } session)
@@ -252,9 +266,22 @@ public static partial class EditorCommands
         }
 
         var caret = state.Document.Primary.Caret;
+        var start = item.ReplaceStart ?? session.ReplaceStart;
+        var end = item.ReplaceLength is { } length ? Math.Max(caret, start + length) : caret;
         var text = item.InsertText ?? item.Label;
         state.CloseCompletion();
-        state.Document.Apply([new TextEdit(session.ReplaceStart, caret - session.ReplaceStart, text)],
-            [TextSelection.At(session.ReplaceStart + text.Length)]);
+        var shift = item.AdditionalEdits?.Where(edit => edit.End <= start).Sum(static edit => edit.Delta) ?? 0;
+        List<TextEdit> edits = [new TextEdit(start, end - start, text), .. item.AdditionalEdits ?? []];
+        state.Document.Apply(edits, [TextSelection.At(start + shift + text.Length)]);
+    }
+
+    /// <summary>Accepts the highlighted completion when a typed character is one of its commit characters.</summary>
+    static void CommitCompletion(TextEditorState state, string text)
+    {
+        if (text.Length == 1 && state.Completion is { SelectedItem.CommitCharacters: { } commit }
+            && commit.Contains(text[0]))
+        {
+            AcceptCompletion(state);
+        }
     }
 }

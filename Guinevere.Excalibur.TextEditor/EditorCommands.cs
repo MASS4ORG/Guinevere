@@ -16,6 +16,7 @@ public static partial class EditorCommands
         RegisterSelection();
         RegisterClipboard();
         RegisterFind();
+        RegisterLanguage();
     }
 
     /// <summary>The names of every registered command.</summary>

@@ -32,7 +32,13 @@ public sealed class TextEditorColorsTests : IDisposable
         FindMatch: Argb(110, 234, 92, 0), BracketMatch: Argb(80, 120, 140, 160), Error: Argb(255, 241, 76, 76),
         Warning: Argb(255, 205, 173, 0), Information: Argb(255, 55, 148, 255), Hint: Argb(160, 160, 160, 160),
         Popup: Argb(255, 37, 37, 38), PopupBorder: Argb(255, 69, 69, 69), PopupSelection: Argb(255, 4, 57, 94),
-        Scrollbar: Argb(90, 121, 121, 121), Breakpoint: Argb(255, 229, 20, 0), Syntax: Styles(SyntaxTheme.Dark));
+        Scrollbar: Argb(90, 121, 121, 121), Breakpoint: Argb(255, 229, 20, 0),
+        BreakpointUnverified: Argb(255, 150, 150, 150), BreakpointConditional: Argb(255, 255, 160, 0),
+        BreakpointDisabled: Argb(255, 110, 118, 129), Execution: Argb(255, 255, 204, 0),
+        ExecutionLine: Argb(56, 255, 238, 0), Inlay: Argb(200, 140, 140, 140), InlayBackground: Argb(40, 128, 128, 128),
+        HighlightText: Argb(64, 120, 120, 140), HighlightRead: Argb(64, 55, 148, 255),
+        HighlightWrite: Argb(80, 234, 92, 0), CodeAction: Argb(255, 255, 204, 0), Link: Argb(255, 79, 193, 255),
+        SignatureActive: Argb(255, 79, 193, 255), Syntax: Styles(SyntaxTheme.Dark));
 
     static TextEditorColors Light => Dark with
     {
@@ -50,6 +56,16 @@ public sealed class TextEditorColorsTests : IDisposable
         PopupBorder = Argb(255, 200, 200, 200),
         PopupSelection = Argb(255, 210, 228, 255),
         Scrollbar = Argb(70, 100, 100, 100),
+        Execution = Argb(255, 217, 154, 0),
+        ExecutionLine = Argb(102, 255, 230, 0),
+        Inlay = Argb(210, 120, 120, 120),
+        InlayBackground = Argb(38, 120, 120, 120),
+        HighlightText = Argb(48, 90, 90, 110),
+        HighlightRead = Argb(48, 0, 100, 200),
+        HighlightWrite = Argb(64, 255, 106, 0),
+        CodeAction = Argb(255, 217, 154, 0),
+        Link = Argb(255, 0, 102, 191),
+        SignatureActive = Argb(255, 4, 81, 165),
         Syntax = Styles(SyntaxTheme.Light),
     };
 
@@ -73,12 +89,15 @@ public sealed class TextEditorColorsTests : IDisposable
         string[] backgrounds =
         [
             "editor", "editor-gutter", "editor-current-line", "editor-selection", "editor-find-match",
-            "editor-bracket-match", "editor-popup", "editor-popup-selection", "editor-scrollbar",
+            "editor-bracket-match", "editor-popup", "editor-popup-selection", "editor-scrollbar", "editor-inlay",
+            "editor-execution", "editor-highlight-text", "editor-highlight-read", "editor-highlight-write",
         ];
         string[] inks =
         [
             "editor", "editor-line-number", "editor-caret", "editor-error", "editor-warning", "editor-information",
-            "editor-hint", "editor-breakpoint", "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number",
+            "editor-hint", "editor-breakpoint", "editor-breakpoint-unverified", "editor-breakpoint-conditional",
+            "editor-breakpoint-disabled", "editor-execution", "editor-inlay", "editor-code-action", "editor-link",
+            "editor-signature-active", "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number",
             "syntax-comment", "syntax-preprocessor", "syntax-constant",
         ];
 

@@ -1,23 +1,42 @@
 namespace Guinevere;
 
-/// <summary>Line geometry backed by shared shaping, or sparse ASCII metrics for very long source lines.</summary>
+/// <summary>
+/// Line geometry backed by shared shaping, or sparse ASCII metrics for very long source lines. Offsets are columns of
+/// the source line; inlay hint labels laid out inside it only shift what follows them.
+/// </summary>
 sealed class EditorLineLayout
 {
     readonly TextLayout? _layout;
     readonly AsciiLineLayout? _ascii;
+    readonly InlineHintMap? _hints;
 
-    internal EditorLineLayout(TextLayout layout) => _layout = layout;
+    internal EditorLineLayout(TextLayout layout, InlineHintMap? hints = null)
+    {
+        _layout = layout;
+        _hints = hints;
+    }
+
     internal EditorLineLayout(AsciiLineLayout ascii) => _ascii = ascii;
     internal float Width => _layout?.Width ?? _ascii!.Width;
-    internal Rect CaretBounds(int offset) => _layout?.CaretBounds(offset)
+    internal Rect CaretBounds(int offset) => _layout?.CaretBounds(_hints?.ToLayout(offset, true) ?? offset)
         ?? new Rect(_ascii!.XAt(offset), 0, 1, _ascii.Height);
-    internal int OffsetAt(Vector2 point) => _layout?.OffsetAt(point) ?? _ascii!.OffsetAt(point.X);
+
+    internal int OffsetAt(Vector2 point) => _layout is { } layout
+        ? _hints?.ToSource(layout.OffsetAt(point)) ?? layout.OffsetAt(point)
+        : _ascii!.OffsetAt(point.X);
 
     internal IReadOnlyList<Rect> RangeBounds(int start, int end)
     {
         if (_layout is { } layout)
         {
-            return layout.RangeBounds(start, end);
+            if (_hints is null)
+            {
+                return layout.RangeBounds(start, end);
+            }
+
+            var from = _hints.ToLayout(start, true);
+            var to = _hints.ToLayout(end, false);
+            return to > from ? layout.RangeBounds(from, to) : [];
         }
 
         var left = _ascii!.XAt(Math.Min(start, end));

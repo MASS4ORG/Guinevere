@@ -36,7 +36,8 @@ public sealed class TextDocument
 
     /// <summary>One undo step: the state before and after it, and the first line it touched.</summary>
     sealed record HistoryEntry(ITextBuffer Before, TextSelection[] SelectionsBefore, int PrimaryBefore, ITextBuffer After,
-        TextSelection[] SelectionsAfter, int PrimaryAfter, EditKind Kind, DateTime Time, int FirstLine);
+        TextSelection[] SelectionsAfter, int PrimaryAfter, EditKind Kind, DateTime Time, int FirstLine,
+        string? Label = null);
 
     /// <summary>Creates a document over a buffer.</summary>
     public TextDocument(ITextBuffer buffer) => Buffer = buffer ?? throw new ArgumentNullException(nameof(buffer));
@@ -65,7 +66,22 @@ public sealed class TextDocument
     /// <summary>Whether there is a step to redo.</summary>
     public bool CanRedo => _redo.Count > 0;
 
-    /// <summary>Raised after the text changes, before the selections are read again.</summary>
+    /// <summary>
+    /// How many steps an undo can revert; an edit that merges into the last step leaves it unchanged, so a host that
+    /// keeps its own history can tell a new step from a merged one.
+    /// </summary>
+    public int UndoCount => _undo.Count;
+
+    /// <summary>The label <see cref="ApplyEdits"/> gave the step an undo would revert, or null.</summary>
+    public string? UndoLabel => _undo.Count > 0 ? _undo[^1].Label : null;
+
+    /// <summary>The label <see cref="ApplyEdits"/> gave the step a redo would apply again, or null.</summary>
+    public string? RedoLabel => _redo.Count > 0 ? _redo[^1].Label : null;
+
+    /// <summary>
+    /// Raised after every change to the text, before the selections are read again. A host forwards incremental
+    /// changes from <see cref="DocumentChange.Edits"/> and the whole text when it is empty.
+    /// </summary>
     public event Action<DocumentChange>? Changed;
 
     /// <summary>The text with the saved line break restored.</summary>
@@ -110,7 +126,26 @@ public sealed class TextDocument
     /// <param name="primary">Index of the selection to follow, or -1 for the last.</param>
     /// <returns>Whether the text changed.</returns>
     public bool Apply(IReadOnlyList<TextEdit> edits, IReadOnlyList<TextSelection> selections,
-        EditKind kind = EditKind.Other, int primary = -1)
+        EditKind kind = EditKind.Other, int primary = -1) => Apply(edits, selections, kind, primary, null);
+
+    /// <summary>
+    /// Applies edits made against the current version as one undo step and keeps every selection on its text by
+    /// moving it through the edits, as an external change such as a rename does.
+    /// </summary>
+    /// <param name="edits">Replacements in current offsets, in any order; overlapping ones are dropped.</param>
+    /// <param name="label">What the step is called, reported by <see cref="UndoLabel"/> and <see cref="RedoLabel"/>, or null.</param>
+    /// <returns>Whether the text changed.</returns>
+    public bool ApplyEdits(IReadOnlyList<TextEdit> edits, string? label = null)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        var sorted = Sorted(edits);
+        var mapped = _selections.Select(selection => new TextSelection(TextEdit.Map(selection.Anchor, sorted),
+            TextEdit.Map(selection.Caret, sorted))).ToList();
+        return Apply(sorted, mapped, EditKind.Other, PrimaryIndex, label);
+    }
+
+    bool Apply(IReadOnlyList<TextEdit> edits, IReadOnlyList<TextSelection> selections, EditKind kind, int primary,
+        string? label)
     {
         ArgumentNullException.ThrowIfNull(edits);
         var sorted = Sorted(edits);
@@ -133,7 +168,7 @@ public sealed class TextDocument
         SetSelections(selections, primary);
         var firstLine = before.LineOf(sorted[0].Start);
         Record(new HistoryEntry(before, selectionsBefore, primaryBefore, buffer, _selections, PrimaryIndex, kind,
-            DateTime.UtcNow, firstLine));
+            DateTime.UtcNow, firstLine, label));
         Commit(before, firstLine, sorted);
         return true;
     }

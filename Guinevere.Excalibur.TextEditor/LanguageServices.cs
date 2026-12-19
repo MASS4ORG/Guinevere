@@ -39,7 +39,29 @@ public readonly record struct FoldingRange(int StartLine, int EndLine);
 /// <param name="Detail">Extra text shown beside the label, or null.</param>
 /// <param name="InsertText">Text inserted instead of the label, or null.</param>
 public sealed record CompletionItem(string Label, SyntaxKind Kind = SyntaxKind.Plain, string? Detail = null,
-    string? InsertText = null);
+    string? InsertText = null)
+{
+    /// <summary>What the item does, as Markdown, shown beside the list while it is selected; null for none.</summary>
+    public string? Documentation { get; init; }
+
+    /// <summary>The text typed prefixes are matched against instead of <see cref="Label"/>, or null.</summary>
+    public string? FilterText { get; init; }
+
+    /// <summary>The key the list is ordered by instead of the provider's order when any item has one, or null.</summary>
+    public string? SortText { get; init; }
+
+    /// <summary>Start of the range accepting this item replaces instead of the list's, or null.</summary>
+    public int? ReplaceStart { get; init; }
+
+    /// <summary>Length of the range accepting this item replaces, extended to the caret; null for the typed prefix.</summary>
+    public int? ReplaceLength { get; init; }
+
+    /// <summary>Edits applied together with the insertion, as one undo step, such as adding a missing import.</summary>
+    public IReadOnlyList<TextEdit>? AdditionalEdits { get; init; }
+
+    /// <summary>Characters that accept this item when typed while it is selected, or null for none.</summary>
+    public IReadOnlyList<char>? CommitCharacters { get; init; }
+}
 
 /// <summary>Completions for one position.</summary>
 /// <param name="ReplaceStart">Start of the range an accepted item replaces, normally the word before the caret.</param>
@@ -71,6 +93,9 @@ public interface ICompletionProvider
 {
     /// <summary>Completions at an offset, or null for none; cancelled when the caret or text moves on.</summary>
     Task<CompletionList?> GetCompletionsAsync(TextSnapshot snapshot, int offset, CancellationToken cancellation);
+
+    /// <summary>The item with its documentation and edits filled in, asked for when it is selected; cancelled on the next selection.</summary>
+    Task<CompletionItem> ResolveAsync(CompletionItem item, CancellationToken cancellation) => Task.FromResult(item);
 }
 
 /// <summary>Describes what is under the pointer.</summary>
@@ -107,6 +132,24 @@ public sealed record LanguageServices
 
     /// <summary>Describes what is under the pointer, or null.</summary>
     public IHoverProvider? Hover { get; init; }
+
+    /// <summary>Describes the call around the caret, or null.</summary>
+    public ISignatureHelpProvider? SignatureHelp { get; init; }
+
+    /// <summary>Decides what can be renamed; when null, rename works on the word at the caret.</summary>
+    public IRenameProvider? Rename { get; init; }
+
+    /// <summary>Classifies tokens beyond what the highlighter knows, or null.</summary>
+    public ISemanticTokensProvider? SemanticTokens { get; init; }
+
+    /// <summary>Draws hints inline in the visible lines, or null.</summary>
+    public IInlayHintsProvider? InlayHints { get; init; }
+
+    /// <summary>Offers actions for the caret's range, or null.</summary>
+    public ICodeActionProvider? CodeActions { get; init; }
+
+    /// <summary>Finds the other occurrences of the symbol at the caret, or null.</summary>
+    public IDocumentHighlightProvider? Highlights { get; init; }
 
     /// <summary>The line comment marker toggled by the comment command, or null when the language has none.</summary>
     public string? LineComment { get; init; }

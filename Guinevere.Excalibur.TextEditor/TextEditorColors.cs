@@ -8,7 +8,9 @@ readonly record struct TextEditorColors(
     Color Background, Color Text, Color Gutter, Color LineNumber, Color ActiveLineNumber, Color CurrentLine,
     Color Selection, Color Caret, Color FindMatch, Color BracketMatch, Color Error, Color Warning,
     Color Information, Color Hint, Color Popup, Color PopupBorder, Color PopupSelection, Color Scrollbar,
-    Color Breakpoint, TextSpanStyle?[] Syntax)
+    Color Breakpoint, Color BreakpointUnverified, Color BreakpointConditional, Color BreakpointDisabled, Color Execution,
+    Color ExecutionLine, Color Inlay, Color InlayBackground, Color HighlightText, Color HighlightRead,
+    Color HighlightWrite, Color CodeAction, Color Link, Color SignatureActive, TextSpanStyle?[] Syntax)
 {
     static readonly string[] Current = ["current"];
 
@@ -39,6 +41,19 @@ readonly record struct TextEditorColors(
         PopupSelection: Back(gui, "editor-popup-selection", Rgb(4, 57, 94)),
         Scrollbar: Back(gui, "editor-scrollbar", Color.FromArgb(90, 121, 121, 121)),
         Breakpoint: Ink(gui, "editor-breakpoint", Rgb(229, 20, 0)),
+        BreakpointUnverified: Ink(gui, "editor-breakpoint-unverified", Rgb(150, 150, 150)),
+        BreakpointConditional: Ink(gui, "editor-breakpoint-conditional", Rgb(255, 160, 0)),
+        BreakpointDisabled: Ink(gui, "editor-breakpoint-disabled", Rgb(110, 118, 129)),
+        Execution: Ink(gui, "editor-execution", Rgb(255, 204, 0)),
+        ExecutionLine: Back(gui, "editor-execution", Color.FromArgb(56, 255, 238, 0)),
+        Inlay: Ink(gui, "editor-inlay", Color.FromArgb(200, 140, 140, 140)),
+        InlayBackground: Back(gui, "editor-inlay", Color.FromArgb(40, 128, 128, 128)),
+        HighlightText: Back(gui, "editor-highlight-text", Color.FromArgb(64, 120, 120, 140)),
+        HighlightRead: Back(gui, "editor-highlight-read", Color.FromArgb(64, 55, 148, 255)),
+        HighlightWrite: Back(gui, "editor-highlight-write", Color.FromArgb(80, 234, 92, 0)),
+        CodeAction: Ink(gui, "editor-code-action", Rgb(255, 204, 0)),
+        Link: Ink(gui, "editor-link", Rgb(79, 193, 255)),
+        SignatureActive: Ink(gui, "editor-signature-active", Rgb(79, 193, 255)),
         Syntax: ReadSyntax(gui));
 
     /// <summary>The squiggle color of a severity.</summary>
