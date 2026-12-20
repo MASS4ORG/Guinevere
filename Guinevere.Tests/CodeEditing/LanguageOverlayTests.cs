@@ -103,6 +103,30 @@ public sealed class LanguageOverlayTests
         Assert.True(language.Tokens.TokenOf(1).IsCancellationRequested);
     }
 
+    /// <summary>A refresh asks the provider again for the same text and keeps the old tokens until it answers.</summary>
+    [Fact]
+    public void ARefreshAsksForTheTokensAgain()
+    {
+        var language = new FakeLanguage();
+        var state = Editor("class A { }|", new LanguageServices { SemanticTokens = language });
+        state.Update(0);
+        state.Update(0.25);
+        language.Tokens.Complete(0, [Token(6, 1)]);
+        state.Update(0.3);
+        state.Update(0.6);
+        Assert.Equal(1, language.Tokens.Count);
+
+        state.RefreshSemanticTokens();
+        state.Update(0.7);
+        Assert.Equal(1, state.SemanticStore.Count);
+        state.Update(1.0);
+
+        Assert.Equal(2, language.Tokens.Count);
+        language.Tokens.Complete(1, [Token(0, 5, "keyword"), Token(6, 1)]);
+        state.Update(1.1);
+        Assert.Equal(2, state.SemanticStore.Count);
+    }
+
     /// <summary>Undo has no edit list, so tokens that could be misplaced are dropped.</summary>
     [Fact]
     public void UndoDropsTheTokens()

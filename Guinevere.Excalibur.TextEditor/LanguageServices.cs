@@ -151,6 +151,9 @@ public sealed record LanguageServices
     /// <summary>Finds the other occurrences of the symbol at the caret, or null.</summary>
     public IDocumentHighlightProvider? Highlights { get; init; }
 
+    /// <summary>Reformats the document or a range of it, or null.</summary>
+    public IFormattingProvider? Formatting { get; init; }
+
     /// <summary>The line comment marker toggled by the comment command, or null when the language has none.</summary>
     public string? LineComment { get; init; }
 

@@ -129,6 +129,7 @@ public sealed class EditorKeymap
             .Bind(new(KeyboardKey.F12, Ctrl), "goToImplementation")
             .Bind(new(KeyboardKey.F12, Shift), "goToReferences")
             .Bind(new(KeyboardKey.F2), "rename")
+            .Bind(new(KeyboardKey.F, Shift | Alt), "formatDocument")
             .Bind(new(KeyboardKey.Period, Ctrl), "codeActions")
             .Bind(new(KeyboardKey.LeftBracket, Ctrl | Shift), "fold")
             .Bind(new(KeyboardKey.RightBracket, Ctrl | Shift), "unfold");

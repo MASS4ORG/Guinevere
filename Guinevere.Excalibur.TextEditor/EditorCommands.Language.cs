@@ -8,6 +8,8 @@ public static partial class EditorCommands
         RegisterSignatureHelp();
         RegisterCodeActions();
         Register("rename", static state => state.BeginRename());
+        Register("formatDocument", static state => state.FormatDocument());
+        Register("formatSelection", static state => state.FormatSelection());
     }
 
     static void RegisterNavigation()

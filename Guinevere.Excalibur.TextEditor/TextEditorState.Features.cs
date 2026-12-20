@@ -77,11 +77,17 @@ public sealed partial class TextEditorState
     }
 
     bool IsWaitingForFeatures =>
-        _signature.IsPending || _resolve.IsPending || _prepareRename.IsPending
+        _signature.IsPending || _resolve.IsPending || _prepareRename.IsPending || _format.IsPending
         || (Language.SemanticTokens is not null && _semantic.IsWaiting(TextKey))
         || (Language.InlayHints is not null && _inlay.IsWaiting(InlayKey))
         || (Language.Highlights is not null && _highlights.IsWaiting(SelectionKey))
         || (Language.CodeActions is not null && _codeActions.IsWaiting(SelectionKey));
+
+    /// <summary>
+    /// Asks the semantic tokens provider again for the current text, for a provider whose answer changes without an
+    /// edit, such as a language server that finished loading. The tokens shown stay until the new ones arrive.
+    /// </summary>
+    public void RefreshSemanticTokens() => _semantic.Cancel();
 
     /// <summary>Starts the requests whose key has settled and takes the results that answer the current text.</summary>
     void UpdateFeatures()
@@ -176,6 +182,7 @@ public sealed partial class TextEditorState
         }
 
         TakeInteractiveResults();
+        TakeFormatResult();
     }
 
     /// <summary>Moves what the providers reported through an edit, or drops it when the change has no edit list.</summary>
@@ -215,6 +222,7 @@ public sealed partial class TextEditorState
         _inlay.Cancel();
         _highlights.Cancel();
         _codeActions.Cancel();
+        _format.Cancel();
         SemanticStore.Clear();
         Hints.Clear();
         DocumentHighlights = [];
