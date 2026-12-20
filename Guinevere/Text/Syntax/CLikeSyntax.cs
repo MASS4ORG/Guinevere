@@ -12,6 +12,7 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
     const int Code = 0;
     const int InBlockComment = 1;
     const int InMultilineString = 2;
+    const int InVerbatimString = 3;
     const string Operators = "+-*/%=<>!&|^~?:";
     const string Punctuation = "(){}[];,.";
 
@@ -63,7 +64,8 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
             + "internal is lock nameof namespace new not operator or and out override params partial private "
             + "protected public readonly record ref required return scoped sealed set sizeof stackalloc static "
             + "struct switch this throw try typeof unchecked unsafe using value var virtual volatile when where while "
-            + "with yield"),
+            + "with yield file managed unmanaged notnull from select group into join let orderby ascending "
+            + "descending on equals by"),
         Words("bool byte char decimal double dynamic float int long nint nuint object sbyte short string uint ulong "
             + "ushort void"),
         Words("true false null"), multilineString: "\"\"\"");
@@ -90,6 +92,10 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
     public static CLikeSyntax Json { get; } = new([], null, Words("true false null"), quotes: "\"", directive: null,
         capitalizedTypes: false);
 
+    /// <summary>PSS selectors, properties, literals and comments.</summary>
+    public static CLikeSyntax Pss { get; } = new(Words("inherit initial unset auto none"),
+        constants: Words("true false"), directive: null, capitalizedTypes: false);
+
     /// <summary>Python, including triple-quoted strings and decorators.</summary>
     public static CLikeSyntax Python { get; } = new(
         Words("and as assert async await break case class continue def del elif else except finally for from "
@@ -110,7 +116,7 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
             (i, state) = Continue(line, state, tokens);
         }
 
-        if (state == Code && _directive is { } directive && line.TrimStart() is [var first, ..] && first == directive)
+        if (state == Code && i == 0 && IsDirective(line))
         {
             tokens.Add(new SyntaxToken(i, line.Length - i, SyntaxKind.Preprocessor));
             return Code;
@@ -124,9 +130,16 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
         return state;
     }
 
+    bool IsDirective(ReadOnlySpan<char> line) =>
+        _directive is { } directive && line.TrimStart() is [var first, ..] && first == directive;
+
     /// <summary>Finishes a comment or string that started on an earlier line.</summary>
     (int End, int State) Continue(ReadOnlySpan<char> line, int state, List<SyntaxToken> tokens)
     {
+        if (state == InVerbatimString)
+        {
+            return Verbatim(line, 0, 0, tokens);
+        }
         var (close, kind) = state == InBlockComment ? (_blockClose, SyntaxKind.Comment) : (_multilineString,
             SyntaxKind.String);
         var at = close is null ? -1 : line.IndexOf(close, StringComparison.Ordinal);
@@ -143,15 +156,14 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
             return (i + 1, Code);
         }
 
-        if (_lineComment is not null && rest.StartsWith(_lineComment, StringComparison.Ordinal))
+        if (TryComment(line, i, tokens, out var comment))
         {
-            tokens.Add(new SyntaxToken(i, line.Length - i, SyntaxKind.Comment));
-            return (line.Length, Code);
+            return comment;
         }
 
-        if (_blockOpen is not null && rest.StartsWith(_blockOpen, StringComparison.Ordinal))
+        if (ReferenceEquals(this, CSharp) && TryCSharpString(line, i, tokens, out var result))
         {
-            return Spanning(line, i, _blockOpen, _blockClose!, SyntaxKind.Comment, InBlockComment, tokens);
+            return result;
         }
 
         if (_multilineString is not null && rest.StartsWith(_multilineString, StringComparison.Ordinal))
@@ -160,6 +172,60 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
         }
 
         return (Single(line, i, tokens), Code);
+    }
+
+    bool TryComment(ReadOnlySpan<char> line, int i, List<SyntaxToken> tokens,
+        out (int End, int State) result)
+    {
+        var rest = line[i..];
+        if (_lineComment is not null && rest.StartsWith(_lineComment, StringComparison.Ordinal))
+        {
+            tokens.Add(new SyntaxToken(i, line.Length - i, SyntaxKind.Comment));
+            result = (line.Length, Code);
+            return true;
+        }
+        if (_blockOpen is not null && rest.StartsWith(_blockOpen, StringComparison.Ordinal))
+        {
+            result = Spanning(line, i, _blockOpen, _blockClose!, SyntaxKind.Comment, InBlockComment, tokens);
+            return true;
+        }
+        result = default;
+        return false;
+    }
+
+    static bool TryCSharpString(ReadOnlySpan<char> line, int i, List<SyntaxToken> tokens,
+        out (int End, int State) result)
+    {
+        var rest = line[i..];
+        var prefix = rest.StartsWith("$@\"") || rest.StartsWith("@$\"") ? 3
+            : rest.StartsWith("@\"") ? 2 : 0;
+        if (prefix > 0)
+        {
+            result = Verbatim(line, i, i + prefix, tokens);
+            return true;
+        }
+        if (rest.StartsWith("$\"") && !rest.StartsWith("$\"\"\""))
+        {
+            var end = Quoted(line, i + 1);
+            tokens.Add(new SyntaxToken(i, end - i, SyntaxKind.String));
+            result = (end, Code);
+            return true;
+        }
+        result = default;
+        return false;
+    }
+
+    static (int End, int State) Verbatim(ReadOnlySpan<char> line, int start, int i, List<SyntaxToken> tokens)
+    {
+        while (i < line.Length)
+        {
+            if (line[i++] != '"') { continue; }
+            if (i < line.Length && line[i] == '"') { i++; continue; }
+            tokens.Add(new SyntaxToken(start, i - start, SyntaxKind.String));
+            return (i, Code);
+        }
+        if (i > start) { tokens.Add(new SyntaxToken(start, i - start, SyntaxKind.String)); }
+        return (i, InVerbatimString);
     }
 
     /// <summary>A comment or string that may close later on this line or continue onto the next.</summary>

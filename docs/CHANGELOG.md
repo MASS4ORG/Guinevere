@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-- Added: TextEditor signature help, navigation, semantic tokens, inlay hints, code actions, rename, highlights and line decorations
+- Added: XML, Markdown, INI and PSS syntax highlighting + C# strings
+- Added: major TextEditor enhancements
 
 ## [7.7.0] - 2026-12-18
 

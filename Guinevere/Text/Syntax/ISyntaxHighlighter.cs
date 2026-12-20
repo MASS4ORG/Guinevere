@@ -100,6 +100,11 @@ public static class SyntaxHighlighting
         ["json"] = CLikeSyntax.Json,
         ["python"] = CLikeSyntax.Python,
         ["py"] = CLikeSyntax.Python,
+        ["xml"] = XmlSyntax.Instance,
+        ["markdown"] = MarkdownSyntax.Instance,
+        ["md"] = MarkdownSyntax.Instance,
+        ["ini"] = IniSyntax.Instance,
+        ["pss"] = CLikeSyntax.Pss,
     };
 
     /// <summary>The highlighter for a language name or alias, or null when none is registered.</summary>

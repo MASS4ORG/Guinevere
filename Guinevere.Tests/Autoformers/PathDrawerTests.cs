@@ -64,7 +64,7 @@ public class PathDrawerTests
         state.Selected = Assert.Single(state.Browser.Entries);
         await ControlsExtensions.ConfirmAsync(state);
         Assert.False(state.IsOpen);
-        Assert.Equal(fileSystem.P("photo.png"), model.File);
+        Assert.Equal(fileSystem.P("photo.png").Replace('\\', '/'), model.File);
     }
 
     [Fact]

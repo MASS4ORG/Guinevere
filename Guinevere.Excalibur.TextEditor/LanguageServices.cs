@@ -172,11 +172,17 @@ public sealed record LanguageServices
         var python = string.Equals(language, "python", StringComparison.OrdinalIgnoreCase)
             || string.Equals(language, "py", StringComparison.OrdinalIgnoreCase);
         var json = string.Equals(language, "json", StringComparison.OrdinalIgnoreCase);
+        var ini = string.Equals(language, "ini", StringComparison.OrdinalIgnoreCase);
+        var markup = IsMarkup(language);
         return PlainText with
         {
             Highlighter = highlighter,
             Folding = python ? IndentationFoldingProvider.Instance : BracketFoldingProvider.Instance,
-            LineComment = python ? "#" : json ? null : "//",
+            LineComment = python ? "#" : ini ? ";" : json || markup ? null : "//",
         };
     }
+
+    static bool IsMarkup(string? language) => string.Equals(language, "xml", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(language, "markdown", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(language, "md", StringComparison.OrdinalIgnoreCase);
 }
