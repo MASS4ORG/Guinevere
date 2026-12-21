@@ -48,6 +48,7 @@ public static partial class EditorCommands
             return;
         }
 
+        CommitCompletion(state, text);
         var buffer = state.Document.Buffer;
         var language = state.Language;
         var pair = PairFor(state.Settings.AutoClose, language, text);
@@ -55,6 +56,7 @@ public static partial class EditorCommands
             text.Contains('\n') ? EditKind.Other : EditKind.Typing);
         state.RevealCaret = true;
         TriggerCompletionWhileTyping(state, text);
+        state.NotifyTyped(text);
     }
 
     static char? PairFor(bool autoClose, LanguageServices language, string text) =>

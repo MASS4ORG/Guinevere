@@ -116,10 +116,90 @@ public class SyntaxHighlightingTests
         Assert.Same(CLikeSyntax.CSharp, SyntaxHighlighting.ForLanguage(" CS "));
         Assert.Same(CLikeSyntax.JavaScript, SyntaxHighlighting.ForLanguage("ts"));
         Assert.Same(CLikeSyntax.Shader, SyntaxHighlighting.ForLanguage("glsl"));
+        Assert.Same(XmlSyntax.Instance, SyntaxHighlighting.ForLanguage("xml"));
+        Assert.Same(MarkdownSyntax.Instance, SyntaxHighlighting.ForLanguage("md"));
+        Assert.Same(IniSyntax.Instance, SyntaxHighlighting.ForLanguage("ini"));
+        Assert.Same(CLikeSyntax.Pss, SyntaxHighlighting.ForLanguage("pss"));
         Assert.Same(custom, SyntaxHighlighting.ForLanguage("rustish"));
         Assert.Null(SyntaxHighlighting.ForLanguage("cobol"));
         Assert.Null(SyntaxHighlighting.ForLanguage(null));
         Assert.Throws<ArgumentException>(() => SyntaxHighlighting.Register(" ", custom));
+    }
+
+    /// <summary>XML comments and quoted attributes keep lexical state across line boundaries.</summary>
+    [Fact]
+    public void XmlCarriesCommentsAndAttributeQuotesAcrossLines()
+    {
+        var (_, tag) = Tokenize(XmlSyntax.Instance, "<Project name=\"start");
+        var (value, afterValue) = Tokenize(XmlSyntax.Instance, "end\">&amp;<!-- open", tag);
+        var (comment, afterComment) = Tokenize(XmlSyntax.Instance, "close --> <Item/>", afterValue);
+        Assert.Equal(SyntaxKind.String, value[0].Kind);
+        Assert.Contains(value, static token => token.Kind == SyntaxKind.Constant);
+        Assert.NotEqual(0, afterValue);
+        Assert.Equal(SyntaxKind.Comment, comment[0].Kind);
+        Assert.Equal(0, afterComment);
+        Assert.Contains(comment, static token => token.Kind == SyntaxKind.Type);
+    }
+
+    /// <summary>Markdown fences close only with a compatible marker and delimiter length.</summary>
+    [Fact]
+    public void MarkdownFenceRequiresMatchingMarkerAndLength()
+    {
+        var (_, fence) = Tokenize(MarkdownSyntax.Instance, "````csharp");
+        var (_, stillOpen) = Tokenize(MarkdownSyntax.Instance, "```", fence);
+        var (_, closed) = Tokenize(MarkdownSyntax.Instance, "````", stillOpen);
+        var (heading, _) = Tokenize(MarkdownSyntax.Instance, "# Title", closed);
+        var (inline, _) = Tokenize(MarkdownSyntax.Instance, "a `code` and [link](url)");
+        Assert.Equal(fence, stillOpen);
+        Assert.Equal(0, closed);
+        Assert.Equal(SyntaxKind.Keyword, Assert.Single(heading).Kind);
+        Assert.Contains(inline, static token => token.Kind == SyntaxKind.String);
+        Assert.Contains(inline, static token => token.Kind == SyntaxKind.Function);
+    }
+
+    /// <summary>C# verbatim strings recognize escaped quotes and resume keyword coloring after closure.</summary>
+    [Fact]
+    public void CSharpVerbatimStringsCarryAcrossLinesAndEscapeQuotes()
+    {
+        var (_, state) = Tokenize(CLikeSyntax.CSharp, "var s = $@\"a\"\"b");
+        var (tokens, end) = Tokenize(CLikeSyntax.CSharp, "end\"; file class C {}", state);
+        Assert.NotEqual(0, state);
+        Assert.Equal(0, end);
+        Assert.Equal(SyntaxKind.String, tokens[0].Kind);
+        Assert.Equal(SyntaxKind.Keyword, KindAt(tokens, "end\"; file class C {}", "file"));
+    }
+
+    /// <summary>INI sections, keys and strings keep comment markers in quoted values intact.</summary>
+    [Theory]
+    [InlineData("[section] ; comment", SyntaxKind.Type, SyntaxKind.Comment)]
+    [InlineData("name = \"value;#\" # comment", SyntaxKind.Keyword, SyntaxKind.Comment)]
+    [InlineData("# comment = value", SyntaxKind.Comment, SyntaxKind.Comment)]
+    [InlineData("   ", SyntaxKind.Plain, SyntaxKind.Plain)]
+    [InlineData("name='unfinished", SyntaxKind.Keyword, SyntaxKind.String)]
+    public void IniHighlightsSectionsKeysAndComments(string line, SyntaxKind first, SyntaxKind last)
+    {
+        var (tokens, state) = Tokenize(IniSyntax.Instance, line);
+        Assert.Equal(0, state);
+        if (first == SyntaxKind.Plain)
+        {
+            Assert.Empty(tokens);
+        }
+        else
+        {
+            Assert.Equal(first, tokens[0].Kind);
+            Assert.Equal(last, tokens[^1].Kind);
+        }
+    }
+
+    /// <summary>PSS ids remain selectors while literals and comments receive their own colors.</summary>
+    [Fact]
+    public void PssSelectorsAreNotPreprocessorDirectives()
+    {
+        var (tokens, _) = Tokenize(CLikeSyntax.Pss, "#editor { width: 12; color: \"red\"; } /* theme */");
+        Assert.DoesNotContain(tokens, static token => token.Kind == SyntaxKind.Preprocessor);
+        Assert.Contains(tokens, static token => token.Kind == SyntaxKind.Number);
+        Assert.Contains(tokens, static token => token.Kind == SyntaxKind.String);
+        Assert.Contains(tokens, static token => token.Kind == SyntaxKind.Comment);
     }
 
     [Fact]

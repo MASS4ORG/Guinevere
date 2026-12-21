@@ -98,6 +98,25 @@ public class LanguageProviderTests
     }
 
     [Fact]
+    public async Task RefreshDiagnosticsAsksAgainWithoutAnEdit()
+    {
+        var provider = new ManualDiagnostics();
+        var state = Editor("ab|", LanguageServices.PlainText with { Diagnostics = provider });
+        state.Update(0);
+        provider.Requests[0].Answer.SetResult([]);
+        await provider.Requests[0].Answer.Task;
+        state.Update(0);
+        state.Update(1);
+        Assert.Single(provider.Requests);
+
+        state.RefreshDiagnostics();
+        state.Update(1);
+
+        Assert.Equal(2, provider.Requests.Count);
+        Assert.Equal(provider.Requests[0].Snapshot.Version, provider.Requests[1].Snapshot.Version);
+    }
+
+    [Fact]
     public async Task DiagnosticsMoveWithEditsUntilTheProviderAnswersAgain()
     {
         var provider = new ManualDiagnostics();

@@ -18,7 +18,9 @@ sealed partial class TextEditorView
         _view.ShowCompletion = completion is { Items.Count: > 0 };
         _view.CompletionItems = completion?.Items ?? [];
         _view.CompletionSelected = completion?.Selected ?? 0;
+        _view.CompletionDoc = _view.ShowCompletion ? completion?.SelectedItem?.Documentation : null;
         _view.HoverText = HoverText();
+        CaptureLanguageOverlays();
         _view.ShowFind = _state.Find.IsOpen;
         _view.ShowReplace = _state.Find.ShowReplace;
     }
@@ -26,7 +28,11 @@ sealed partial class TextEditorView
     void BuildOverlays()
     {
         BuildCompletion();
+        BuildCompletionDocs();
         BuildHover();
+        BuildSignatureHelp();
+        BuildCodeActions();
+        BuildRename();
         BuildFind();
     }
 
@@ -86,6 +92,7 @@ sealed partial class TextEditorView
         var height = rows == 0 ? 0f : rows * LineHeight + PopupPadding * 2f;
         var caret = _view.CaretRect;
         var y = caret.Y + caret.H + height > Inner.H && caret.Y > height ? caret.Y - height : caret.Y + caret.H;
+        _completionBounds = new Rect(Math.Max(0f, caret.X - PopupPadding * 2f), y, width, height);
         var popup = _gui.Node(width, height).Absolute(Math.Max(0f, caret.X - PopupPadding * 2f), y)
             .HitTestVisible(rows > 0);
         if (rows > 0)
@@ -100,24 +107,35 @@ sealed partial class TextEditorView
     /// Paints the completion popup's frame and the window of <paramref name="rows"/> items that keeps the selection
     /// visible, and returns the index of the first item shown.
     /// </summary>
-    int DrawCompletionRows(Rect rect, IReadOnlyList<CompletionItem> items, int rows)
+    int DrawCompletionRows(Rect rect, IReadOnlyList<CompletionItem> items, int rows) =>
+        DrawListRows(rect, items.Count, rows, _view.CompletionSelected, index => Label(items[index]));
+
+    /// <summary>
+    /// Paints a popup's frame and the window of <paramref name="rows"/> rows that keeps the selection visible, and
+    /// returns the index of the first row shown.
+    /// </summary>
+    int DrawListRows(Rect rect, int count, int rows, int selected, Func<int, RichText> label)
     {
-        _gui.DrawRect(rect, _colors.PopupBorder, 4f);
-        _gui.DrawRect(new Rect(rect.X + 1, rect.Y + 1, rect.W - 2, rect.H - 2), _colors.Popup, 4f);
-        var first = Math.Clamp(_view.CompletionSelected - rows + 1, 0, Math.Max(0, items.Count - rows));
+        DrawPopupFrame(rect);
+        var first = Math.Clamp(selected - rows + 1, 0, Math.Max(0, count - rows));
         for (var i = 0; i < rows; i++)
         {
             var top = rect.Y + PopupPadding + i * LineHeight;
-            if (first + i == _view.CompletionSelected)
+            if (first + i == selected)
             {
                 _gui.DrawRect(new Rect(rect.X + 2, top, rect.W - 4, LineHeight), _colors.PopupSelection, 3f);
             }
 
-            _gui.DrawTextLayout(Layout(Label(items[first + i])), new Vector2(rect.X + PopupPadding * 2f, top),
-                _colors.Text);
+            _gui.DrawTextLayout(Layout(label(first + i)), new Vector2(rect.X + PopupPadding * 2f, top), _colors.Text);
         }
 
         return first;
+    }
+
+    void DrawPopupFrame(Rect rect)
+    {
+        _gui.DrawRect(rect, _colors.PopupBorder, 4f);
+        _gui.DrawRect(new Rect(rect.X + 1, rect.Y + 1, rect.W - 2, rect.H - 2), _colors.Popup, 4f);
     }
 
     RichText Label(CompletionItem item)
@@ -137,16 +155,22 @@ sealed partial class TextEditorView
         return rich;
     }
 
-    void BuildHover()
+    void BuildHover() =>
+        MarkdownPopup($"{_node.Id}/hover", _view.HoverText, _view.HoverAt, HoverWidth, ZIndex + 1);
+
+    /// <summary>
+    /// A framed box of Markdown placed at a point relative to the editor, kept inside it. Without text it is an empty
+    /// node that takes no space and lets input through.
+    /// </summary>
+    void MarkdownPopup(string id, string? text, Vector2 at, float width, int zIndex)
     {
-        var text = _view.HoverText;
         var visible = text is not null;
-        var hover = _gui.Node(visible ? HoverWidth : 0f, visible ? -1f : 0f)
-            .Absolute(Math.Min(_view.HoverAt.X, Math.Max(0f, Inner.W - HoverWidth)), _view.HoverAt.Y)
+        var popup = _gui.Node(visible ? width : 0f, visible ? -1f : 0f, id)
+            .Absolute(Math.Min(at.X, Math.Max(0f, Inner.W - width)), at.Y)
             .Padding(visible ? 8f : 0f).HitTestVisible(false);
-        using (hover.Enter())
+        using (popup.Enter())
         {
-            _gui.SetZIndex(ZIndex + 1);
+            _gui.SetZIndex(zIndex);
             _gui.SetEscapesAncestorClips();
             if (text is null)
             {
@@ -156,7 +180,7 @@ sealed partial class TextEditorView
             if (_gui.Pass == Pass.Pass2Render)
             {
                 _gui.DrawBackgroundRect(_colors.PopupBorder, 4f);
-                var rect = hover.Rect;
+                var rect = popup.Rect;
                 _gui.DrawRect(new Rect(rect.X + 1, rect.Y + 1, rect.W - 2, rect.H - 2), _colors.Popup, 4f);
             }
 

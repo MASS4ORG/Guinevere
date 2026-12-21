@@ -4,12 +4,15 @@ namespace Guinevere;
 public sealed class CompletionSession
 {
     readonly IReadOnlyList<CompletionItem> _all;
+    Dictionary<CompletionItem, CompletionItem>? _resolved;
 
     internal CompletionSession(CompletionList list)
     {
         ReplaceStart = list.ReplaceStart;
-        _all = list.Items;
-        Items = list.Items;
+        _all = list.Items.Any(static item => item.SortText is not null)
+            ? [.. list.Items.OrderBy(static item => item.SortText ?? item.Label, StringComparer.Ordinal)]
+            : list.Items;
+        Items = _all;
     }
 
     /// <summary>Start of the range an accepted item replaces.</summary>
@@ -21,17 +24,27 @@ public sealed class CompletionSession
     /// <summary>Index of the highlighted item.</summary>
     public int Selected { get; internal set; }
 
-    /// <summary>The highlighted item, or null when nothing matches.</summary>
-    public CompletionItem? SelectedItem => Items.Count == 0 ? null : Items[Math.Clamp(Selected, 0, Items.Count - 1)];
+    /// <summary>The highlighted item as the provider resolved it when it did, or null when nothing matches.</summary>
+    public CompletionItem? SelectedItem => RawSelectedItem is { } item && _resolved?.TryGetValue(item, out var resolved) == true
+        ? resolved
+        : RawSelectedItem;
+
+    /// <summary>The highlighted item exactly as listed, which resolved copies are keyed by.</summary>
+    internal CompletionItem? RawSelectedItem =>
+        Items.Count == 0 ? null : Items[Math.Clamp(Selected, 0, Items.Count - 1)];
+
+    /// <summary>Remembers the provider's resolved copy of a listed item.</summary>
+    internal void SetResolved(CompletionItem item, CompletionItem resolved) =>
+        (_resolved ??= new Dictionary<CompletionItem, CompletionItem>(ReferenceEqualityComparer.Instance))[item] = resolved;
 
     /// <summary>Narrows the items to those starting with the prefix, ignoring case; returns whether any remain.</summary>
     internal bool Filter(string prefix)
     {
-        var selected = SelectedItem;
+        var selected = RawSelectedItem;
         Items = prefix.Length == 0
             ? _all
-            : [.. _all.Where(item => item.Label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(item.Label, prefix, StringComparison.Ordinal))];
+            : [.. _all.Where(item => (item.FilterText ?? item.Label).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(item.FilterText ?? item.Label, prefix, StringComparison.Ordinal))];
         Selected = selected is null ? 0 : Math.Max(0, Items.ToList().IndexOf(selected));
         return Items.Count > 0;
     }

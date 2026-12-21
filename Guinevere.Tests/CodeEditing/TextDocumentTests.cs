@@ -76,9 +76,11 @@ public class TextDocumentTests
             document.Apply([new TextEdit(caret, 0, c.ToString())], [TextSelection.At(caret + 1)], EditKind.Typing);
         }
 
+        Assert.Equal(1, document.UndoCount);
         document.BreakUndoGroup();
         document.Apply([new TextEdit(3, 0, "d")], [TextSelection.At(4)], EditKind.Typing);
 
+        Assert.Equal(2, document.UndoCount);
         Assert.True(document.Undo());
         Assert.Equal("abc", document.Buffer.Text);
         Assert.True(document.Undo());

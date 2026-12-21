@@ -15,8 +15,14 @@ sealed partial class TextEditorView
             {
                 _gui.DrawRect(new Rect(Inner.X, RowY(row), Inner.W, LineHeight), _colors.CurrentLine);
             }
+
+            if (_state.Decorations.Count > 0)
+            {
+                DrawLineDecoration(row, line);
+            }
         }
 
+        DrawDocumentHighlights(first, count);
         DrawFindMatches(first, count);
         DrawSelections(first, count);
         DrawBrackets();
@@ -34,6 +40,7 @@ sealed partial class TextEditorView
         }
 
         DrawDiagnostics(first, count);
+        DrawLink(first, count);
         DrawCarets();
         DrawComposition();
         DrawGutter(first, count, caretLines);

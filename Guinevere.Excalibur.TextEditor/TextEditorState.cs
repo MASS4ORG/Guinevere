@@ -5,7 +5,7 @@ namespace Guinevere;
 /// provider results and scroll position. Commands run against it directly, so editing can be scripted and tested
 /// without drawing; <see cref="TextEditorGui.TextEditor"/> draws it and feeds it input.
 /// </summary>
-public sealed class TextEditorState
+public sealed partial class TextEditorState
 {
     const double DiagnosticsDelay = 0.3;
     const double FoldingDelay = 0.2;
@@ -55,6 +55,7 @@ public sealed class TextEditorState
             Folds.SetRanges([]);
             ClearHover();
             CloseCompletion();
+            ResetFeatures();
         }
     }
 
@@ -79,6 +80,7 @@ public sealed class TextEditorState
             Document.Load(value);
             Folds.SetRanges([]);
             Breakpoints.Clear();
+            Decorations.Clear();
             CloseCompletion();
         }
     }
@@ -114,7 +116,8 @@ public sealed class TextEditorState
     public bool IsWaitingForProviders =>
         _diagnostics.IsPending || _folding.IsPending || _completion.IsPending || _hover.IsPending
         || (Language.Diagnostics is not null && _diagnosticsVersion != Document.Version)
-        || (Language.Folding is not null && _foldingVersion != Document.Version);
+        || (Language.Folding is not null && _foldingVersion != Document.Version)
+        || IsWaitingForFeatures;
 
     internal SyntaxTokenCache Tokens { get; } = new();
 
@@ -153,6 +156,7 @@ public sealed class TextEditorState
         RequestDiagnostics(snapshot);
         RequestFolding(snapshot);
         RefreshCompletion();
+        UpdateFeatures();
     }
 
     void RequestDiagnostics(TextSnapshot snapshot)
@@ -173,6 +177,12 @@ public sealed class TextEditorState
             _folding.Start(token => folding.GetFoldingRangesAsync(snapshot, token), snapshot.Version);
         }
     }
+
+    /// <summary>
+    /// Asks the diagnostics provider again for the current text, for a provider whose results change without an edit,
+    /// such as a language server that publishes them.
+    /// </summary>
+    public void RefreshDiagnostics() => _diagnosticsVersion = -1;
 
     bool ShouldRequest<T>(ProviderRequest<T> request, int appliedVersion, int version, double delay) =>
         appliedVersion != version && !(request.IsPending && request.Version == version)
@@ -196,6 +206,8 @@ public sealed class TextEditorState
     {
         Completion = null;
         _completion.Cancel();
+        _resolve.Cancel();
+        _resolveItem = null;
     }
 
     /// <summary>Asks the hover provider about an offset; the result appears in <see cref="Hover"/>.</summary>
@@ -274,6 +286,7 @@ public sealed class TextEditorState
         Tokens.Invalidate(change.FirstLine);
         Folds.Shift(change.FirstLine, change.LineDelta);
         Breakpoints.Shift(change.FirstLine, change.LineDelta);
+        ShiftFeatures(change);
         Hover = null;
         Diagnostics = change.Edits.Count == 0 ? Diagnostics : [.. Diagnostics.Select(diagnostic =>
         {

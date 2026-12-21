@@ -6,8 +6,8 @@ public abstract partial class Program
 {
     const string ShaderSample = """
         #version 330 core
-        // A shader to edit: Ctrl+D adds the next match, Alt+click adds a caret,
-        // Ctrl+F finds, Ctrl+/ comments, Ctrl+Space completes, and hovering mix explains it.
+        // A shader to edit: Ctrl+D adds the next match, Ctrl+F finds, Ctrl+/ comments, Ctrl+Space completes, hover mix.
+        // F12 or Ctrl+click goes to a definition, F2 renames, Ctrl+. offers fixes, Ctrl+Shift+Space shows signatures.
         uniform float time;
         uniform vec2 resolution;
         out vec4 color;
@@ -41,11 +41,12 @@ public abstract partial class Program
     /// <summary>A GLSL editor with a toy linter and hover documentation, and a way to load a huge document.</summary>
     internal static void TextEditorContent(Gui gui)
     {
-        _textEditor ??= new TextEditorState(ShaderSample, LanguageServices.ForLanguage("glsl") with
+        if (_textEditor is null)
         {
-            Diagnostics = new ShaderLinter(),
-            Hover = new ShaderHover(),
-        });
+            _textEditor = new TextEditorState(ShaderSample, ShaderLanguage());
+            WireShaderEditor(_textEditor);
+        }
+
         var editor = _textEditor;
         using (gui.Node().Expand().Direction(Axis.Vertical).Gap(10).Enter())
         {
@@ -62,10 +63,23 @@ public abstract partial class Program
                         .Select(i => $"float value{i} = sin({i}.0) * {i % 97}.0; // line {i}")));
                 }
 
+                if (gui.Button("Step"))
+                {
+                    editor.ExecutionLine = editor.ExecutionLine is { } current && current < 16 ? current + 1 : 11;
+                }
+
+                if (gui.Button("Breakpoint states"))
+                {
+                    editor.Decorations.Set(12, LineDecorationKinds.BreakpointUnverified);
+                    editor.Decorations.Set(13, LineDecorationKinds.BreakpointConditional);
+                    editor.Decorations.Set(14, LineDecorationKinds.BreakpointDisabled);
+                    editor.Decorations.Set(15, LineDecorationKinds.Breakpoint);
+                }
+
                 gui.DrawText(TextEditorStatus(editor), 12, Token(gui, "text"));
             }
 
-            var options = new TextEditorOptions { FontSize = 14 };
+            var options = new TextEditorOptions { FontSize = 14, Breakpoints = true };
             using (gui.Node().Expand().Enter())
             {
                 gui.TextEditor(editor, options);
@@ -81,7 +95,7 @@ public abstract partial class Program
         var column = caret - document.Buffer.LineStart(line);
         var problems = editor.Diagnostics.Count;
         return $"Ln {line + 1}, Col {column + 1} · {document.Selections.Count} caret(s) · "
-            + $"{document.Buffer.LineCount:N0} lines · {problems} problem(s)";
+            + $"{document.Buffer.LineCount:N0} lines · {problems} problem(s) · {NavigationStatus}";
     }
 
     /// <summary>Warns about integer literals passed where GLSL wants floats, like <c>sin(time * 2)</c>.</summary>

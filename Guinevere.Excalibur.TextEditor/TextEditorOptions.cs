@@ -27,6 +27,12 @@ public sealed record TextEditorOptions
     /// <summary>Whether the gutter shows a breakpoint column that toggles <see cref="TextEditorState.Breakpoints"/>.</summary>
     public bool Breakpoints { get; init; }
 
+    /// <summary>
+    /// Whether the gutter shows a glyph column for <see cref="TextEditorState.Decorations"/> and the code action
+    /// lightbulb without breakpoint toggling; <see cref="Breakpoints"/> shows the same glyphs in its column.
+    /// </summary>
+    public bool Glyphs { get; init; }
+
     /// <summary>Whether lines holding a caret are highlighted.</summary>
     public bool HighlightCurrentLine { get; init; } = true;
 }

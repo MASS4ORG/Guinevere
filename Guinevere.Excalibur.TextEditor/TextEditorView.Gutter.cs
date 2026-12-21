@@ -3,8 +3,11 @@ namespace Guinevere;
 /// <summary>What a column of the editor gutter shows and how a press on it behaves.</summary>
 enum GutterColumn
 {
-    /// <summary>The breakpoint markers; a press toggles one.</summary>
+    /// <summary>The breakpoint markers and line decorations; a press toggles a breakpoint.</summary>
     Breakpoints,
+
+    /// <summary>The line decorations and code action lightbulb without breakpoints; a press opens the actions.</summary>
+    Glyphs,
 
     /// <summary>The line numbers; a press selects the line.</summary>
     LineNumbers,
@@ -39,7 +42,7 @@ sealed partial class TextEditorView
     (int Mask, int Digits, float DigitWidth, float LineHeight) CurrentGutterKey()
     {
         var mask = (_options.Breakpoints ? 1 : 0) | (_options.LineNumbers ? 2 : 0)
-                   | (_options.FoldMarkers ? 4 : 0);
+                   | (_options.FoldMarkers ? 4 : 0) | (_options.Glyphs ? 8 : 0);
         var digits = _options.LineNumbers ? Math.Max(3, DigitCount(Buffer.LineCount)) : 0;
         return (mask, digits, DigitWidth, LineHeight);
     }
@@ -55,9 +58,10 @@ sealed partial class TextEditorView
     void ResolveGutterColumns((int Mask, int Digits, float DigitWidth, float LineHeight) key)
     {
         var count = 0;
-        if (_options.Breakpoints)
+        if (_options.Breakpoints || _options.Glyphs)
         {
-            AddGutterColumn(ref count, GutterColumn.Breakpoints, LineHeight);
+            AddGutterColumn(ref count, _options.Breakpoints ? GutterColumn.Breakpoints : GutterColumn.Glyphs,
+                LineHeight);
         }
 
         if (_options.LineNumbers)
@@ -109,9 +113,8 @@ sealed partial class TextEditorView
     {
         switch (kind)
         {
-            case GutterColumn.Breakpoints when _state.Breakpoints.Contains(line):
-                _gui.DrawCircleFilled(new Vector2(x + width * 0.5f, y + LineHeight * 0.5f),
-                    LineHeight * BreakpointRadius, _colors.Breakpoint);
+            case GutterColumn.Breakpoints or GutterColumn.Glyphs:
+                DrawGlyph(new Vector2(x + width * 0.5f, y + LineHeight * 0.5f), line, kind == GutterColumn.Breakpoints);
                 break;
             case GutterColumn.LineNumbers:
                 var number = Layout(new RichText((line + 1).ToString()));
@@ -141,6 +144,27 @@ sealed partial class TextEditorView
         }
     }
 
+    /// <summary>A secondary press on the breakpoint or glyph column asks the state's owner for that line's menu.</summary>
+    void PressGutterContext(Vector2 point)
+    {
+        if (point.X >= Inner.X + GutterWidth)
+        {
+            return;
+        }
+
+        var index = _view.Gutter.IndexAt(point.X - Inner.X, 0f, GutterWidth);
+        if (index < 0 || _view.GutterKinds[index] is not (GutterColumn.Breakpoints or GutterColumn.Glyphs))
+        {
+            return;
+        }
+
+        var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
+        if (row >= 0 && row < RowCount)
+        {
+            _state.RequestGutterMenu(_state.Folds.LineOfRow(row));
+        }
+    }
+
     /// <summary>
     /// A gutter press acts by the column under it: the breakpoint column toggles a breakpoint, the fold column folds
     /// the region starting on the line, and anywhere else selects the line.
@@ -150,15 +174,24 @@ sealed partial class TextEditorView
         var line = Buffer.LineOf(offset);
         var index = _view.Gutter.IndexAt(point.X - Inner.X, 0f, GutterWidth);
         var kind = index >= 0 ? _view.GutterKinds[index] : GutterColumn.Spacer;
-        if (kind == GutterColumn.Breakpoints)
+        if (kind is GutterColumn.Breakpoints or GutterColumn.Glyphs)
         {
             var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
-            if (row >= 0 && row < RowCount)
+            if (row >= 0 && row < RowCount && ShowsLightbulb(line))
             {
-                _state.Breakpoints.Toggle(line);
+                _state.OpenCodeActionMenu();
+                return;
             }
 
-            return;
+            if (kind == GutterColumn.Breakpoints)
+            {
+                if (row >= 0 && row < RowCount)
+                {
+                    _state.Breakpoints.Toggle(line);
+                }
+
+                return;
+            }
         }
 
         if (kind == GutterColumn.Folds && _state.ToggleFold(line))

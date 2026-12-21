@@ -16,16 +16,22 @@ sealed partial class TextEditorView
             _gui.RequestFocus(FocusReason.Mouse);
             Press(_gui.LocalMousePosition, clicks);
         }
+        else if (interactable.OnClick(MouseButton.Right))
+        {
+            PressGutterContext(_gui.LocalMousePosition);
+        }
 
         _state.IsFocused = _gui.HasFocus();
         if (hovered)
         {
             Wheel(input);
             TrackHover();
+            _view.Link = LinkAt(_gui.LocalMousePosition);
         }
         else
         {
             _view.PointerAt = new Vector2(float.NaN);
+            _view.Link = null;
         }
 
         Drag(input);
@@ -74,11 +80,18 @@ sealed partial class TextEditorView
         }
 
         _state.CloseCompletion();
+        _state.CloseCodeActionMenu();
+        _state.CancelRename();
         var document = _state.Document;
         var offset = OffsetAt(point);
         if (point.X < Inner.X + GutterWidth)
         {
             PressGutter(point, offset);
+            return;
+        }
+
+        if (PressLink(offset, clicks))
+        {
             return;
         }
 
@@ -133,7 +146,7 @@ sealed partial class TextEditorView
     void Keyboard(IInputHandler input)
     {
         var modifiers = KeyChord.Held(input);
-        if (_state.Completion is not null && modifiers == KeyModifiers.None && CompletionKeys(input))
+        if (modifiers == KeyModifiers.None && OverlayKeys(input))
         {
             return;
         }
@@ -149,6 +162,30 @@ sealed partial class TextEditorView
                 }
             }
         }
+    }
+
+    /// <summary>Gives keys to an open completion list, code action list or multi-signature help, in that order.</summary>
+    bool OverlayKeys(IInputHandler input) =>
+        (_state.Completion is not null && CompletionKeys(input))
+        || (_state.IsCodeActionMenuOpen && ActionMenuKeys(input))
+        || (_state.SignatureHelp is { Signatures.Count: > 1 } && SignatureKeys(input));
+
+    bool ActionMenuKeys(IInputHandler input)
+    {
+        var command = input.IsKeyPressed(KeyboardKey.Down) ? "nextCodeAction"
+            : input.IsKeyPressed(KeyboardKey.Up) ? "previousCodeAction"
+            : input.IsKeyPressed(KeyboardKey.Enter) || input.IsKeyPressed(KeyboardKey.Tab) ? "acceptCodeAction"
+            : input.IsKeyPressed(KeyboardKey.Escape) ? "cancel"
+            : null;
+        return command is not null && _state.Execute(command);
+    }
+
+    bool SignatureKeys(IInputHandler input)
+    {
+        var command = input.IsKeyPressed(KeyboardKey.Down) ? "nextSignature"
+            : input.IsKeyPressed(KeyboardKey.Up) ? "previousSignature"
+            : null;
+        return command is not null && _state.Execute(command);
     }
 
     bool CompletionKeys(IInputHandler input)

@@ -365,6 +365,19 @@ $editor-popup-border = #454545;
 $editor-popup-selection = #04395e;
 $editor-scrollbar = #7979795a;
 $editor-breakpoint = #e51400;
+$editor-breakpoint-unverified = #969696;
+$editor-breakpoint-conditional = #ffa000;
+$editor-breakpoint-disabled = #6e7681;
+$editor-execution = #ffcc00;
+$editor-execution-line = #ffee0038;
+$editor-inlay = #8c8c8cc8;
+$editor-inlay-background = #80808028;
+$editor-highlight-text = #78788c40;
+$editor-highlight-read = #3794ff40;
+$editor-highlight-write = #ea5c0050;
+$editor-code-action = #ffcc00;
+$editor-link = #4fc1ff;
+$editor-signature-active = #4fc1ff;
 $syntax-keyword = #569cd6;
 $syntax-type = #4ec9b0;
 $syntax-function = #dcdcaa;
@@ -389,6 +402,17 @@ editor-popup { background-color = $editor-popup; border-color = $editor-popup-bo
 editor-popup-selection { background-color = $editor-popup-selection; }
 editor-scrollbar { background-color = $editor-scrollbar; }
 editor-breakpoint { color = $editor-breakpoint; }
+editor-breakpoint-unverified { color = $editor-breakpoint-unverified; }
+editor-breakpoint-conditional { color = $editor-breakpoint-conditional; }
+editor-breakpoint-disabled { color = $editor-breakpoint-disabled; }
+editor-execution { color = $editor-execution; background-color = $editor-execution-line; }
+editor-inlay { color = $editor-inlay; background-color = $editor-inlay-background; }
+editor-highlight-text { background-color = $editor-highlight-text; }
+editor-highlight-read { background-color = $editor-highlight-read; }
+editor-highlight-write { background-color = $editor-highlight-write; }
+editor-code-action { color = $editor-code-action; }
+editor-link { color = $editor-link; }
+editor-signature-active { color = $editor-signature-active; }
 syntax-keyword { color = $syntax-keyword; }
 syntax-type { color = $syntax-type; }
 syntax-function { color = $syntax-function; }

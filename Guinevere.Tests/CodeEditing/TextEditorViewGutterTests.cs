@@ -108,6 +108,54 @@ public sealed class TextEditorViewGutterTests : IDisposable
     }
 
     [Fact]
+    public void ASecondaryPressOnTheBreakpointColumnAsksForTheLinesMenuWithoutTogglingIt()
+    {
+        var state = Editor("|" + Lines(5));
+        var requested = new List<int>();
+        state.GutterMenuRequested += requested.Add;
+        Frame(state, WithBreakpoints);
+        var (_, row, left, top) = Measure(state, WithBreakpoints, 3);
+
+        _harness.Click(gui => gui.TextEditor(state, WithBreakpoints, 600, 400), new Vector2(left + row * 0.5f, top + row * 0.5f),
+            MouseButton.Right);
+
+        Assert.Equal([3], requested);
+        Assert.Equal(0, state.Breakpoints.Count);
+    }
+
+    [Fact]
+    public void ASecondaryPressOnTheTextOrTheNumbersAsksForNoMenu()
+    {
+        var state = Editor("|" + Lines(5));
+        var requested = new List<int>();
+        state.GutterMenuRequested += requested.Add;
+        Frame(state, WithBreakpoints);
+        var (gutter, row, left, top) = Measure(state, WithBreakpoints, 1);
+
+        _harness.Click(gui => gui.TextEditor(state, WithBreakpoints, 600, 400), new Vector2(left + row + 4f, top + row * 0.5f),
+            MouseButton.Right);
+        _harness.Click(gui => gui.TextEditor(state, WithBreakpoints, 600, 400), new Vector2(left + gutter + 20f, top + row * 0.5f),
+            MouseButton.Right);
+
+        Assert.Empty(requested);
+    }
+
+    [Fact]
+    public void ALogpointDrawsADiamondInTheConditionalColor()
+    {
+        var state = Editor("|" + Lines(3));
+        state.Decorations.Set(1, LineDecorationKinds.BreakpointLogpoint);
+        Frame(state, WithBreakpoints);
+        var (_, row, left, top) = Measure(state, WithBreakpoints, 1);
+
+        using var image = _harness.Snapshot();
+        using var pixmap = image.PeekPixels();
+        var color = pixmap.GetPixelColor((int)(left + row * 0.5f), (int)(top + row * 0.5f));
+
+        Assert.True(color.Red > 200 && color.Green is > 120 and < 200 && color.Blue < 60, color.ToString());
+    }
+
+    [Fact]
     public void PressingBelowTheLastRowDoesNotToggleABreakpoint()
     {
         var state = Editor("|" + Lines(2));

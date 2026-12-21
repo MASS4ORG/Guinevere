@@ -9,6 +9,9 @@ sealed class TextEditorViewState
     /// <summary>Bounded long-line metrics retained independently of the shared text-layout cache.</summary>
     internal EditorLineCache Lines { get; } = new();
 
+    /// <summary>The semantic token styles resolved this frame.</summary>
+    internal SemanticStyles Semantic { get; } = new();
+
     /// <summary>How many times the colors were read from the sheets, so tests can check it is once per frame.</summary>
     internal int ColorReads { get; private set; }
 
@@ -22,6 +25,7 @@ sealed class TextEditorViewState
         {
             _colors = TextEditorColors.Read(gui);
             _colorsFrame = gui.FrameNumber;
+            Semantic.Clear();
             ColorReads++;
         }
 
@@ -75,6 +79,30 @@ sealed class TextEditorViewState
 
     /// <summary>The highlighted completion drawn this frame.</summary>
     internal int CompletionSelected;
+
+    /// <summary>The documentation drawn beside the completion list this frame, or null; fixed in the build pass.</summary>
+    internal string? CompletionDoc;
+
+    /// <summary>The signature help drawn this frame, and the signature and parameter shown; fixed in the build pass.</summary>
+    internal (SignatureHelpSession? Session, int Signature, int Parameter) Signature;
+
+    /// <summary>The code actions listed this frame, or null when the list is closed; fixed in the build pass.</summary>
+    internal IReadOnlyList<CodeActionItem>? Actions;
+
+    /// <summary>The highlighted code action drawn this frame.</summary>
+    internal int ActionSelected;
+
+    /// <summary>The rename box drawn this frame, or null; fixed in the build pass.</summary>
+    internal RenameSession? Rename;
+
+    /// <summary>The id of the rename box whose field was last given focus, so each box takes focus once.</summary>
+    internal int RenameFocusedFor;
+
+    /// <summary>Whether the rename field has held focus, so losing it later cancels the rename.</summary>
+    internal bool RenameHadFocus;
+
+    /// <summary>The word under the pointer while Ctrl is held and a host listens for navigation, drawn as a link.</summary>
+    internal (int Start, int End)? Link;
 
     /// <summary>Whether the hover box is drawn this frame; fixed in the build pass.</summary>
     internal string? HoverText;
