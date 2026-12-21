@@ -16,6 +16,10 @@ sealed partial class TextEditorView
             _gui.RequestFocus(FocusReason.Mouse);
             Press(_gui.LocalMousePosition, clicks);
         }
+        else if (interactable.OnClick(MouseButton.Right))
+        {
+            PressGutterContext(_gui.LocalMousePosition);
+        }
 
         _state.IsFocused = _gui.HasFocus();
         if (hovered)

@@ -144,6 +144,27 @@ sealed partial class TextEditorView
         }
     }
 
+    /// <summary>A secondary press on the breakpoint or glyph column asks the state's owner for that line's menu.</summary>
+    void PressGutterContext(Vector2 point)
+    {
+        if (point.X >= Inner.X + GutterWidth)
+        {
+            return;
+        }
+
+        var index = _view.Gutter.IndexAt(point.X - Inner.X, 0f, GutterWidth);
+        if (index < 0 || _view.GutterKinds[index] is not (GutterColumn.Breakpoints or GutterColumn.Glyphs))
+        {
+            return;
+        }
+
+        var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
+        if (row >= 0 && row < RowCount)
+        {
+            _state.RequestGutterMenu(_state.Folds.LineOfRow(row));
+        }
+    }
+
     /// <summary>
     /// A gutter press acts by the column under it: the breakpoint column toggles a breakpoint, the fold column folds
     /// the region starting on the line, and anywhere else selects the line.

@@ -19,6 +19,11 @@ public sealed partial class TextEditorState
     /// </summary>
     public LineDecorations Decorations { get; } = new();
 
+    /// <summary>Raised with the zero-based line when the user presses the secondary button on the breakpoint or glyph column.</summary>
+    public event Action<int>? GutterMenuRequested;
+
+    internal void RequestGutterMenu(int line) => GutterMenuRequested?.Invoke(line);
+
     /// <summary>The line the debugger stopped on, drawn as an execution decoration, or null; it follows edits.</summary>
     public int? ExecutionLine
     {

@@ -15,6 +15,9 @@ public static class LineDecorationKinds
     /// <summary>A breakpoint with a condition, drawn with a mark inside.</summary>
     public const string BreakpointConditional = "breakpoint-conditional";
 
+    /// <summary>A breakpoint that logs a message instead of stopping, drawn as a diamond.</summary>
+    public const string BreakpointLogpoint = "breakpoint-logpoint";
+
     /// <summary>A breakpoint that is turned off.</summary>
     public const string BreakpointDisabled = "breakpoint-disabled";
 

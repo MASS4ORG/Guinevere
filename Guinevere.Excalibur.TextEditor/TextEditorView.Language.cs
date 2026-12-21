@@ -100,6 +100,9 @@ sealed partial class TextEditorView
                 _gui.DrawCircleFilled(center, radius, _colors.BreakpointConditional);
                 _gui.DrawCircleFilled(center, radius * 0.4f, _colors.Gutter);
                 break;
+            case LineDecorationKinds.BreakpointLogpoint:
+                DrawDiamond(center, radius * 1.1f, _colors.BreakpointConditional);
+                break;
             case LineDecorationKinds.BreakpointDisabled:
                 _gui.DrawCircleFilled(center, radius, _colors.BreakpointDisabled);
                 break;
@@ -115,6 +118,16 @@ sealed partial class TextEditorView
                     center + new Vector2(radius, radius * 0.8f), _colors.Warning);
                 break;
         }
+    }
+
+    /// <summary>A filled diamond, the mark of a logpoint.</summary>
+    void DrawDiamond(Vector2 center, float radius, Color color)
+    {
+        var top = center + new Vector2(0, -radius);
+        var bottom = center + new Vector2(0, radius);
+        // The halves overlap by a pixel so no seam shows where they meet.
+        _gui.DrawTriangleFilled(top, center + new Vector2(-radius, 0.5f), center + new Vector2(radius, 0.5f), color);
+        _gui.DrawTriangleFilled(bottom, center + new Vector2(-radius, -0.5f), center + new Vector2(radius, -0.5f), color);
     }
 
     /// <summary>A right-pointing arrow with a stem, the debugger's current line.</summary>
