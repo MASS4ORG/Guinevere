@@ -320,9 +320,12 @@ public class TreeViewTests
         Assert.Contains(150, RowIndices(gui));
     }
 
-    /// <summary>An inline rename replaces the row's label with a field, and Enter reports the new name.</summary>
-    [Fact]
-    public void ConfirmingAnInlineRenameReportsTheNewName()
+    /// <summary>An inline rename replaces the row's label with a field, and a confirmation key reports the new name.</summary>
+    [Theory]
+    [InlineData(KeyboardKey.Enter)]
+    [InlineData(KeyboardKey.KeyPadEnter)]
+    [InlineData(KeyboardKey.Tab)]
+    public void ConfirmingAnInlineRenameReportsTheNewName(KeyboardKey key)
     {
         var items = Tree(roots: 2, childrenPerRoot: 0);
         var state = new TreeViewState();
@@ -332,7 +335,7 @@ public class TreeViewTests
         RunFrames(items, state, frames: 2, onRename: (item, name) => renamed.Add($"{item.Id}={name}"));
 
         state.EditingText = "Renamed";
-        RunFrames(items, state, frames: 1, input: WithKey(KeyboardKey.Enter),
+        RunFrames(items, state, frames: 1, input: WithKey(key),
             onRename: (item, name) => renamed.Add($"{item.Id}={name}"));
 
         Assert.Equal(["root0=Renamed"], renamed);

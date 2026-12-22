@@ -27,6 +27,39 @@ public class DelayedEditorTests
         Assert.Single(notifications);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TextCommitsWhenTabMovesFocus(bool shift)
+    {
+        using var harness = new FrameHarness(600, 300);
+        var model = new Model();
+        var draw = Draw(model, nameof(Model.Name));
+        TypeInto(harness, draw, "name/text", "typed");
+        if (shift)
+        {
+            harness.Input.PressKey(KeyboardKey.LeftShift);
+        }
+
+        harness.Input.PressKey(KeyboardKey.Tab);
+        harness.Frame(draw);
+        harness.Input.ReleaseKey(KeyboardKey.Tab);
+        harness.Frame(draw);
+        Assert.Equal("typed", model.Name);
+    }
+
+    [Fact]
+    public void NumberCommitsOnKeypadEnter()
+    {
+        using var harness = new FrameHarness(600, 300);
+        var model = new Model { Count = 2 };
+        var draw = Draw(model, nameof(Model.Count));
+        SelectAllAndType(harness, draw, "name/num", "7");
+        harness.Input.PressKey(KeyboardKey.KeyPadEnter);
+        harness.Frame(draw);
+        Assert.Equal(7, model.Count);
+    }
+
     [Fact]
     public void TextAreaCommitsWhenFocusMovesAway()
     {
