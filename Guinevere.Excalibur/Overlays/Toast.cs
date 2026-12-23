@@ -35,7 +35,7 @@ public sealed record ToastOptions
     /// <summary>Inner padding around the text in pixels.</summary>
     public float Padding { get; init; } = 12f;
 
-    /// <summary>Maximum toast width in pixels. Single-line text is never wrapped.</summary>
+    /// <summary>Maximum toast width in pixels; longer text wraps.</summary>
     public float MaxWidth { get; init; } = 320f;
 
     /// <summary>Text size in pixels.</summary>
@@ -118,12 +118,11 @@ public static partial class ControlsExtensions
         {
             var opts = entry.Payload.Options;
             var text = entry.Payload.Text;
-            using var font = new SKFont();
-            font.Size = opts.FontSize;
-            font.MeasureText(text, out var textBounds);
+            var wrapWidth = Math.Max(1f, opts.MaxWidth - opts.Padding * 2);
+            var layout = gui.LayoutPlainText(text, wrapWidth, opts.FontSize);
 
-            var width = Math.Min(textBounds.Width + opts.Padding * 2, opts.MaxWidth);
-            var height = textBounds.Height + opts.Padding * 2;
+            var width = Math.Min(layout.Width + opts.Padding * 2, opts.MaxWidth);
+            var height = layout.Height + opts.Padding * 2;
             var cornerOffset = usedHeight.GetValueOrDefault(opts.Corner);
             var position = ToastPosition(screen, opts, width, height, cornerOffset);
             usedHeight[opts.Corner] = cornerOffset + height + ToastSpacing;
@@ -145,7 +144,7 @@ public static partial class ControlsExtensions
 
                 // Built in both passes so the text node is measured during Pass1 layout; creating it
                 // only in Pass2 leaves its rect (0,0,0,0) and the glyphs draw at the canvas origin.
-                gui.DrawText(text, opts.FontSize, centerInRect: false);
+                gui.DrawText(text, opts.FontSize, wrapWidth: wrapWidth, centerInRect: false);
             }
         }
     }

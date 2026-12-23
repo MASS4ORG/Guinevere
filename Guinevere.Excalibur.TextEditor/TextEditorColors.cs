@@ -10,7 +10,9 @@ readonly record struct TextEditorColors(
     Color Information, Color Hint, Color Popup, Color PopupBorder, Color PopupSelection, Color Scrollbar,
     Color Breakpoint, Color BreakpointUnverified, Color BreakpointConditional, Color BreakpointDisabled, Color Execution,
     Color ExecutionLine, Color Inlay, Color InlayBackground, Color HighlightText, Color HighlightRead,
-    Color HighlightWrite, Color CodeAction, Color Link, Color SignatureActive, TextSpanStyle?[] Syntax)
+    Color HighlightWrite, Color CodeAction, Color Link, Color SignatureActive, Color Added,
+    Color AddedLine, Color AddedWord, Color Modified, Color ModifiedLine, Color Removed, Color RemovedLine,
+    Color RemovedWord, Color Filler, TextSpanStyle?[] Syntax)
 {
     static readonly string[] Current = ["current"];
 
@@ -18,7 +20,7 @@ readonly record struct TextEditorColors(
         [.. Enum.GetValues<SyntaxKind>().Select(static kind => "syntax-" + kind.ToString().ToLowerInvariant())];
 
     /// <summary>
-    /// Reads every color for the current node. It resolves about thirty parts, so callers read it once per frame, not
+    /// Reads every color for the current node. It resolves about forty parts, so callers read it once per frame, not
     /// per line or glyph.
     /// </summary>
     public static TextEditorColors Read(Gui gui) => new(
@@ -54,6 +56,15 @@ readonly record struct TextEditorColors(
         CodeAction: Ink(gui, "editor-code-action", Rgb(255, 204, 0)),
         Link: Ink(gui, "editor-link", Rgb(79, 193, 255)),
         SignatureActive: Ink(gui, "editor-signature-active", Rgb(79, 193, 255)),
+        Added: Ink(gui, "editor-added", Rgb(46, 160, 67)),
+        AddedLine: Back(gui, "editor-added", Color.FromArgb(38, 46, 160, 67)),
+        AddedWord: Back(gui, "editor-added-word", Color.FromArgb(90, 46, 160, 67)),
+        Modified: Ink(gui, "editor-modified", Rgb(210, 153, 34)),
+        ModifiedLine: Back(gui, "editor-modified", Color.FromArgb(38, 210, 153, 34)),
+        Removed: Ink(gui, "editor-removed", Rgb(248, 81, 73)),
+        RemovedLine: Back(gui, "editor-removed", Color.FromArgb(38, 248, 81, 73)),
+        RemovedWord: Back(gui, "editor-removed-word", Color.FromArgb(90, 248, 81, 73)),
+        Filler: Ink(gui, "editor-filler", Color.FromArgb(48, 128, 128, 128)),
         Syntax: ReadSyntax(gui));
 
     /// <summary>The squiggle color of a severity.</summary>
@@ -63,6 +74,14 @@ readonly record struct TextEditorColors(
         DiagnosticSeverity.Warning => Warning,
         DiagnosticSeverity.Information => Information,
         _ => Hint
+    };
+
+    /// <summary>The colors of a change: its gutter mark and the tints of its lines and changed words.</summary>
+    public (Color Mark, Color Line, Color Word) ChangeColors(LineChangeKind kind) => kind switch
+    {
+        LineChangeKind.Added => (Added, AddedLine, AddedWord),
+        LineChangeKind.Removed => (Removed, RemovedLine, RemovedWord),
+        _ => (Modified, ModifiedLine, ModifiedLine)
     };
 
     /// <summary>The style of a token kind, or null for plain text.</summary>

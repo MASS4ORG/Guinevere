@@ -17,13 +17,30 @@ sealed class EditorLineLayout
     }
 
     internal EditorLineLayout(AsciiLineLayout ascii) => _ascii = ascii;
+
+    /// <summary>Rows the line needs.</summary>
+    internal int Rows => _layout is { Lines.Count: > 1 and var rows } ? rows : 1;
+
     internal float Width => _layout?.Width ?? _ascii!.Width;
     internal Rect CaretBounds(int offset) => _layout?.CaretBounds(_hints?.ToLayout(offset, true) ?? offset)
         ?? new Rect(_ascii!.XAt(offset), 0, 1, _ascii.Height);
 
-    internal int OffsetAt(Vector2 point) => _layout is { } layout
-        ? _hints?.ToSource(layout.OffsetAt(point)) ?? layout.OffsetAt(point)
-        : _ascii!.OffsetAt(point.X);
+    internal int OffsetAt(Vector2 point)
+    {
+        if (_layout is not { } layout)
+        {
+            return _ascii!.OffsetAt(point.X);
+        }
+
+        var offset = layout.OffsetAt(point);
+        // The end of a wrapped row is also the start of the next one, where the caret would appear.
+        if (offset > 0 && layout.LineOf(offset) > layout.LineAt(point.Y))
+        {
+            offset = TextNavigation.PreviousBoundary(new StringTextBuffer(layout.Text), offset);
+        }
+
+        return _hints?.ToSource(offset) ?? offset;
+    }
 
     internal IReadOnlyList<Rect> RangeBounds(int start, int end)
     {

@@ -71,7 +71,7 @@ sealed partial class TextEditorView
         }
 
         ScrollSelection(point, horizontal: true);
-        var row = Math.Clamp((int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight), 0, RowCount - 1);
+        var row = Math.Clamp(RowAt(point.Y), 0, RowCount - 1);
         var anchorRow = _state.Folds.RowOfLine(anchor.Line);
         var first = Math.Min(anchorRow, row);
         var last = Math.Max(anchorRow, row);
@@ -112,7 +112,7 @@ sealed partial class TextEditorView
         {
             _state.ScrollX -= DigitWidth * 2f;
         }
-        else if (point.X > Right - ScrollbarWidth)
+        else if (point.X > Right - BarWidth)
         {
             _state.ScrollX += DigitWidth * 2f;
         }

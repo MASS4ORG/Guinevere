@@ -77,6 +77,13 @@ public static partial class EditorCommands
     /// </summary>
     internal static TextSelection RowTarget(TextEditorState state, TextSelection selection, int rows, bool extend)
     {
+        if (state.View.MoveByRows is { } move)
+        {
+            var from = extend || selection.IsEmpty ? selection.Caret : rows < 0 ? selection.Start : selection.End;
+            var (moved, aimed) = move(from, rows, selection.Column);
+            return selection.MoveTo(moved, extend, aimed);
+        }
+
         var buffer = state.Document.Buffer;
         var tabSize = state.Settings.TabSize;
         var line = buffer.LineOf(selection.Caret);

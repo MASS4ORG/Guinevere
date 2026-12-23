@@ -418,6 +418,30 @@ public class TreeViewTests
     }
 
     [Fact]
+    public void CollapseAllHidesEveryChildAtAnyDepth()
+    {
+        var state = new TreeViewState();
+        state.ExpandAll();
+        state.SetExpanded("root0", expanded: true);
+        state.CollapseAll();
+
+        var gui = RunFrames(Tree(roots: 3, childrenPerRoot: 2), state);
+
+        Assert.Equal(3, RowNodeCount(gui));
+    }
+
+    [Fact]
+    public void ARowDrawsItsDetailInItsOwnStyledNode()
+    {
+        var items = new List<TreeItem> { new("a", "Name", 0, Detail: "3 warnings"), new("b", "Plain", 0) };
+
+        var gui = RunFrames(items, new TreeViewState());
+
+        Assert.NotNull(gui.RootNode!.FindChildById("treeview/row0/detail"));
+        Assert.Null(gui.RootNode!.FindChildById("treeview/row1/detail"));
+    }
+
+    [Fact]
     public void ClickingARowSelectsItAndReportsTheClick()
     {
         var state = new TreeViewState();

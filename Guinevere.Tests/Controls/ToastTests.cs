@@ -135,6 +135,22 @@ public class ToastTests
     }
 
     [Fact]
+    public void TextLongerThanTheToastWraps()
+    {
+        var gui = CreateGui();
+        Frame(gui, static g =>
+        {
+            g.Toast("Short");
+            g.Toast(string.Join(' ', Enumerable.Repeat("word", 60)));
+        });
+
+        var toasts = ToastsOf(gui.RootNode!);
+        Assert.Equal(new ToastOptions().MaxWidth, toasts[1].Rect.W, 40f);
+        Assert.True(toasts[1].Rect.H > toasts[0].Rect.H * 2f);
+        Assert.True(toasts[1].Rect.Y + toasts[1].Rect.H < toasts[0].Rect.Y);
+    }
+
+    [Fact]
     public void ExpiredToastsDisappear()
     {
         var gui = CreateGui();

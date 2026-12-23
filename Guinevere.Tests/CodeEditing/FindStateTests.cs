@@ -19,6 +19,8 @@ public class FindStateTests
         find.MatchCase = true;
         Assert.Single(find.Matches(document));
         find.UseRegex = true;
+        find.Query = "food|foo";
+        Assert.Equal(2, find.Matches(document).Count);
         find.Query = "(";
         Assert.Empty(find.Matches(document));
         Assert.NotNull(find.Error);

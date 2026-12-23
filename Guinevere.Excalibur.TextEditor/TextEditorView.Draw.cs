@@ -13,7 +13,7 @@ sealed partial class TextEditorView
             var line = _state.Folds.LineOfRow(row);
             if (_options.HighlightCurrentLine && caretLines.Contains(line) && document.Primary.IsEmpty)
             {
-                _gui.DrawRect(new Rect(Inner.X, RowY(row), Inner.W, LineHeight), _colors.CurrentLine);
+                _gui.DrawRect(RowBand(row), _colors.CurrentLine);
             }
 
             if (_state.Decorations.Count > 0)
@@ -22,6 +22,8 @@ sealed partial class TextEditorView
             }
         }
 
+        DrawAppearances(first, count);
+        DrawGaps();
         DrawDocumentHighlights(first, count);
         DrawFindMatches(first, count);
         DrawSelections(first, count);
@@ -35,7 +37,8 @@ sealed partial class TextEditorView
             layout.Draw(_gui, new Vector2(origin, RowY(row)), _colors.Text, _state.ScrollX, TextWidth);
             if (_state.IsFolded(line))
             {
-                DrawFoldedMarker(origin + layout.Width, RowY(row));
+                var end = layout.CaretBounds(Buffer.LineLength(line));
+                DrawFoldedMarker(origin + end.X, RowY(row) + end.Y);
             }
         }
 
@@ -68,12 +71,13 @@ sealed partial class TextEditorView
             var layout = LineLayout(line);
             foreach (var bounds in layout.RangeBounds(from, to))
             {
-                draw(new Rect(origin + bounds.X, RowY(row), bounds.W, LineHeight));
+                draw(new Rect(origin + bounds.X, RowY(row) + bounds.Y, bounds.W, LineHeight));
             }
 
             if (lineBreaks && end > lineStart + length && start <= lineStart + length)
             {
-                draw(new Rect(origin + layout.CaretBounds(length).X, RowY(row), DigitWidth * 0.6f, LineHeight));
+                var caret = layout.CaretBounds(length);
+                draw(new Rect(origin + caret.X, RowY(row) + caret.Y, DigitWidth * 0.6f, LineHeight));
             }
         }
     }
@@ -92,7 +96,7 @@ sealed partial class TextEditorView
 
     void DrawFindMatches(int first, int count)
     {
-        if (!_state.Find.IsOpen || count == 0)
+        if (!(_state.Find.IsOpen || _state.Find.ShowMatches) || count == 0)
         {
             return;
         }
@@ -241,9 +245,19 @@ sealed partial class TextEditorView
 
     void DrawScrollbar()
     {
+        if (_options.HostScrolls)
+        {
+            return;
+        }
+
         if (MaxScrollY > 0f)
         {
             _gui.DrawRect(ThumbRect(), _colors.Scrollbar, 3f);
+        }
+
+        if (MaxScrollX > 0f)
+        {
+            _gui.DrawRect(HorizontalThumbRect(), _colors.Scrollbar, 3f);
         }
     }
 }

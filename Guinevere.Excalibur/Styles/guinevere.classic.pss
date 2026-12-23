@@ -246,6 +246,17 @@ tab marker { background-color = $accent; }
 tab dirty { background-color = $accent; }
 tab-close { border-radius = 2; :hover { background-color = $surface-hover; } }
 
+// Docked strips paint $dock-tabstrip (Rider-like by default). The "tabs-transparent" class on the dock space gives the
+// Unity look: the window shows through the strip and the selected tab joins its panel under an accent line.
+$dock-tabstrip = $base-background;
+dockspace tabstrip { background-color = $dock-tabstrip; }
+dockspace.tabs-transparent tabstrip { background-color = transparent; }
+dockspace.tabs-transparent tabstrip > tab { border-radius = $radius $radius 0 0; }
+dockspace.tabs-transparent tabstrip > tab:selected { background-color = $surface-active; color = $text; }
+dockspace.tabs-transparent tab marker { background-color = $accent; }
+dockspace.tabs-transparent tab:selected tab-close { color = $text; }
+dockspace.tabs-transparent tab:selected dirty { background-color = $accent; }
+
 // gui.Tabs, gui.VerticalTabs (class "vertical") and gui.PillTabs (class "pill"); "plain" drops the boxes. The
 // content sits in a "tabpanel".
 tabbar { background-color = $surface-hover; border-color = $border; border-width = 1; border-radius = $radius; }
@@ -307,6 +318,7 @@ tree-row {
 }
 tree-expander { width = 14; color = $text-disabled; :hover { color = $text; } }
 tree-icon { width = 16; }
+tree-detail { color = $text-dim; }
 tree-cell.end { align-items = end; }
 tree-cell.center { align-items = center; }
 tree-ghost { background-color = $selected; border-radius = 3; color = $text; }
@@ -378,6 +390,15 @@ $editor-highlight-write = #ea5c0050;
 $editor-code-action = #ffcc00;
 $editor-link = #4fc1ff;
 $editor-signature-active = #4fc1ff;
+$editor-added = #2ea043;
+$editor-added-line = #2ea04326;
+$editor-added-word = #2ea0435a;
+$editor-modified = #d29922;
+$editor-modified-line = #d2992226;
+$editor-removed = #f85149;
+$editor-removed-line = #f8514926;
+$editor-removed-word = #f851495a;
+$editor-filler = #80808030;
 $syntax-keyword = #569cd6;
 $syntax-type = #4ec9b0;
 $syntax-function = #dcdcaa;
@@ -413,6 +434,12 @@ editor-highlight-write { background-color = $editor-highlight-write; }
 editor-code-action { color = $editor-code-action; }
 editor-link { color = $editor-link; }
 editor-signature-active { color = $editor-signature-active; }
+editor-added { color = $editor-added; background-color = $editor-added-line; }
+editor-added-word { background-color = $editor-added-word; }
+editor-modified { color = $editor-modified; background-color = $editor-modified-line; }
+editor-removed { color = $editor-removed; background-color = $editor-removed-line; }
+editor-removed-word { background-color = $editor-removed-word; }
+editor-filler { color = $editor-filler; }
 syntax-keyword { color = $syntax-keyword; }
 syntax-type { color = $syntax-type; }
 syntax-function { color = $syntax-function; }

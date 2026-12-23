@@ -83,6 +83,29 @@ public class DockSpaceRenderTests
         Assert.False(changed.Value);
     }
 
+    /// <summary>The docked strip is the panel tone by default, clear with the class, and follows the token.</summary>
+    [Theory]
+    [InlineData(null, null, "md-surface-container-low")]
+    [InlineData("tabs-transparent", null, null)]
+    [InlineData(null, "$dock-tabstrip = #ff0000;", "dock-tabstrip")]
+    public void DockTabStripColorFollowsClassAndToken(string? styleClass, string? sheet, string? token)
+    {
+        var gui = RenderDock(new DockLayout { Root = new DockLeaf("scene") }, out _, sheet: sheet);
+
+        var style = gui.ResolveStyle("tabstrip", ancestors: [new StyleTarget("dockspace", null,
+            styleClass is null ? [] : [styleClass])]);
+
+        var color = style.GetColor("background-color")!.Value;
+        if (token is null)
+        {
+            Assert.Equal(0, color.A);
+        }
+        else
+        {
+            Assert.Equal(gui.StyleSheets.GetTokenColor(token)!.Value, color);
+        }
+    }
+
     const float SplitterThickness = 6f;
     const float TabIconSize = 14f;
 

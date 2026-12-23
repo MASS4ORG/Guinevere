@@ -42,6 +42,9 @@ public sealed class FindState
     /// <summary>Whether the find bar is shown.</summary>
     public bool IsOpen { get; set; }
 
+    /// <summary>Whether the matches are marked in the text while the find bar is closed, for a host with its own search.</summary>
+    public bool ShowMatches { get; set; }
+
     /// <summary>Whether the replace field is shown.</summary>
     public bool ShowReplace { get; set; }
 
@@ -128,7 +131,7 @@ public sealed class FindState
         var pattern = UseRegex ? Query : Regex.Escape(Query);
         if (WholeWord)
         {
-            pattern = $@"(?<![\w]){pattern}(?![\w])";
+            pattern = $@"(?<![\w])(?:{pattern})(?![\w])";
         }
 
         var options = RegexOptions.Multiline | RegexOptions.CultureInvariant

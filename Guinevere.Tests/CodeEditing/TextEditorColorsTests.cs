@@ -38,7 +38,10 @@ public sealed class TextEditorColorsTests : IDisposable
         ExecutionLine: Argb(56, 255, 238, 0), Inlay: Argb(200, 140, 140, 140), InlayBackground: Argb(40, 128, 128, 128),
         HighlightText: Argb(64, 120, 120, 140), HighlightRead: Argb(64, 55, 148, 255),
         HighlightWrite: Argb(80, 234, 92, 0), CodeAction: Argb(255, 255, 204, 0), Link: Argb(255, 79, 193, 255),
-        SignatureActive: Argb(255, 79, 193, 255), Syntax: Styles(SyntaxTheme.Dark));
+        SignatureActive: Argb(255, 79, 193, 255), Added: Argb(255, 46, 160, 67), AddedLine: Argb(38, 46, 160, 67),
+        AddedWord: Argb(90, 46, 160, 67), Modified: Argb(255, 210, 153, 34), ModifiedLine: Argb(38, 210, 153, 34),
+        Removed: Argb(255, 248, 81, 73), RemovedLine: Argb(38, 248, 81, 73), RemovedWord: Argb(90, 248, 81, 73),
+        Filler: Argb(48, 128, 128, 128), Syntax: Styles(SyntaxTheme.Dark));
 
     static TextEditorColors Light => Dark with
     {
@@ -91,14 +94,16 @@ public sealed class TextEditorColorsTests : IDisposable
             "editor", "editor-gutter", "editor-current-line", "editor-selection", "editor-find-match",
             "editor-bracket-match", "editor-popup", "editor-popup-selection", "editor-scrollbar", "editor-inlay",
             "editor-execution", "editor-highlight-text", "editor-highlight-read", "editor-highlight-write",
+            "editor-added", "editor-added-word", "editor-modified", "editor-removed", "editor-removed-word",
         ];
         string[] inks =
         [
             "editor", "editor-line-number", "editor-caret", "editor-error", "editor-warning", "editor-information",
             "editor-hint", "editor-breakpoint", "editor-breakpoint-unverified", "editor-breakpoint-conditional",
             "editor-breakpoint-disabled", "editor-execution", "editor-inlay", "editor-code-action", "editor-link",
-            "editor-signature-active", "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number",
-            "syntax-comment", "syntax-preprocessor", "syntax-constant",
+            "editor-signature-active", "editor-added", "editor-modified", "editor-removed", "editor-filler",
+            "syntax-keyword", "syntax-type", "syntax-function", "syntax-string", "syntax-number", "syntax-comment",
+            "syntax-preprocessor", "syntax-constant",
         ];
 
         foreach (var part in backgrounds)

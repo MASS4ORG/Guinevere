@@ -155,7 +155,7 @@ sealed partial class TextEditorView
             && (decoration.Background ?? (decoration.Kind == LineDecorationKinds.Execution ? _colors.ExecutionLine
                 : null)) is { } color)
         {
-            _gui.DrawRect(new Rect(Inner.X, RowY(row), Inner.W, LineHeight), color);
+            _gui.DrawRect(RowBand(row), color);
         }
     }
 
@@ -194,7 +194,7 @@ sealed partial class TextEditorView
     (int Start, int End)? LinkAt(Vector2 point)
     {
         if (!_state.HandlesNavigation || KeyChord.Held(_gui.Input) != KeyModifiers.Control
-            || point.X < TextLeft - TextPadding || point.X >= Right - ScrollbarWidth)
+            || point.X < TextLeft - TextPadding || point.X >= Right - BarWidth)
         {
             return null;
         }

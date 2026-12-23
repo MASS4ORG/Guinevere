@@ -19,6 +19,7 @@ sealed partial class TextEditorView
     readonly List<SyntaxToken> _tokens = [];
     readonly Dictionary<int, EditorLineLayout> _lineLayouts = [];
     TextLayoutOptions _layoutOptions = new();
+    TextLayoutOptions? _wrapOptions;
     Font _font = null!;
     float _size;
     int _tokenBudget = TokenBudget;
@@ -57,13 +58,22 @@ sealed partial class TextEditorView
     float TextLeft => Inner.X + GutterWidth + TextPadding;
 
     /// <summary>Width the text can use, left of the scrollbar.</summary>
-    float TextWidth => Math.Max(0f, Inner.W - GutterWidth - TextPadding - ScrollbarWidth);
+    float TextWidth => Math.Max(0f, Inner.W - GutterWidth - TextPadding - BarWidth);
+
+    /// <summary>Room for a scrollbar, which a host that scrolls does not need.</summary>
+    float BarWidth => _options.HostScrolls ? 0f : ScrollbarWidth;
 
     int RowCount => _state.Folds.RowCount(Buffer.LineCount);
 
-    float MaxScrollY => Math.Max(0f, (RowCount - 1) * LineHeight);
+    EditorRows Rows => _view.Rows;
 
-    float MaxScrollX => Math.Max(0f, _view.WidestLine + DigitWidth * 2f - TextWidth);
+    float MaxScrollY => Math.Max(0f, _options.HostScrolls
+        ? Rows.Total * LineHeight - Inner.H : (Rows.Total - 1) * LineHeight);
+
+    float MaxScrollX => _view.WidestLine <= TextWidth ? 0f : _view.WidestLine + DigitWidth * 2f - TextWidth;
+
+    /// <summary>Height the text can use, above the horizontal scrollbar when there is one.</summary>
+    float ViewHeight => MaxScrollX > 0f ? Math.Max(LineHeight, Inner.H - BarWidth) : Inner.H;
 
     internal void Frame()
     {
@@ -81,6 +91,7 @@ sealed partial class TextEditorView
         {
             _gui.ClipContent();
             HandleInput();
+            UpdateRows();
             ReportVisibleLines();
             _state.Update(_gui.Clock.Elapsed);
             if (_state.IsWaitingForProviders)
@@ -111,20 +122,14 @@ sealed partial class TextEditorView
         DigitWidth = digits.Width;
         ResolveGutter();
         _state.PageRows = Math.Max(1, (int)(Inner.H / LineHeight));
+        if (_gui.Pass == Pass.Pass2Render)
+        {
+            UpdateRows();
+        }
     }
 
     TextLayout Layout(RichText text) => _gui.LayoutText(text, 0, _size, _font, _layoutOptions);
 
-    /// <summary>The first row drawn and the number of rows that fit.</summary>
-    (int First, int Count) VisibleRows()
-    {
-        var first = Math.Max(0, (int)(_state.ScrollY / LineHeight));
-        var count = Math.Min(RowCount - first, (int)Math.Ceiling(Inner.H / LineHeight) + 1);
-        return (first, Math.Max(0, count));
-    }
-
-    /// <summary>Top of a row on screen.</summary>
-    float RowY(int row) => Inner.Y + row * LineHeight - _state.ScrollY;
 
     /// <summary>
     /// The layout of a line with its syntax colors, or a plain layout while the highlighter is still catching up
@@ -166,11 +171,17 @@ sealed partial class TextEditorView
     {
         var text = Buffer.Line(line);
         var hints = HintsOfLine(line, text.Length);
-        var rich = new RichText(hints is null ? text : hints.Insert(text));
+        var rich = LineText(text, hints);
         StyleLine(rich, text, line, hints);
         StyleSemanticTokens(rich, line, text.Length, hints);
         StyleHints(rich, hints);
-        return new EditorLineLayout(Layout(rich), hints);
+        var layout = new EditorLineLayout(LayoutLine(rich, text.Length), hints);
+        if (Rows.Wraps && Rows.Correct(line, layout.Rows))
+        {
+            _gui.RequestFrame();
+        }
+
+        return layout;
     }
 
     void StyleLine(RichText rich, string text, int line, InlineHintMap? hints)
@@ -207,7 +218,7 @@ sealed partial class TextEditorView
     /// <summary>The offset under a point relative to the node's coordinate space, clamped to the text.</summary>
     internal int OffsetAt(Vector2 point)
     {
-        var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
+        var row = RowAt(point.Y);
         if (row < 0)
         {
             return 0;
@@ -220,7 +231,8 @@ sealed partial class TextEditorView
 
         var line = _state.Folds.LineOfRow(row);
         var layout = LineLayout(line);
-        var column = layout.OffsetAt(new Vector2(point.X - TextLeft + _state.ScrollX, LineHeight * 0.5f));
+        var column = layout.OffsetAt(new Vector2(point.X - TextLeft + _state.ScrollX,
+            Math.Max(0f, point.Y - RowY(row))));
         return Buffer.LineStart(line) + Math.Min(column, Buffer.LineLength(line));
     }
 
@@ -234,13 +246,14 @@ sealed partial class TextEditorView
         }
 
         var row = _state.Folds.RowOfLine(line);
-        if (RowY(row) + LineHeight < Inner.Y || RowY(row) > Bottom)
+        var top = RowY(row);
+        if (top + Rows.Height(row) * LineHeight < Inner.Y || top > Bottom)
         {
             return null;
         }
 
         var caret = LineLayout(line).CaretBounds(offset - Buffer.LineStart(line));
-        return new Rect(TextLeft - _state.ScrollX + caret.X, RowY(row), 2f, LineHeight);
+        return new Rect(TextLeft - _state.ScrollX + caret.X, top + caret.Y, 2f, LineHeight);
     }
 
     /// <summary>Scrolls the primary caret into view after a command moved it, unfolding a region hiding it.</summary>
@@ -250,8 +263,14 @@ sealed partial class TextEditorView
         {
             _state.RevealCaret = false;
             var caret = _state.Document.Primary.Caret;
-            _state.Folds.Reveal(Buffer.LineOf(caret));
-            RevealRow(_state.Folds.RowOfLine(Buffer.LineOf(caret)) * LineHeight);
+            var line = Buffer.LineOf(caret);
+            if (_state.Folds.Reveal(line))
+            {
+                UpdateRows();
+            }
+
+            RevealRow(Rows.Top(_state.Folds.RowOfLine(line)) * LineHeight
+                + LineLayout(line).CaretBounds(caret - Buffer.LineStart(line)).Y);
             if (CaretRect(caret) is { } rect)
             {
                 var x = rect.X - TextLeft + _state.ScrollX;
@@ -265,17 +284,24 @@ sealed partial class TextEditorView
                 }
             }
 
-            _view.WidestLine = Math.Max(_view.WidestLine, _state.ScrollX + TextWidth);
+            if (_state.ScrollX > 0f)
+            {
+                _view.WidestLine = Math.Max(_view.WidestLine, _state.ScrollX + TextWidth - DigitWidth * 2f);
+            }
         }
 
-        _state.ScrollY = Math.Clamp(_state.ScrollY, 0f, MaxScrollY);
+        if (!_options.HostScrolls)
+        {
+            _state.ScrollY = Math.Clamp(_state.ScrollY, 0f, MaxScrollY);
+        }
+
         _state.ScrollX = Math.Clamp(_state.ScrollX, 0f, MaxScrollX);
     }
 
     /// <summary>Scrolls a row at <paramref name="top"/> into view, to the middle of the view when it was off screen and centering was asked for.</summary>
     void RevealRow(float top)
     {
-        var offscreen = top < _state.ScrollY || top + LineHeight > _state.ScrollY + Inner.H;
+        var offscreen = top < _state.ScrollY || top + LineHeight > _state.ScrollY + ViewHeight;
         if (_state.CenterCaret && offscreen)
         {
             _state.ScrollY = Math.Clamp(top - (Inner.H - LineHeight) * 0.5f, 0f, MaxScrollY);
@@ -284,9 +310,9 @@ sealed partial class TextEditorView
         {
             _state.ScrollY = top;
         }
-        else if (top + LineHeight > _state.ScrollY + Inner.H)
+        else if (top + LineHeight > _state.ScrollY + ViewHeight)
         {
-            _state.ScrollY = top + LineHeight - Inner.H;
+            _state.ScrollY = top + LineHeight - ViewHeight;
         }
 
         _state.CenterCaret = false;

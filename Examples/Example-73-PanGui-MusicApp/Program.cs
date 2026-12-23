@@ -1381,16 +1381,8 @@ public partial class Program
         return popup;
     }
 
-    float GetPopupVisibility()
-    {
-        // This API is particularly likely to become something different, or be completely removed.
-        // It's meant to solve the problem of getting computed values that are not yet known during
-        // this pass, but were known or calculated during the previous pass.
-        //
-        // For now, this is kind of a temporary hack; don't worry about it, we will have a much better
-        // solution for this problem before PanGui launches.
-        return _gui.GetValue<float>("maxPopupVisibility", Pass.PreviousPass, 0f);
-    }
+    float GetPopupVisibility() => 
+        _gui.GetValue<float>("maxPopupVisibility", Pass.PreviousPass, 0f);
 
     LayoutNode DrawTooltip(Vector2 pivot, string text)
     {

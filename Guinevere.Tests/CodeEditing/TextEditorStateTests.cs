@@ -202,4 +202,24 @@ public class TextEditorStateTests
         Assert.Empty(tokens);
         Assert.Equal(0, budget);
     }
+
+    [Fact]
+    public void TwoViewsShareTheTextAndItsHistoryButNotTheirMarks()
+    {
+        var first = EditorTestText.Editor("one|\ntwo");
+        var second = new TextEditorState(first.Document);
+        second.Changes.Set([new LineChange(1, 1, LineChangeKind.Added)]);
+
+        first.Type("\n");
+
+        Assert.Equal("one\n\ntwo", second.Text);
+        Assert.Equal([new LineChange(2, 1, LineChangeKind.Added)], second.Changes.All);
+        Assert.Empty(first.Changes.All);
+        Assert.True(second.Execute("undo"));
+        Assert.Equal("one\ntwo", first.Text);
+
+        second.Detach();
+        first.Type("\n");
+        Assert.Equal([new LineChange(1, 1, LineChangeKind.Added)], second.Changes.All);
+    }
 }

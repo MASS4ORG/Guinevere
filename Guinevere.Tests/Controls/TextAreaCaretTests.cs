@@ -59,4 +59,19 @@ public class TextAreaCaretTests
         Assert.Equal(text.Length, state.SelectionEnd);
         Assert.DoesNotContain(harness.Gui.RootNode!.Children[0].Children, child => child.Rect is { W: 0, H: 0 });
     }
+
+    [Fact]
+    public void TheTextOfATallAreaStartsAtItsTop()
+    {
+        using var harness = new FrameHarness();
+        var text = "first\nsecond";
+        void Draw(Gui gui) => gui.TextArea(ref text, id: "notes").Width(300).Height(200);
+
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+
+        var area = harness.Gui.RootNode!.Children[0];
+        var top = area.Children.Min(child => child.Rect.Y);
+        Assert.InRange(top - area.InnerRect.Y, -1f, 1f);
+    }
 }

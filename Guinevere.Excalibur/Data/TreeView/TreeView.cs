@@ -430,6 +430,22 @@ public static partial class ControlsExtensions
         }
 
         RenderRowLabel(gui, state, theme, item, isEditing, isSelected, onRename);
+        RenderRowDetail(gui, theme, item, ids, isEditing);
+    }
+
+    static void RenderRowDetail(Gui gui, TreeViewMetrics theme, TreeItem item, TreeRowIds ids, bool isEditing)
+    {
+        if (isEditing || string.IsNullOrEmpty(item.Detail))
+        {
+            return;
+        }
+
+        var node = gui.StyledNode("tree-detail", id: ids.Detail).AlignContentY(0.5f);
+        SizeUnlessStyled(node, null, Size.Pixels(theme.RowHeight));
+        using (node.Enter())
+        {
+            gui.DrawText(item.Detail, theme.FontSize, centerInRect: false);
+        }
     }
 
     static void RenderRowIcon(Gui gui, TreeViewMetrics theme, TreeRowIds ids, Action<Gui> icon)

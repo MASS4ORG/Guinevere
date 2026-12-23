@@ -1,19 +1,50 @@
 namespace Guinevere;
 
 /// <summary>
-/// Folded regions and the mapping between visible rows and buffer lines. Hidden lines are kept as merged intervals,
-/// so the mapping costs O(folds) instead of O(lines).
+/// Folded regions, excerpts and the mapping between visible rows and buffer lines. Hidden lines are kept as merged
+/// intervals, so the mapping costs O(folds) instead of O(lines).
 /// </summary>
 sealed class FoldingState
 {
+    // Past every line; far enough from the largest integer to add to.
+    const int EndOfText = int.MaxValue / 2;
+    const int RevealedContext = 2;
+
     readonly SortedDictionary<int, int> _folded = [];
     List<(int First, int Last)> _hidden = [];
+
+    /// <summary>The hidden lines, replaced by every change of the folds.</summary>
+    internal object Hidden => _hidden;
 
     /// <summary>The foldable ranges last reported by the provider, sorted by start line.</summary>
     internal IReadOnlyList<FoldingRange> Ranges { get; private set; } = [];
 
     /// <summary>The folded ranges as start line to end line.</summary>
     internal IReadOnlyDictionary<int, int> Folded => _folded;
+
+    /// <summary>The only lines shown, sorted and apart from each other, or empty for every line.</summary>
+    internal IReadOnlyList<LineExcerpt> Excerpts { get; private set; } = [];
+
+    /// <summary>Shows only some lines, or every line when the list is empty.</summary>
+    internal void SetExcerpts(IEnumerable<LineExcerpt> excerpts)
+    {
+        var merged = new List<LineExcerpt>();
+        foreach (var excerpt in excerpts.Where(static excerpt => excerpt.Last >= Math.Max(0, excerpt.First))
+                     .OrderBy(static excerpt => excerpt.First))
+        {
+            if (merged.Count > 0 && excerpt.First <= merged[^1].Last + 1)
+            {
+                merged[^1] = merged[^1] with { Last = Math.Max(merged[^1].Last, excerpt.Last) };
+            }
+            else
+            {
+                merged.Add(excerpt with { First = Math.Max(0, excerpt.First) });
+            }
+        }
+
+        Excerpts = merged;
+        Rebuild();
+    }
 
     /// <summary>Replaces the foldable ranges, keeping folds whose start line still starts a range.</summary>
     internal void SetRanges(IReadOnlyList<FoldingRange> ranges)
@@ -29,6 +60,19 @@ sealed class FoldingState
             {
                 _folded.Remove(start);
             }
+        }
+
+        Rebuild();
+    }
+
+    /// <summary>Replaces the foldable ranges and folds them all.</summary>
+    internal void Fold(IReadOnlyList<FoldingRange> ranges)
+    {
+        Ranges = Normalize(ranges);
+        _folded.Clear();
+        foreach (var range in Ranges)
+        {
+            _folded[range.StartLine] = range.EndLine;
         }
 
         Rebuild();
@@ -84,10 +128,16 @@ sealed class FoldingState
         return true;
     }
 
-    /// <summary>Unfolds every region hiding a line, so a caret moved there becomes visible.</summary>
+    /// <summary>Unfolds every region hiding a line and adds it to the excerpts, so a caret moved there becomes visible.</summary>
     internal bool Reveal(int line)
     {
         var removed = false;
+        if (Excerpts.Count > 0 && !Excerpts.Any(excerpt => line >= excerpt.First && line <= excerpt.Last))
+        {
+            SetExcerpts([.. Excerpts, new LineExcerpt(line - RevealedContext, line + RevealedContext)]);
+            removed = true;
+        }
+
         foreach (var (start, end) in _folded.ToList())
         {
             if (line > start && line <= end)
@@ -114,11 +164,13 @@ sealed class FoldingState
     /// <summary>Keeps folds on the same text after lines are added or removed below <paramref name="line"/>.</summary>
     internal void Shift(int line, int delta)
     {
-        if (delta == 0 || _folded.Count == 0)
+        if (delta == 0 || (_folded.Count == 0 && Excerpts.Count == 0))
         {
             return;
         }
 
+        SetExcerpts(Excerpts.Select(excerpt => new LineExcerpt(LineChanges.MoveBoundary(excerpt.First, line, delta),
+            LineChanges.MoveBoundary(excerpt.Last + 1, line, delta) - 1)));
         var moved = new List<(int Start, int End)>();
         foreach (var (start, end) in _folded)
         {
@@ -148,7 +200,7 @@ sealed class FoldingState
         return newEnd > newStart && newStart >= 0 ? (newStart, newEnd) : null;
     }
 
-    /// <summary>Whether a line is inside a folded region.</summary>
+    /// <summary>Whether a line is inside a folded region or outside the excerpts.</summary>
     internal bool IsHidden(int line)
     {
         foreach (var (first, last) in _hidden)
@@ -199,7 +251,7 @@ sealed class FoldingState
         return line;
     }
 
-    /// <summary>The row showing a line, or the row of the fold hiding it.</summary>
+    /// <summary>The row showing a line, or the last row above the lines hiding it.</summary>
     internal int RowOfLine(int line)
     {
         var row = line;
@@ -213,15 +265,15 @@ sealed class FoldingState
             row -= Math.Min(line, last) - first + 1;
         }
 
-        return row;
+        return Math.Max(0, row);
     }
 
     void Rebuild()
     {
         var hidden = new List<(int First, int Last)>();
-        foreach (var (start, end) in _folded)
+        foreach (var (first, end) in _folded.Select(static fold => (First: fold.Key + 1, Last: fold.Value))
+                     .Concat(OutsideExcerpts()).OrderBy(static range => range.First))
         {
-            var first = start + 1;
             if (hidden.Count > 0 && first <= hidden[^1].Last + 1)
             {
                 hidden[^1] = (hidden[^1].First, Math.Max(hidden[^1].Last, end));
@@ -234,4 +286,30 @@ sealed class FoldingState
 
         _hidden = hidden;
     }
+
+    IEnumerable<(int First, int Last)> OutsideExcerpts()
+    {
+        if (Excerpts.Count == 0)
+        {
+            yield break;
+        }
+
+        var next = 0;
+        foreach (var excerpt in Excerpts)
+        {
+            if (excerpt.First > next)
+            {
+                yield return (next, excerpt.First - 1);
+            }
+
+            next = excerpt.Last + 1;
+        }
+
+        yield return (next, EndOfText);
+    }
 }
+
+/// <summary>A run of lines an editor shows of a longer text.</summary>
+/// <param name="First">The zero-based first line.</param>
+/// <param name="Last">The last line, included; past the end of the text it means the rest of it.</param>
+public readonly record struct LineExcerpt(int First, int Last);

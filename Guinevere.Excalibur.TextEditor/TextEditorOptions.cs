@@ -35,6 +35,22 @@ public sealed record TextEditorOptions
 
     /// <summary>Whether lines holding a caret are highlighted.</summary>
     public bool HighlightCurrentLine { get; init; } = true;
+
+    /// <summary>Whether lines longer than the editor continue on the next row instead of scrolling sideways.</summary>
+    public bool WordWrap { get; init; }
+
+    /// <summary>
+    /// Whether the host scrolls the text, for an editor that is one part of a longer page: the editor draws at
+    /// <see cref="TextEditorState.ScrollY"/> as the host set it, shows no scrollbars and leaves the wheel alone. It
+    /// still changes the offset to bring the caret into view; the host moves the page by the difference.
+    /// </summary>
+    public bool HostScrolls { get; init; }
+
+    /// <summary>
+    /// How each zero-based line is shown, for an editor that shows one side of a comparison, or null to number the
+    /// lines in order.
+    /// </summary>
+    public Func<int, LineAppearance>? LineAppearance { get; init; }
 }
 
 /// <summary>What a text editor reports for the frame.</summary>

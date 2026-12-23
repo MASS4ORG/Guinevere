@@ -107,6 +107,8 @@ sealed partial class TextEditorView
                 DrawGutterCell(_view.GutterKinds[i], Inner.X + x, width, y, line, caretLines);
             }
         }
+
+        DrawChangeBars(first, count);
     }
 
     void DrawGutterCell(GutterColumn kind, float x, float width, float y, int line, HashSet<int> caretLines)
@@ -116,8 +118,8 @@ sealed partial class TextEditorView
             case GutterColumn.Breakpoints or GutterColumn.Glyphs:
                 DrawGlyph(new Vector2(x + width * 0.5f, y + LineHeight * 0.5f), line, kind == GutterColumn.Breakpoints);
                 break;
-            case GutterColumn.LineNumbers:
-                var number = Layout(new RichText((line + 1).ToString()));
+            case GutterColumn.LineNumbers when AppearanceOf(line).Number is { } shown:
+                var number = Layout(new RichText(shown.ToString()));
                 var color = caretLines.Contains(line) ? _colors.ActiveLineNumber : _colors.LineNumber;
                 _gui.DrawTextLayout(number, new Vector2(x + width - number.Width, y), color);
                 break;
@@ -158,7 +160,7 @@ sealed partial class TextEditorView
             return;
         }
 
-        var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
+        var row = RowAt(point.Y);
         if (row >= 0 && row < RowCount)
         {
             _state.RequestGutterMenu(_state.Folds.LineOfRow(row));
@@ -172,11 +174,16 @@ sealed partial class TextEditorView
     void PressGutter(Vector2 point, int offset)
     {
         var line = Buffer.LineOf(offset);
+        if (point.X < Inner.X + ChangePressWidth && _state.PressChange(line))
+        {
+            return;
+        }
+
         var index = _view.Gutter.IndexAt(point.X - Inner.X, 0f, GutterWidth);
         var kind = index >= 0 ? _view.GutterKinds[index] : GutterColumn.Spacer;
         if (kind is GutterColumn.Breakpoints or GutterColumn.Glyphs)
         {
-            var row = (int)Math.Floor((point.Y - Inner.Y + _state.ScrollY) / LineHeight);
+            var row = RowAt(point.Y);
             if (row >= 0 && row < RowCount && ShowsLightbulb(line))
             {
                 _state.OpenCodeActionMenu();

@@ -29,8 +29,18 @@ public sealed partial class TextEditorState
 
     /// <summary>Creates an editor over a buffer, such as a <see cref="StringTextBuffer"/> for small texts.</summary>
     public TextEditorState(ITextBuffer buffer, LanguageServices? language = null)
+        : this(new TextDocument(buffer), language)
     {
-        Document = new TextDocument(buffer);
+    }
+
+    /// <summary>
+    /// Creates another view of a document that an editor already shows: the text, the selections and the undo history
+    /// are shared, and everything else belongs to each view. Call <see cref="Detach"/> when the view closes first.
+    /// </summary>
+    public TextEditorState(TextDocument document, LanguageServices? language = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        Document = document;
         Document.Changed += OnChanged;
         _language = language ?? LanguageServices.PlainText;
         Tokens.Use(_language.Highlighter);
@@ -79,8 +89,12 @@ public sealed partial class TextEditorState
         {
             Document.Load(value);
             Folds.SetRanges([]);
+            Folds.SetExcerpts([]);
             Breakpoints.Clear();
             Decorations.Clear();
+            Changes.Set([]);
+            Gaps = [];
+            View.WidestLine = 0f;
             CloseCompletion();
         }
     }
@@ -131,6 +145,9 @@ public sealed partial class TextEditorState
     /// <summary>The line text copied by a copy of whole lines, so pasting it inserts lines above the caret.</summary>
     internal string? LineClipboard { get; set; }
 
+    /// <summary>Stops following a document that other views still show.</summary>
+    public void Detach() => Document.Changed -= OnChanged;
+
     /// <summary>Runs a command by name, such as <c>deleteLeft</c> or <c>undo</c>; returns false when unknown.</summary>
     public bool Execute(string command) => EditorCommands.Run(command, this);
 
@@ -139,6 +156,16 @@ public sealed partial class TextEditorState
 
     /// <summary>Folds or unfolds the region starting on a line; returns whether one starts there.</summary>
     public bool ToggleFold(int line) => Folds.Toggle(line);
+
+    /// <summary>
+    /// Replaces the foldable regions with these and folds them all, for a host that decides what to collapse. A folding
+    /// provider replaces them again with its next answer.
+    /// </summary>
+    public void Fold(IReadOnlyList<FoldingRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        Folds.Fold(ranges);
+    }
 
     /// <summary>Whether the region starting on a line is folded.</summary>
     public bool IsFolded(int line) => Folds.Folded.ContainsKey(line);
@@ -283,6 +310,7 @@ public sealed partial class TextEditorState
     {
         _changedAt = _now;
         View.Lines.Invalidate();
+        View.Rows.Shift(change, Document.Buffer);
         Tokens.Invalidate(change.FirstLine);
         Folds.Shift(change.FirstLine, change.LineDelta);
         Breakpoints.Shift(change.FirstLine, change.LineDelta);

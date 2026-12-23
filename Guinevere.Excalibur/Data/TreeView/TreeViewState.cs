@@ -213,6 +213,14 @@ public sealed class TreeViewState
         DefaultExpandedDepth = int.MaxValue;
     }
 
+    /// <summary>Collapses every row, whatever its depth, leaving only the roots visible.</summary>
+    public void CollapseAll()
+    {
+        _collapsed.Clear();
+        _expanded.Clear();
+        DefaultExpandedDepth = 0;
+    }
+
     /// <summary>
     /// Scroll offset and viewport height, exampled once per frame. Both passes of a frame must agree on
     /// which rows are visible, and the live scroll state only settles during the render pass.
@@ -249,6 +257,9 @@ sealed class TreeRowIds(int row)
 
     /// <summary>Id of the row's icon node.</summary>
     public string Icon { get; } = $"treeview/row{row}/icon";
+
+    /// <summary>Id of the node of the row's detail text.</summary>
+    public string Detail { get; } = $"treeview/row{row}/detail";
 
     /// <summary>Id of the row's expander node.</summary>
     public string Expander { get; } = $"treeview/row{row}/expander";

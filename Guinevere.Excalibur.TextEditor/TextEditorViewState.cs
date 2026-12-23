@@ -9,6 +9,18 @@ sealed class TextEditorViewState
     /// <summary>Bounded long-line metrics retained independently of the shared text-layout cache.</summary>
     internal EditorLineCache Lines { get; } = new();
 
+    /// <summary>The rows of the visible lines, kept while the text and the wrap width stay the same.</summary>
+    internal EditorRows Rows { get; } = new();
+
+    /// <summary>Height of a row as last drawn.</summary>
+    internal float LineHeight;
+
+    /// <summary>
+    /// Moves an offset by rows while lines wrap, aiming for a column or the offset's own when negative; null while
+    /// every line has one row.
+    /// </summary>
+    internal Func<int, int, int, (int Offset, int Column)>? MoveByRows;
+
     /// <summary>The semantic token styles resolved this frame.</summary>
     internal SemanticStyles Semantic { get; } = new();
 
@@ -58,6 +70,9 @@ sealed class TextEditorViewState
 
     /// <summary>Whether the pointer is dragging the scrollbar thumb, and where on the thumb it grabbed.</summary>
     internal float? ThumbGrab;
+
+    /// <summary>Where on the horizontal scrollbar's thumb the pointer grabbed it, or null.</summary>
+    internal float? ThumbGrabX;
 
     /// <summary>The primary caret's rectangle relative to the editor node, for popups.</summary>
     internal Rect CaretRect;

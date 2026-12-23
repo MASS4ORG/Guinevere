@@ -33,7 +33,8 @@ public static partial class ControlsExtensions
     /// anyone who would rather position content absolutely.
     /// </param>
     /// <param name="filePath">Call site, supplied by the compiler.</param>
-    /// <param name="classes">Stylesheet classes for the dock space.</param>
+    /// <param name="classes">Stylesheet classes for the dock space; "tabs-transparent" makes the tab strips
+    /// transparent and joins the selected tab to its panel.</param>
     /// <param name="id">Stable stylesheet identity.</param>
     /// <param name="lineNumber">Call site, supplied by the compiler.</param>
     public static void DockSpace(this Gui gui, DockLayout layout,

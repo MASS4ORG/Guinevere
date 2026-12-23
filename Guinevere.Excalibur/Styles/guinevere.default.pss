@@ -777,6 +777,17 @@ tab-close {
     }
 }
 
+// Docked strips paint $dock-tabstrip (Rider-like by default). The "tabs-transparent" class on the dock space gives the
+// Unity look: the window shows through the strip and the selected tab joins its panel under an accent line.
+$dock-tabstrip = $md-surface-container-low;
+dockspace tabstrip { background-color = $dock-tabstrip; }
+dockspace.tabs-transparent tabstrip { background-color = transparent; }
+dockspace.tabs-transparent tabstrip > tab { border-radius = $md-shape-small $md-shape-small 0 0; }
+dockspace.tabs-transparent tabstrip > tab:selected { background-color = $base-background; color = $text; }
+dockspace.tabs-transparent tab marker { background-color = $accent; }
+dockspace.tabs-transparent tab:selected tab-close { color = $text; }
+dockspace.tabs-transparent tab:selected dirty { background-color = $accent; }
+
 // gui.Tabs, gui.VerticalTabs (class "vertical") and gui.PillTabs (class "pill"); "plain" drops the boxes. The
 // content sits in a "tabpanel".
 tabbar {
@@ -939,6 +950,9 @@ tree-expander {
 tree-icon {
     width = 16;
 }
+tree-detail {
+    color = $text-dim;
+}
 tree-cell.end {
     align-items = end;
 }
@@ -1044,7 +1058,8 @@ table-empty, table-loading {
 // comment, operator, punctuation, preprocessor, constant) colors a token kind, with font-style = italic. The editor-*
 // and syntax-* tokens carry the palette, so a color theme re-themes the editor by overriding them. Language features add
 // editor-breakpoint-unverified|conditional|disabled, editor-execution (color is the gutter arrow, background-color the line),
-// editor-inlay, editor-highlight-text|read|write, editor-code-action, editor-link and editor-signature-active;
+// editor-inlay, editor-highlight-text|read|write, editor-code-action, editor-link and editor-signature-active; changes add
+// editor-added|modified|removed (color is the gutter mark, background-color the line), editor-added|removed-word and editor-filler;
 // semantic-<type>[-<modifier>] rules color semantic tokens and fall back to the syntax-* color of the closest kind.
 $editor-background = #1e1e1e;
 $editor-text = #d4d4d4;
@@ -1078,6 +1093,15 @@ $editor-highlight-write = #ea5c0050;
 $editor-code-action = #ffcc00;
 $editor-link = #4fc1ff;
 $editor-signature-active = #4fc1ff;
+$editor-added = #2ea043;
+$editor-added-line = #2ea04326;
+$editor-added-word = #2ea0435a;
+$editor-modified = #d29922;
+$editor-modified-line = #d2992226;
+$editor-removed = #f85149;
+$editor-removed-line = #f8514926;
+$editor-removed-word = #f851495a;
+$editor-filler = #80808030;
 $syntax-keyword = #569cd6;
 $syntax-type = #4ec9b0;
 $syntax-function = #dcdcaa;
@@ -1173,6 +1197,27 @@ editor-link {
 }
 editor-signature-active {
     color = $editor-signature-active;
+}
+editor-added {
+    color = $editor-added;
+    background-color = $editor-added-line;
+}
+editor-added-word {
+    background-color = $editor-added-word;
+}
+editor-modified {
+    color = $editor-modified;
+    background-color = $editor-modified-line;
+}
+editor-removed {
+    color = $editor-removed;
+    background-color = $editor-removed-line;
+}
+editor-removed-word {
+    background-color = $editor-removed-word;
+}
+editor-filler {
+    color = $editor-filler;
 }
 syntax-keyword {
     color = $syntax-keyword;

@@ -12,6 +12,7 @@ public sealed partial class TextEditorState
     readonly StableRequest<IReadOnlyList<CodeActionItem>> _codeActions = new();
     IReadOnlyList<CodeActionItem> _codeActionList = [];
     RequestKey _codeActionsKey = new(-1, -1, -1);
+    IReadOnlyList<LineGap> _gaps = [];
 
     /// <summary>
     /// The decorations drawn in the gutter and behind lines, such as a debugger's execution line and breakpoint states.
@@ -19,8 +20,69 @@ public sealed partial class TextEditorState
     /// </summary>
     public LineDecorations Decorations { get; } = new();
 
+    /// <summary>The lines that differ from another version, marked in the gutter; they follow edits.</summary>
+    public LineChanges Changes { get; } = new();
+
     /// <summary>Raised with the zero-based line when the user presses the secondary button on the breakpoint or glyph column.</summary>
     public event Action<int>? GutterMenuRequested;
+
+    /// <summary>The empty rows above lines, at most one gap per line; they follow edits.</summary>
+    public IReadOnlyList<LineGap> Gaps
+    {
+        get => _gaps;
+        set => _gaps = [.. value.Where(static gap => gap is { Line: >= 0, Rows: > 0 })
+            .OrderBy(static gap => gap.Line).DistinctBy(static gap => gap.Line)];
+    }
+
+    /// <summary>
+    /// The only lines shown, or empty for the whole text. They follow edits, and moving the caret to a hidden line adds
+    /// that line and a few around it. Overlapping and touching excerpts become one.
+    /// </summary>
+    public IReadOnlyList<LineExcerpt> Excerpts
+    {
+        get => Folds.Excerpts;
+        set => Folds.SetExcerpts(value ?? throw new ArgumentNullException(nameof(value)));
+    }
+
+    /// <summary>
+    /// Raised when the user presses the mark of a changed run; without a listener the press acts on the gutter column
+    /// under it.
+    /// </summary>
+    public event Action<LineChange>? ChangePressed;
+
+    /// <summary>
+    /// The distance from the top of the editor to a line's text as last drawn, for controls placed over the text. The
+    /// line count gives the end of the text.
+    /// </summary>
+    public float LineTop(int line) => View.Rows.Top(line < Document.Buffer.LineCount
+        ? Folds.RowOfLine(line) : Folds.RowCount(Document.Buffer.LineCount)) * View.LineHeight - ScrollY;
+
+    /// <summary>The height of a row as last drawn.</summary>
+    public float RowHeight => View.LineHeight;
+
+    /// <summary>
+    /// Raises <see cref="ChangePressed"/> for the run marked on a line; returns whether it was handled.
+    /// </summary>
+    internal bool PressChange(int line)
+    {
+        if (ChangePressed is not { } pressed)
+        {
+            return false;
+        }
+
+        foreach (var change in Changes.All)
+        {
+            // The wedge of removed lines sits between two rows, so either of them takes the press.
+            if (change.Count > 0 ? line >= change.Line && line < change.Line + change.Count
+                : line == change.Line || line == change.Line - 1)
+            {
+                pressed(change);
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     internal void RequestGutterMenu(int line) => GutterMenuRequested?.Invoke(line);
 
@@ -194,6 +256,15 @@ public sealed partial class TextEditorState
     void ShiftFeatures(DocumentChange change)
     {
         Decorations.Shift(change.FirstLine, change.LineDelta);
+        Changes.Shift(change.FirstLine, change.LineDelta);
+        if (change.LineDelta != 0 && Gaps.Count > 0)
+        {
+            Gaps = [.. Gaps.Select(gap => gap with
+            {
+                Line = LineChanges.MoveBoundary(gap.Line, change.FirstLine, change.LineDelta),
+            })];
+        }
+
         if (change.Edits.Count == 0)
         {
             SemanticStore.Clear();

@@ -285,6 +285,17 @@ public sealed class TextEditorViewTests : IDisposable
         Assert.Equal("dog", state.Find.Query);
         Assert.Equal("cat «dog» cat", Show(state));
 
+        Press(state, KeyboardKey.A, KeyboardKey.LeftControl);
+        Frame(state);
+        _harness.Input.TypeText("cat");
+        Frame(state);
+        Assert.Equal("cat dog «cat»", Show(state));
+        Press(state, KeyboardKey.F3);
+        Assert.Equal("«cat» dog cat", Show(state));
+        Press(state, KeyboardKey.F3, KeyboardKey.LeftShift);
+        Assert.Equal("cat dog «cat»", Show(state));
+        state.GoTo(0, 5);
+
         state.Find.Query = "[";
         state.Find.UseRegex = true;
         Frame(state);

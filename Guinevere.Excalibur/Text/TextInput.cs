@@ -282,7 +282,7 @@ public static partial class ControlsExtensions
     {
         var node = FieldNode(gui, AreaClass, classes, id, enabled, AreaWidth, AreaHeight, filePath, lineNumber);
         var original = text;
-        using (node.AlignContentY(0.5f).Enter())
+        using (node.AlignContentY(0f).Enter())
         {
             var fontSize = FieldFontSize(gui);
             gui.ClipContent();

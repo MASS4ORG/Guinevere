@@ -26,7 +26,14 @@ public enum DiagnosticSeverity
 /// <param name="Length">Length of the range; zero marks a point.</param>
 /// <param name="Severity">How serious it is.</param>
 /// <param name="Message">Text shown on hover.</param>
-public sealed record TextDiagnostic(int Start, int Length, DiagnosticSeverity Severity, string Message);
+public sealed record TextDiagnostic(int Start, int Length, DiagnosticSeverity Severity, string Message)
+{
+    /// <summary>The code of the rule that reported it, or null when the provider gives none.</summary>
+    public string? Code { get; init; }
+
+    /// <summary>Where the rule is documented, or null.</summary>
+    public string? HelpLink { get; init; }
+}
 
 /// <summary>Lines that can collapse into their first line.</summary>
 /// <param name="StartLine">The line that stays visible when folded.</param>

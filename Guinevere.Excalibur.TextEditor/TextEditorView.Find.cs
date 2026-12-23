@@ -173,7 +173,7 @@ sealed partial class TextEditorView
         }
     }
 
-    /// <summary>Enter and Escape in the focused field; the field's own Escape handling has already dropped its flag.</summary>
+    /// <summary>Enter, Escape and the keys of the next and previous match in the focused field; the field's own Escape handling has already dropped its flag.</summary>
     void FindRowKeys(Action<bool> enter)
     {
         if (!_gui.HasFocus())
@@ -190,6 +190,17 @@ sealed partial class TextEditorView
         {
             _state.Find.IsOpen = false;
             _gui.RequestFocus(_node.Id);
+        }
+        else
+        {
+            var held = KeyChord.Held(input);
+            foreach (var (chord, command) in _state.Keymap.Bindings)
+            {
+                if (command is "findNext" or "findPrevious" && chord.Modifiers == held && input.IsKeyPressed(chord.Key))
+                {
+                    _state.Execute(command);
+                }
+            }
         }
     }
 

@@ -59,7 +59,7 @@ sealed partial class TextEditorView
         {
             _state.ScrollX -= delta * DigitWidth * WheelLines * 2f;
         }
-        else
+        else if (!_options.HostScrolls)
         {
             _state.ScrollY -= delta * LineHeight * WheelLines;
         }
@@ -71,11 +71,19 @@ sealed partial class TextEditorView
     void Press(Vector2 point, int clicks)
     {
         EndSelectionDrag();
-        if (point.X >= Right - ScrollbarWidth)
+        if (!_options.HostScrolls && point.X >= Right - ScrollbarWidth)
         {
             var thumb = ThumbRect();
             _view.ThumbGrab = point.Y >= thumb.Y && point.Y <= thumb.Y + thumb.H ? point.Y - thumb.Y : thumb.H * 0.5f;
             DragThumb(point.Y);
+            return;
+        }
+
+        if (!_options.HostScrolls && MaxScrollX > 0f && point.Y >= Bottom - ScrollbarWidth && point.X >= Inner.X + GutterWidth)
+        {
+            var thumb = HorizontalThumbRect();
+            _view.ThumbGrabX = point.X >= thumb.X && point.X <= thumb.X + thumb.W ? point.X - thumb.X : thumb.W * 0.5f;
+            DragHorizontalThumb(point.X);
             return;
         }
 
@@ -107,6 +115,7 @@ sealed partial class TextEditorView
         {
             EndSelectionDrag();
             _view.ThumbGrab = null;
+            _view.ThumbGrabX = null;
             return;
         }
 
@@ -114,6 +123,12 @@ sealed partial class TextEditorView
         if (_view.ThumbGrab is not null)
         {
             DragThumb(point.Y);
+            return;
+        }
+
+        if (_view.ThumbGrabX is not null)
+        {
+            DragHorizontalThumb(point.X);
             return;
         }
 
@@ -140,6 +155,14 @@ sealed partial class TextEditorView
         var travel = Math.Max(1f, Inner.H - thumb.H);
         var top = Math.Clamp(y - (_view.ThumbGrab ?? 0f) - Inner.Y, 0f, travel);
         _state.ScrollY = top / travel * MaxScrollY;
+    }
+
+    void DragHorizontalThumb(float x)
+    {
+        var thumb = HorizontalThumbRect();
+        var travel = Math.Max(1f, HorizontalTrack - thumb.W);
+        var left = Math.Clamp(x - (_view.ThumbGrabX ?? 0f) - Inner.X - GutterWidth, 0f, travel);
+        _state.ScrollX = left / travel * MaxScrollX;
     }
 
     /// <summary>Runs the command bound to each key pressed this frame; an open completion list takes keys first.</summary>
@@ -263,7 +286,7 @@ sealed partial class TextEditorView
             return;
         }
 
-        if (point.X >= TextLeft - TextPadding && point.X < Right - ScrollbarWidth)
+        if (point.X >= TextLeft - TextPadding && point.X < Right - BarWidth)
         {
             _state.RequestHover(OffsetAt(point));
         }
@@ -276,5 +299,17 @@ sealed partial class TextEditorView
         var height = Math.Clamp(Inner.H * Inner.H / Math.Max(content, 1f), 20f, Inner.H);
         var top = MaxScrollY <= 0f ? 0f : _state.ScrollY / MaxScrollY * (Inner.H - height);
         return new Rect(Right - ScrollbarWidth, Inner.Y + top, ScrollbarWidth, height);
+    }
+
+    /// <summary>Width the horizontal thumb travels in, between the gutter and the vertical scrollbar.</summary>
+    float HorizontalTrack => Math.Max(1f, Inner.W - GutterWidth - ScrollbarWidth);
+
+    /// <summary>The thumb of the horizontal scrollbar, over the bottom edge of the text.</summary>
+    Rect HorizontalThumbRect()
+    {
+        var content = Math.Max(1f, MaxScrollX + TextWidth);
+        var width = Math.Clamp(HorizontalTrack * TextWidth / content, Math.Min(20f, HorizontalTrack), HorizontalTrack);
+        var left = MaxScrollX <= 0f ? 0f : _state.ScrollX / MaxScrollX * (HorizontalTrack - width);
+        return new Rect(Inner.X + GutterWidth + left, Bottom - ScrollbarWidth, width, ScrollbarWidth);
     }
 }

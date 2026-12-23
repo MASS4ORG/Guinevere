@@ -11,6 +11,7 @@ namespace Guinevere;
 /// <param name="Icon">Optional content drawn before the label, in a square of the theme's icon size.</param>
 /// <param name="Tag">Whatever the caller needs handed back in a callback.</param>
 /// <param name="Tint">Overrides the label color, for a row that reads differently — a folder, an inactive node.</param>
+/// <param name="Detail">Secondary text drawn dimmed after the label, such as a count or a place, or null.</param>
 public readonly record struct TreeItem(
     string Id,
     string Label,
@@ -18,4 +19,5 @@ public readonly record struct TreeItem(
     bool HasChildren = false,
     Action<Gui>? Icon = null,
     object? Tag = null,
-    Color? Tint = null);
+    Color? Tint = null,
+    string? Detail = null);
