@@ -125,4 +125,52 @@ public class SyntaxBoundaryTests
         Assert.Equal(0, end);
         Assert.Equal(SyntaxKind.Comment, Assert.Single(Scan(IniSyntax.Instance, "# comment = value").Tokens).Kind);
     }
+
+    /// <summary>Whatever the input and incoming state, tokens stay ordered, disjoint and inside their line.</summary>
+    [Theory]
+    [InlineData("yaml")]
+    [InlineData("toml")]
+    [InlineData("shellscript")]
+    [InlineData("css")]
+    [InlineData("scss")]
+    [InlineData("html")]
+    [InlineData("jsonc")]
+    [InlineData("shaderlab")]
+    [InlineData("wgsl")]
+    [InlineData("c")]
+    [InlineData("cpp")]
+    [InlineData("java")]
+    [InlineData("go")]
+    [InlineData("rust")]
+    [InlineData("csharp")]
+    [InlineData("xml")]
+    [InlineData("markdown")]
+    [InlineData("ini")]
+    public void RandomLinesYieldOrderedTokensInsideTheLine(string language)
+    {
+        var syntax = SyntaxHighlighting.ForLanguage(language)!;
+        string[] pieces =
+        [
+            "a", "1", " ", "\t", "\"", "'", "`", "\\", "#", "$", "{", "}", "[", "]", "(", ")", "<", ">", "/", "*",
+            "-", ":", "=", "|", "&", "!", "@", ".", ",", ";", "%", "~", "?", "\"\"\"", "'''", "<<EOF", "EOF",
+            "<script", "</script>", "<!--", "-->", "url(", "${", "$(", "---", "0x", "\r", "é", "\ud83d",
+        ];
+        var random = new Random(1234);
+        var tokens = new List<SyntaxToken>();
+        var state = 0;
+        for (var n = 0; n < 4000; n++)
+        {
+            var parts = Enumerable.Range(0, random.Next(12)).Select(_ => pieces[random.Next(pieces.Length)]);
+            var line = string.Concat(parts);
+            tokens.Clear();
+            state = syntax.Tokenize(line, n % 50 == 0 ? 0 : state, tokens);
+            var end = 0;
+            foreach (var token in tokens)
+            {
+                Assert.True(token.Start >= end && token.Length > 0 && token.Start + token.Length <= line.Length,
+                    $"{language}: '{line}' gave {token}");
+                end = token.Start + token.Length;
+            }
+        }
+    }
 }

@@ -104,6 +104,46 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
         Words("True False None"), lineComment: "#", blockOpen: null, multilineString: "\"\"\"", directive: '@',
         capitalizedTypes: false);
 
+    const string CKeywords = "auto break case const continue default do else enum extern for goto if inline register "
+        + "restrict return sizeof static struct switch typedef union volatile while";
+    const string CTypes = "bool char double float int long short signed size_t unsigned void";
+
+    /// <summary>C.</summary>
+    public static CLikeSyntax C { get; } = new(Words(CKeywords), Words(CTypes), Words("true false NULL"),
+        capitalizedTypes: false);
+
+    /// <summary>C++.</summary>
+    public static CLikeSyntax Cpp { get; } = new(
+        Words(CKeywords + " catch class concept consteval constexpr constinit co_await co_return co_yield "
+            + "decltype delete explicit export final friend mutable namespace new noexcept operator override private "
+            + "protected public requires static_assert static_cast dynamic_cast reinterpret_cast const_cast template "
+            + "this throw try typename using virtual"),
+        Words(CTypes + " auto char8_t char16_t char32_t wchar_t"), Words("true false nullptr NULL"));
+
+    /// <summary>Java, including text blocks.</summary>
+    public static CLikeSyntax Java { get; } = new(
+        Words("abstract assert break case catch class const continue default do else enum extends final finally for "
+            + "goto if implements import instanceof interface native new package permits private protected public "
+            + "record return sealed static strictfp super switch synchronized this throw throws transient try var "
+            + "volatile while yield"),
+        Words("boolean byte char double float int long short void"), Words("true false null"),
+        multilineString: "\"\"\"", directive: null);
+
+    /// <summary>Go, including raw string literals.</summary>
+    public static CLikeSyntax Go { get; } = new(
+        Words("break case chan const continue default defer else fallthrough for func go goto if import interface "
+            + "map package range return select struct switch type var"),
+        Words("any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune "
+            + "string uint uint8 uint16 uint32 uint64 uintptr"),
+        Words("true false nil iota"), multilineString: "`", directive: null, capitalizedTypes: false);
+
+    /// <summary>Rust; a single quote is left plain because it also starts a lifetime.</summary>
+    public static CLikeSyntax Rust { get; } = new(
+        Words("as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod "
+            + "move mut pub ref return self Self static struct super trait type unsafe use where while"),
+        Words("bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize"),
+        Words("true false"), quotes: "\"");
+
     static string[] Words(string words) => words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     /// <inheritdoc />
@@ -144,7 +184,11 @@ public sealed class CLikeSyntax : ISyntaxHighlighter
             SyntaxKind.String);
         var at = close is null ? -1 : line.IndexOf(close, StringComparison.Ordinal);
         var end = at < 0 ? line.Length : at + close!.Length;
-        tokens.Add(new SyntaxToken(0, end, kind));
+        if (end > 0)
+        {
+            tokens.Add(new SyntaxToken(0, end, kind));
+        }
+
         return (end, at < 0 ? state : Code);
     }
 

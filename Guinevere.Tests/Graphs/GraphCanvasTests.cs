@@ -79,6 +79,8 @@ public sealed class GraphCanvasTests
         Key(harness, Draw, KeyboardKey.Enter);
         Assert.Equal(new GraphEditRequest(GraphEditKind.Connect, "out", "in"), request);
         Assert.Null(canvas.Navigation.ConnectionSourceKey);
+        Key(harness, Draw, KeyboardKey.Tab, KeyboardKey.LeftControl);
+        Assert.Equal("in", canvas.Navigation.FocusedKey);
         Key(harness, Draw, KeyboardKey.Tab);
         Assert.Equal("extra", canvas.Navigation.FocusedKey);
         Key(harness, Draw, KeyboardKey.Tab, KeyboardKey.LeftShift);

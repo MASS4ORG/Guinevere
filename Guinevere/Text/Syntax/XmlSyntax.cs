@@ -3,7 +3,8 @@ namespace Guinevere;
 /// <summary>Line-incremental highlighting for XML and XML-based project files.</summary>
 public sealed class XmlSyntax : ISyntaxHighlighter
 {
-    const int Tag = 1, Single = 2, Double = 3, Comment = 4, Cdata = 5, Processing = 6;
+    internal const int Tag = 1;
+    const int Single = 2, Double = 3, Comment = 4, Cdata = 5, Processing = 6;
 
     /// <summary>The shared XML highlighter.</summary>
     public static XmlSyntax Instance { get; } = new();
@@ -20,7 +21,7 @@ public sealed class XmlSyntax : ISyntaxHighlighter
         return state;
     }
 
-    static void ScanNext(ReadOnlySpan<char> line, ref int i, ref int state, List<SyntaxToken> tokens)
+    internal static void ScanNext(ReadOnlySpan<char> line, ref int i, ref int state, List<SyntaxToken> tokens)
     {
         if (IsDelimitedState(state))
         {

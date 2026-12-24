@@ -632,4 +632,35 @@ public class FocusManagerTests
             focus.RegisterFocusableControl("right", new Vector2(100, 0));
         }
     }
+
+    /// <summary>Tab with Control held belongs to the application, so focus stays put.</summary>
+    [Theory]
+    [InlineData(KeyboardKey.LeftControl, false)]
+    [InlineData(KeyboardKey.RightControl, true)]
+    public void ControlTabDoesNotMoveFocus(KeyboardKey control, bool shift)
+    {
+        var focus = new FocusManager();
+        var input = Substitute.For<IInputHandler>();
+        input.IsKeyPressed(KeyboardKey.Tab).Returns(true);
+        input.IsKeyDown(control).Returns(true);
+        input.IsKeyDown(KeyboardKey.LeftShift).Returns(shift);
+        focus.BeginFrame();
+        Register();
+        focus.RequestFocus("first");
+        focus.EndFrame();
+        focus.BeginFrame();
+        Register();
+
+        focus.HandleKeyboardNavigation(input);
+        focus.EndFrame();
+        focus.BeginFrame();
+
+        Assert.Equal("first", focus.CurrentFocusedId);
+
+        void Register()
+        {
+            focus.RegisterFocusableControl("first");
+            focus.RegisterFocusableControl("second");
+        }
+    }
 }

@@ -179,20 +179,34 @@ public sealed record LanguageServices
             return PlainText;
         }
 
-        var python = string.Equals(language, "python", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(language, "py", StringComparison.OrdinalIgnoreCase);
-        var json = string.Equals(language, "json", StringComparison.OrdinalIgnoreCase);
-        var ini = string.Equals(language, "ini", StringComparison.OrdinalIgnoreCase);
-        var markup = IsMarkup(language);
+        var (lineComment, indented) = Conventions.GetValueOrDefault(language!, ("//", false));
         return PlainText with
         {
             Highlighter = highlighter,
-            Folding = python ? IndentationFoldingProvider.Instance : BracketFoldingProvider.Instance,
-            LineComment = python ? "#" : ini ? ";" : json || markup ? null : "//",
+            Folding = indented ? IndentationFoldingProvider.Instance : BracketFoldingProvider.Instance,
+            LineComment = lineComment,
         };
     }
 
-    static bool IsMarkup(string? language) => string.Equals(language, "xml", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(language, "markdown", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(language, "md", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Languages whose line comment or folding differ from <c>//</c> and brackets.</summary>
+    static readonly Dictionary<string, (string? LineComment, bool Indented)> Conventions =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["python"] = ("#", true),
+            ["py"] = ("#", true),
+            ["yaml"] = ("#", true),
+            ["yml"] = ("#", true),
+            ["toml"] = ("#", false),
+            ["shellscript"] = ("#", false),
+            ["sh"] = ("#", false),
+            ["bash"] = ("#", false),
+            ["shell"] = ("#", false),
+            ["ini"] = (";", false),
+            ["json"] = (null, false),
+            ["xml"] = (null, false),
+            ["html"] = (null, false),
+            ["css"] = (null, false),
+            ["markdown"] = (null, false),
+            ["md"] = (null, false),
+        };
 }

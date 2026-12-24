@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Added: TextEditor YAML, TOML, shell, CSS, HTML, C, C++, Java, Go and Rust syntax highlighting
 - Added: tooltips for context menu items
 - Added: undo and redo in text fields (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y)
 - Added: TextEditor right click on a diagnostic lists its code actions

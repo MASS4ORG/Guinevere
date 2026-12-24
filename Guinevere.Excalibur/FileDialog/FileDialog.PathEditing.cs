@@ -74,7 +74,8 @@ public static partial class ControlsExtensions
             return;
         }
 
-        if (!gui.Input.IsKeyPressed(KeyboardKey.Tab) || !gui.Focus.HasFocus(id))
+        if (!gui.Input.IsKeyPressed(KeyboardKey.Tab) || !gui.Focus.HasFocus(id)
+            || gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl))
         {
             return;
         }

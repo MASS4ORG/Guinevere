@@ -76,6 +76,10 @@ public sealed partial class GraphCanvas
     {
         var control = ModifierHeld(gui, KeyboardKey.LeftControl, KeyboardKey.RightControl);
         var shift = ModifierHeld(gui, KeyboardKey.LeftShift, KeyboardKey.RightShift);
+        if (control && key == KeyboardKey.Tab)
+        {
+            return false;
+        }
         if (HandleSearchKey(key, control, shift))
         {
             return true;

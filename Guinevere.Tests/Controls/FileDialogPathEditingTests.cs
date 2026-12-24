@@ -442,6 +442,20 @@ public sealed class FileDialogPathEditingTests
     }
 
     [Fact]
+    public async Task ControlTabLeavesTheTypedPathAlone()
+    {
+        var tree = Tree();
+        using var rig = await OpenAsync(tree);
+        rig.BeginEditing();
+        rig.Type(tree.P("mu"));
+
+        rig.Press(KeyboardKey.Tab, control: true);
+
+        Assert.Equal(tree.P("mu"), rig.State.EditingPath);
+        Assert.True(rig.PathBoxFocused);
+    }
+
+    [Fact]
     public async Task StateWrittenAfterAnAwaitWaitsForTheUiThread()
     {
         var tree = Tree();

@@ -54,12 +54,14 @@ public partial class FocusManager
     }
 
     /// <summary>
-    /// Handles keyboard navigation (Tab/Shift+Tab and arrow keys) between focusable controls.
+    /// Handles keyboard navigation (Tab/Shift+Tab and arrow keys) between focusable controls; Tab with Control held
+    /// is left to the application.
     /// </summary>
     /// <param name="input">The input handler to check for key presses</param>
     public void HandleKeyboardNavigation(IInputHandler input)
     {
-        if (input.IsKeyPressed(KeyboardKey.Tab) && !FocusedClaimsTab)
+        if (input.IsKeyPressed(KeyboardKey.Tab) && !FocusedClaimsTab
+            && !input.IsKeyDown(KeyboardKey.LeftControl) && !input.IsKeyDown(KeyboardKey.RightControl))
         {
             NavigateTab(input);
         }
