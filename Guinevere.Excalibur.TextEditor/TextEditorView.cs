@@ -48,7 +48,8 @@ sealed partial class TextEditorView
     /// <summary>Width of the gutter: its breakpoint, line-number and fold columns together.</summary>
     internal float GutterWidth { get; private set; }
 
-    Rect Inner => _node.InnerRect;
+    /// <summary>The editor's content box; the build pass runs before the layout, so it uses the last frame's.</summary>
+    Rect Inner => _gui.Pass == Pass.Pass1Build ? _view.Inner : _node.InnerRect;
 
     float Right => Inner.X + Inner.W;
 
@@ -89,6 +90,12 @@ sealed partial class TextEditorView
         }
         else if (_gui.Pass == Pass.Pass2Render)
         {
+            if (_view.Inner != _node.InnerRect)
+            {
+                _view.Inner = _node.InnerRect;
+                _gui.RequestFrame();
+            }
+
             _gui.ClipContent();
             HandleInput();
             UpdateRows();

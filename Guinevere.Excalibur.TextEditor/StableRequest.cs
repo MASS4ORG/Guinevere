@@ -52,8 +52,14 @@ sealed class StableRequest<TResult>
     /// <summary>Cancels the running request and forgets what was asked, so the next key starts afresh.</summary>
     internal void Cancel()
     {
+        AskAgain();
+        _observed = _requested;
+    }
+
+    /// <summary>Cancels the running request and lets the same key be asked for again without a new delay.</summary>
+    internal void AskAgain()
+    {
         _request.Cancel();
         _requested = new RequestKey(-1, -1, -1);
-        _observed = _requested;
     }
 }

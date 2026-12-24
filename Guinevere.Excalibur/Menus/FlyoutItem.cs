@@ -62,6 +62,11 @@ public class FlyoutItem : IMenuItem
     public Action? OnHover { get; set; }
 
     /// <summary>
+    /// Gets or sets what is shown beside the menu while the pointer rests on the row; empty for no tooltip.
+    /// </summary>
+    public Content Tooltip { get; set; }
+
+    /// <summary>
     /// Gets whether this item has a submenu
     /// </summary>
     public bool HasSubmenu => Submenu is { Count: > 0 };

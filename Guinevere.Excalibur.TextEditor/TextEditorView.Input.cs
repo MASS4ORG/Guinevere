@@ -19,6 +19,7 @@ sealed partial class TextEditorView
         else if (interactable.OnClick(MouseButton.Right))
         {
             PressGutterContext(_gui.LocalMousePosition);
+            PressDiagnosticContext(_gui.LocalMousePosition);
         }
 
         _state.IsFocused = _gui.HasFocus();
@@ -106,6 +107,31 @@ sealed partial class TextEditorView
         SelectAt(point, offset, clicks);
         document.BreakUndoGroup();
         RestartBlink();
+    }
+
+    /// <summary>A right press on a diagnostic moves the caret there and lists the code actions that fix it.</summary>
+    void PressDiagnosticContext(Vector2 point)
+    {
+        var offset = OffsetAt(point);
+        if (point.X < Inner.X + GutterWidth || !_state.Diagnostics.Any(diagnostic =>
+                offset >= diagnostic.Start && offset <= diagnostic.Start + diagnostic.Length))
+        {
+            return;
+        }
+
+        _gui.RequestFocus(FocusReason.Mouse);
+        _state.CloseCompletion();
+        _state.CloseCodeActionMenu();
+        _state.CancelRename();
+        var document = _state.Document;
+        if (offset < document.Primary.Start || offset > document.Primary.Start + document.Primary.Length)
+        {
+            document.SetSelections([TextSelection.At(offset)]);
+        }
+
+        document.BreakUndoGroup();
+        RestartBlink();
+        _state.OpenCodeActionMenu();
     }
 
     /// <summary>Extends the selection or moves the thumb while the button stays down, scrolling at the edges.</summary>

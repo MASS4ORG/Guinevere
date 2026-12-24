@@ -220,6 +220,18 @@ public sealed partial class TextEditorState
         _codeActions.Start(SelectionKey, token => provider.GetCodeActionsAsync(snapshot, start, length, touching, token));
     }
 
+    /// <summary>Drops the known actions, which were asked for with diagnostics that changed; an open list stays.</summary>
+    void ForgetCodeActions()
+    {
+        if (IsCodeActionMenuOpen || _openActionsWhenReady)
+        {
+            return;
+        }
+
+        _codeActions.AskAgain();
+        _codeActionsKey = new RequestKey(-1, -1, -1);
+    }
+
     void TakeFeatureResults()
     {
         var length = Document.Buffer.Length;

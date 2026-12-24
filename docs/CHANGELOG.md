@@ -6,13 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-- Added: optional transparent dock tab strips (`dockspace.tabs-transparent`, `$dock-tabstrip`)
-- Added: TreeItem.Detail and TreeViewState.CollapseAll
-- Added: TextDiagnostic.Code and HelpLink
-- Changed: toasts wrap text wider than their maximum width
-- Added: TextEditor excerpts, host scrolling and F3 in the find bar
+- Added: tooltips for context menu items
+- Added: undo and redo in text fields (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y)
+- Added: TextEditor right click on a diagnostic lists its code actions
 - Added: TextEditor word wrap and horizontal scrollbar
-- Added: TextEditor line change marks, gaps between lines and comparison line appearance
+- Added: TextEditor diff
 - Fixed: text area draws its text from the top
 
 ## [7.8.0] - 2026-12-21

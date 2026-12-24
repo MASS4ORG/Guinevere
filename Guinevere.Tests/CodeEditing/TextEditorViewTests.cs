@@ -265,6 +265,8 @@ public sealed class TextEditorViewTests : IDisposable
     void ClickFindButton(TextEditorState state, string command)
     {
         Frame(state);
+        // The bar is placed with the size of the frame before.
+        Frame(state);
         var button = FindNode(_node!, node => node.Id.EndsWith($"/{command}", StringComparison.Ordinal));
         Assert.NotNull(button);
         Click(state, FrameHarness.Center(button));

@@ -261,6 +261,11 @@ public sealed partial class TextEditorState
     {
         if (TryTakeCurrent(_diagnostics, out var diagnostics))
         {
+            if (!Diagnostics.SequenceEqual(diagnostics))
+            {
+                ForgetCodeActions();
+            }
+
             Diagnostics = diagnostics;
             _diagnosticsVersion = _diagnostics.Version;
         }

@@ -13,15 +13,17 @@ public class ContextMenuBuilder
     /// <param name="content">What the item shows; its label also names it for assistive tools.</param>
     /// <param name="action">The action to be executed when the menu item is clicked.</param>
     /// <param name="enabled">Specifies whether the menu item is enabled. Defaults to <c>true</c>.</param>
+    /// <param name="tooltip">Shown beside the menu while the pointer rests on the item.</param>
     /// <returns>The current <c>ContextMenuBuilder</c> instance with the added item.</returns>
-    public ContextMenuBuilder Item(Content content, Action action, bool enabled = true)
+    public ContextMenuBuilder Item(Content content, Action action, bool enabled = true, Content tooltip = default)
     {
         Items.Add(new FlyoutItem
         {
             Content = content,
             Key = FlyoutItem.KeyFor(content, Items.Count),
             Action = action,
-            Enabled = enabled
+            Enabled = enabled,
+            Tooltip = tooltip
         });
         return this;
     }

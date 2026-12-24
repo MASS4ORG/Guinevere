@@ -141,9 +141,10 @@ public static partial class ControlsExtensions
         var padding = gui.ControlStyle.Spacing;
 
         // The box fits its content through layout; this text estimate only keeps it on screen in the build pass.
-        var label = content.Label;
-        var width = Math.Min((label is null ? 0f : gui.MeasureTextWidth(label, fontSize)) + padding * 2, maxWidth);
-        var height = fontSize * gui.FontScale + padding * 2;
+        var wrapWidth = Math.Max(1f, maxWidth - padding * 2);
+        var text = content.Label is { } label ? gui.LayoutPlainText(label, wrapWidth, fontSize) : null;
+        var width = Math.Min((text?.Width ?? 0f) + padding * 2, maxWidth);
+        var height = (text?.Height ?? fontSize * gui.FontScale) + padding * 2;
         var position = ConstrainToScreen(gui, gui.LocalMousePosition + (offset ?? new Vector2(10, -25)), width, height);
 
         var node = gui.StyledNode("tooltip", classes, id,
@@ -155,16 +156,34 @@ public static partial class ControlsExtensions
         }
 
         FitUnlessStyled(node);
-        node.Padding(padding).MaxWidth(maxWidth).AbsoluteScreen(position.X, position.Y).HitTestVisible(false)
+        node.Padding(padding).MaxWidth(maxWidth).AbsoluteScreen(position.X, position.Y)
             .Direction(Axis.Horizontal).AlignContent(0.5f);
         using (node.Enter())
         {
             gui.SetZIndex(TooltipZIndex);
             gui.SetEscapesAncestorClips();
-            gui.Content(content);
+            if (content is { Kind: ContentKind.Text or ContentKind.LazyText, Label: { } plain })
+            {
+                gui.DrawText(plain, wrapWidth: wrapWidth, centerInRect: false);
+            }
+            else
+            {
+                gui.Content(content);
+            }
         }
 
+        LetPointerThrough(node);
         return node;
+    }
+
+    // A tooltip never takes the pointer or a drop from what lies under it; hidden ones have a place too.
+    static void LetPointerThrough(LayoutNode node)
+    {
+        node.HitTestVisible(false);
+        foreach (var child in node.Children)
+        {
+            LetPointerThrough(child);
+        }
     }
 
     /// <summary>

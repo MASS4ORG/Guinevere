@@ -350,6 +350,76 @@ public sealed class TextEditorViewLanguageTests : IDisposable
         Assert.Equal("Only", chosen.Single().Title);
     }
 
+    /// <summary>Resting on a diagnostic shows its message under the pointer, wherever the editor is in the window.</summary>
+    [Fact]
+    public void HoveringADiagnosticShowsItsMessageUnderThePointer()
+    {
+        var state = Editor("|good bad", LanguageServices.PlainText with
+        {
+            Diagnostics = new FixedDiagnostics(new TextDiagnostic(5, 3, DiagnosticSeverity.Warning, "wrong")),
+        });
+        LayoutNode? editor = null;
+        void Draw(double deltaTime = 0.3) => _harness.Frame(gui =>
+        {
+            using (gui.Node(600, 400).Padding(150f, 100f).Enter())
+            {
+                editor = gui.TextEditor(state, Options, id: "editor").Node;
+            }
+        }, deltaTime);
+        Draw();
+        var inner = editor!.InnerRect;
+        var pointer = new Vector2(inner.X + 120f, inner.Y + 8f);
+        _harness.Input.MoveTo(pointer);
+        for (var i = 0; i < 6; i++)
+        {
+            Draw();
+        }
+
+        Assert.Contains("wrong", state.View.HoverText, StringComparison.Ordinal);
+        var popup = FindNode(editor, "/hover")!;
+        Assert.InRange(popup.Rect.Y, pointer.Y, pointer.Y + 40f);
+        Assert.True(popup.Rect.X >= inner.X);
+    }
+
+    /// <summary>A right click on a diagnostic moves the caret there and lists its fixes; elsewhere it does nothing.</summary>
+    [Fact]
+    public void ARightClickOnADiagnosticListsItsFixes()
+    {
+        var language = new FakeLanguage();
+        var state = Editor("|good bad", ActionServices(language) with
+        {
+            Diagnostics = new FixedDiagnostics(new TextDiagnostic(5, 3, DiagnosticSeverity.Warning, "wrong")),
+        });
+        var missing = 0;
+        state.NoCodeActions += () => missing++;
+        Focus(state);
+
+        RightClick(PointOf(state, 2));
+        Assert.Equal(0, state.Document.Primary.Caret);
+
+        RightClick(PointOf(state, 6));
+        Assert.Equal(6, state.Document.Primary.Caret);
+        language.Actions.Complete(language.Actions.Count - 1, [new CodeActionItem("Fix it")]);
+        Frames(state, 2);
+        Assert.True(state.IsCodeActionMenuOpen);
+        Assert.Equal(0, missing);
+
+        RightClick(PointOf(state, 7));
+        language.Actions.Complete(language.Actions.Count - 1, []);
+        Frames(state, 2);
+        Assert.False(state.IsCodeActionMenuOpen);
+        Assert.Equal(1, missing);
+
+        void RightClick(Vector2 at)
+        {
+            _harness.Input.MoveTo(at);
+            _harness.Input.PressButton(MouseButton.Right);
+            Frame(state);
+            _harness.Input.ReleaseButton(MouseButton.Right);
+            Frame(state);
+        }
+    }
+
     /// <summary>Every built-in decoration kind draws its glyph in its own color, and the execution line tints its row.</summary>
     [Fact]
     public void DecorationsDrawTheirGlyphsAndTheExecutionLine()

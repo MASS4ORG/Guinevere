@@ -37,6 +37,9 @@ public sealed partial class TextEditorState
     /// <summary>Raised when the user chooses an action from the list. The host applies it, for example with <see cref="ApplyEdits"/>.</summary>
     public event Action<CodeActionItem>? CodeActionChosen;
 
+    /// <summary>Raised when the list of code actions was asked for and the provider has none for the selection.</summary>
+    public event Action? NoCodeActions;
+
     /// <summary>Whether a host listens for navigation, so Ctrl+click and Ctrl+hover act as links.</summary>
     internal bool HandlesNavigation => NavigationRequested is not null;
 
@@ -259,7 +262,7 @@ public sealed partial class TextEditorState
 
     /// <summary>
     /// Opens the list of code actions for the primary selection, asking the provider first when it has not answered
-    /// for it yet. Does nothing when there are none.
+    /// for it yet. Raises <see cref="NoCodeActions"/> when there are none.
     /// </summary>
     public void OpenCodeActionMenu()
     {
@@ -275,6 +278,10 @@ public sealed partial class TextEditorState
         else if (_codeActions.HasRequested(SelectionKey))
         {
             _openActionsWhenReady = _codeActions.IsPending;
+            if (!_openActionsWhenReady)
+            {
+                NoCodeActions?.Invoke();
+            }
         }
         else
         {
@@ -291,6 +298,10 @@ public sealed partial class TextEditorState
             if (CodeActions.Count > 0)
             {
                 ShowCodeActionMenu();
+            }
+            else
+            {
+                NoCodeActions?.Invoke();
             }
         }
     }

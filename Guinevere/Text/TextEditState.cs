@@ -5,7 +5,7 @@ namespace Guinevere;
 /// selected and whether the caret is currently visible. Owned by <see cref="TextEditor"/> and read by
 /// whichever control paints the field, so a skin never has to re-derive any of it.
 /// </summary>
-public sealed class TextEditState
+public sealed partial class TextEditState
 {
     /// <summary>Creates an empty state.</summary>
     public TextEditState()
@@ -142,7 +142,8 @@ public sealed class TextEditState
 
     /// <summary>
     /// Replaces the value and re-baselines what the caller counts as having supplied, so the next
-    /// frame does not read the change back as an external edit. Leaves the caret at the end.
+    /// frame does not read the change back as an external edit. Leaves the caret at the end and forgets the
+    /// undo steps, which belong to the old value.
     /// </summary>
     /// <param name="text">The new value.</param>
     public void SetValue(string text)
@@ -151,6 +152,7 @@ public sealed class TextEditState
 
         Text = text;
         External = text;
+        ClearHistory();
         MoveTo(text.Length, extend: false);
     }
 

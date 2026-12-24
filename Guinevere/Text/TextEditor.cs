@@ -38,9 +38,7 @@ public static partial class TextEditor
         }
         else if (!string.Equals(state.External, text, StringComparison.Ordinal))
         {
-            state.Text = text;
-            state.External = text;
-            state.MoveTo(text.Length, extend: false);
+            state.SetValue(text);
         }
 
         return state;
@@ -190,8 +188,35 @@ public static partial class TextEditor
 
         Blink(state, gui.Clock.DeltaTime);
         gui.RequestFrameIn(BlinkInterval - state.BlinkTimer);
+        if (HandleHistory(gui.Input, state))
+        {
+            state.ShowCursor = true;
+            state.BlinkTimer = 0f;
+            return;
+        }
+
+        var before = state.CaptureEdit();
         InsertTypedCharacters(gui, state, multiline);
         HandleSpecialKeys(gui, state, fontSize, displayText);
+        state.RecordEdit(before);
+    }
+
+    /// <summary>Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo.</summary>
+    static bool HandleHistory(IInputHandler input, TextEditState state)
+    {
+        if (!input.IsKeyDown(KeyboardKey.LeftControl) && !input.IsKeyDown(KeyboardKey.RightControl))
+        {
+            return false;
+        }
+
+        if (input.IsKeyPressed(KeyboardKey.Z))
+        {
+            return input.IsKeyDown(KeyboardKey.LeftShift) || input.IsKeyDown(KeyboardKey.RightShift)
+                ? state.Redo()
+                : state.Undo();
+        }
+
+        return input.IsKeyPressed(KeyboardKey.Y) && state.Redo();
     }
 
     static void InsertTypedCharacters(Gui gui, TextEditState state, bool multiline)

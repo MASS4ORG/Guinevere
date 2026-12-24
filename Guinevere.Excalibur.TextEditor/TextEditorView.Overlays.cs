@@ -36,10 +36,10 @@ sealed partial class TextEditorView
         BuildFind();
     }
 
-    /// <summary>The diagnostics under the pointer and the provider's hover text, or null.</summary>
+    /// <summary>The diagnostics under the pointer and the provider's hover text, or null; an open list hides them.</summary>
     string? HoverText()
     {
-        if (float.IsNaN(_view.PointerAt.X) || _gui.Clock.Elapsed - _view.PointerMovedAt < HoverDelay)
+        if (_state.IsCodeActionMenuOpen || float.IsNaN(_view.PointerAt.X) || _gui.Clock.Elapsed - _view.PointerMovedAt < HoverDelay)
         {
             return null;
         }

@@ -36,6 +36,25 @@ public class FocusManagerTests
         Assert.Equal("next", focus.CurrentFocusedId);
     }
 
+    /// <summary>A control that asks for focus while the focused one disappears gets it.</summary>
+    [Fact]
+    public void ARequestSurvivesTheEndOfTheFocusedControl()
+    {
+        var focus = new FocusManager();
+        focus.BeginFrame();
+        focus.RegisterFocusableControl("editor");
+        focus.RequestFocus("editor");
+        focus.EndFrame();
+
+        focus.BeginFrame();
+        focus.RegisterFocusableControl("search");
+        focus.RequestFocus("search");
+        focus.EndFrame();
+
+        focus.BeginFrame();
+        Assert.Equal("search", focus.CurrentFocusedId);
+    }
+
     [Fact]
     public void TabAndShiftTabCycleThroughRegisteredControls()
     {

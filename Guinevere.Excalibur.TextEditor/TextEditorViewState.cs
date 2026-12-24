@@ -78,6 +78,7 @@ sealed class TextEditorViewState
     internal Rect CaretRect;
 
     /// <summary>Where the pointer last moved, and when, for hover delays.</summary>
+    internal Rect Inner;
     internal Vector2 PointerAt = new(float.NaN);
 
     /// <summary>Clock time of the last pointer move.</summary>

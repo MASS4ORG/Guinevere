@@ -10,7 +10,7 @@ public static partial class ControlsExtensions
     /// </summary>
     /// <param name="gui">The GUI for this frame.</param>
     /// <param name="isOpen">Whether the menu is showing. Set false when it dismisses or an item runs.</param>
-    /// <param name="position">Screen position of the menu's top-left corner.</param>
+    /// <param name="position">Screen position of the menu's top-left corner; its bottom-left one when it only fits above.</param>
     /// <param name="buildMenu">Fills the menu.</param>
     /// <param name="classes">Stylesheet classes for the menu.</param>
     /// <param name="id">Optional stable control and stylesheet identity; also the top menu's node id when given.</param>
@@ -135,8 +135,7 @@ public static partial class ControlsExtensions
                     return font.Size * 4f;
                 }
 
-                font.MeasureText(label, out var bounds);
-                return bounds.Width;
+                return font.MeasureText(label);
         }
     }
 }

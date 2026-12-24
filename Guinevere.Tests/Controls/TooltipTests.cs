@@ -182,4 +182,33 @@ public class TooltipTests
         font.MeasureText("Some tooltip text", out var bounds);
         return new Rect(pos.X, pos.Y, Math.Min(bounds.Width + 16, 200), bounds.Height + 16);
     }
+
+    /// <summary>Text wider than the tooltip wraps inside it, and short text keeps its own width.</summary>
+    [Fact]
+    public void LongTextWrapsInsideTheBox()
+    {
+        var gui = CreateGui();
+        using var surface = SKSurface.Create(new SKImageInfo(SurfaceWidth, SurfaceHeight));
+        (LayoutNode? Long, LayoutNode? Short) tips = default;
+        gui.SetStage(Pass.Pass1Build);
+        gui.BeginFrame(surface.Canvas);
+        Build();
+        gui.CalculateLayout();
+        gui.SetStage(Pass.Pass2Render);
+        Build();
+        gui.Render();
+        gui.EndFrame();
+
+        var (wrapped, single) = (tips.Long!, tips.Short!);
+        var text = Assert.Single(wrapped.ChildNodes).Rect;
+        Assert.True(wrapped.Rect.W <= 120.5f);
+        Assert.True(text.X >= wrapped.InnerRect.X - 0.5f
+            && text.X + text.W <= wrapped.InnerRect.X + wrapped.InnerRect.W + 0.5f);
+        Assert.True(wrapped.Rect.H > single.Rect.H * 1.5f);
+        Assert.True(single.Rect.W < 60f);
+        Assert.False(Assert.Single(wrapped.ChildNodes).IsHitTestVisible);
+
+        void Build() => tips = (gui.Tooltip("does everything without asking, also outside the project",
+            maxWidth: 120f), gui.Tooltip("ok", maxWidth: 120f));
+    }
 }

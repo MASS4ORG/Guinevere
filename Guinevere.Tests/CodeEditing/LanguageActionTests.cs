@@ -179,6 +179,38 @@ public sealed class LanguageActionTests
         Assert.Equal("Fix", state.CodeActions.Single().Title);
     }
 
+    sealed class LateDiagnostics : IDiagnosticsProvider
+    {
+        internal IReadOnlyList<TextDiagnostic> Found { get; set; } = [];
+
+        public Task<IReadOnlyList<TextDiagnostic>> GetDiagnosticsAsync(TextSnapshot snapshot,
+            CancellationToken cancellation) => Task.FromResult(Found);
+    }
+
+    /// <summary>Actions known from before a diagnostic arrived lack its fixes, so they are asked for again.</summary>
+    [Fact]
+    public void ANewDiagnosticAsksForTheActionsAgain()
+    {
+        var language = new FakeLanguage();
+        var late = new LateDiagnostics();
+        var state = Editor("abc|", language.Services with { Diagnostics = late });
+        state.Update(0);
+        state.Update(0.4);
+        language.Actions.Complete(0, [new CodeActionItem("Refactor")]);
+        state.Update(0.5);
+        Assert.Single(state.CodeActions);
+
+        late.Found = [new TextDiagnostic(1, 2, DiagnosticSeverity.Warning, "w")];
+        state.RefreshDiagnostics();
+        for (var now = 1.0; now < 3; now += 0.2)
+        {
+            state.Update(now);
+        }
+
+        Assert.Equal(2, language.Actions.Count);
+        Assert.Single(language.ActionRanges[1].Diagnostics);
+    }
+
     /// <summary>Moving the caret hides the actions of the old position and cancels nothing it must keep.</summary>
     [Fact]
     public void MovingTheCaretHidesTheActionsOfTheOldPosition()

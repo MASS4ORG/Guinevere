@@ -303,7 +303,9 @@ public static partial class ControlsExtensions
         var menuWidth = CalculateFlyoutWidth(items, fontSize, padding, appearance.MinWidth, hasCheckColumn);
         var menuHeight = items.Sum(i => i.IsSeparator ? separatorHeight : itemHeight);
 
-        var adjustedPosition = ConstrainToScreen(gui, position, menuWidth, menuHeight);
+        var adjustedPosition = depth == 0
+            ? OverlayPlacement.Anchored(gui.LayoutBounds, new Rect(position.X, position.Y, 0f, 0f), new Vector2(menuWidth, menuHeight))
+            : ConstrainToScreen(gui, position, menuWidth, menuHeight);
         var groupRect = new Rect(adjustedPosition.X, adjustedPosition.Y, menuWidth, menuHeight);
 
         state.Menu.AddSubmenuRect(groupRect);
@@ -361,6 +363,27 @@ public static partial class ControlsExtensions
         }
 
         RenderMenuRowContent(gui, state, item, hasCheckColumn, fontSize);
+        if (!item.Tooltip.IsEmpty)
+        {
+            RenderMenuTooltip(gui, item.Tooltip, fontSize, padding);
+        }
+    }
+
+    /// <summary>
+    /// Shows a row's tooltip beside the menu, on the left where the right has no room, so that it covers no other row.
+    /// </summary>
+    static void RenderMenuTooltip(Gui gui, Content tooltip, float fontSize, float padding)
+    {
+        const float maxWidth = 320f;
+        const float gap = 4f;
+        var row = gui.CurrentNode;
+        var id = $"{row.Id}/tip";
+        var rect = gui.ControlState(id, static () => new TooltipState()).AnchorRect;
+        var text = tooltip.Label is { } label ? gui.LayoutPlainText(label, maxWidth - padding * 2, fontSize).Width : 0f;
+        var width = Math.Min(text + padding * 2, maxWidth);
+        var fits = rect.X + rect.W + gap + width <= gui.LayoutBounds.X + gui.LayoutBounds.W;
+        var corner = new Vector2(fits ? rect.X + rect.W + gap : rect.X - gap - width, rect.Y);
+        gui.Tooltip(row, tooltip, offset: corner - gui.LocalMousePosition, maxWidth: maxWidth, id: id);
     }
 
     static void RenderMenuSeparator(Gui gui, float width, float height, string id, float padding)

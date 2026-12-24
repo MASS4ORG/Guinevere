@@ -255,7 +255,12 @@ public partial class FocusManager
             if (_currentFocusedId == id)
             {
                 _currentFocusedId = null;
-                _nextFrameFocusId = null;
+
+                // Another control may have asked for the keyboard in the frame this one disappeared.
+                if (_nextFrameFocusId == id)
+                {
+                    _nextFrameFocusId = null;
+                }
             }
         }
 

@@ -459,4 +459,54 @@ public class TextInputSelectionTests
         Assert.Equal("locked", text);
     }
 
+    /// <summary>Ctrl+Z takes back a word at a time, and Ctrl+Shift+Z or Ctrl+Y bring it back.</summary>
+    [Fact]
+    public void ControlZUndoesTypedWordsAndRedoBringsThemBack()
+    {
+        var field = new Field("");
+        foreach (var letter in "fix it")
+        {
+            field.Frame(typed: letter.ToString());
+        }
+
+        field.Frame(press: KeyboardKey.Z, control: true);
+        Assert.Equal("fix ", field.Text);
+        field.Frame(press: KeyboardKey.Z, control: true);
+        Assert.Equal("", field.Text);
+        field.Frame(press: KeyboardKey.Z, control: true);
+        Assert.Equal("", field.Text);
+
+        field.Frame(press: KeyboardKey.Z, control: true, shift: true);
+        field.Frame(press: KeyboardKey.Y, control: true);
+        Assert.Equal("fix it", field.Text);
+    }
+
+    /// <summary>Replacing the selection is one step that also brings the selection back; a new edit ends redo.</summary>
+    [Fact]
+    public void UndoRestoresAReplacedSelection()
+    {
+        var field = new Field("whole message");
+        field.Frame(press: KeyboardKey.A, control: true);
+        field.Frame(typed: "x");
+        Assert.Equal("x", field.Text);
+
+        field.Frame(press: KeyboardKey.Z, control: true);
+        Assert.Equal("whole message", field.Text);
+        field.Frame(typed: "y");
+        Assert.Equal("y", field.Text);
+        field.Frame(press: KeyboardKey.Y, control: true);
+        Assert.Equal("y", field.Text);
+    }
+
+    /// <summary>A value the caller replaced is not undone into the field.</summary>
+    [Fact]
+    public void AnExternalValueForgetsTheUndoSteps()
+    {
+        var field = new Field("");
+        field.Frame(typed: "a");
+        field.SetExternal("other");
+        field.Frame();
+        field.Frame(press: KeyboardKey.Z, control: true);
+        Assert.Equal("other", field.Text);
+    }
 }
