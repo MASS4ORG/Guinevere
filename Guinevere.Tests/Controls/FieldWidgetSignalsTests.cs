@@ -39,11 +39,15 @@ public class FieldWidgetSignalsTests
         Assert.Equal(1, changes);
     }
 
-    [Fact]
-    public void TextInputReportsSubmittedOnEnterWhileFocused()
+    [Theory]
+    [InlineData(KeyboardKey.Enter)]
+    [InlineData(KeyboardKey.KeyPadEnter)]
+    [InlineData(KeyboardKey.Tab)]
+    public void TextInputReportsSubmittedOnConfirmationWhileFocused(KeyboardKey key)
     {
         using var harness = new FrameHarness();
         var text = "go";
+        var next = "";
         var submissions = 0;
         LayoutNode? field = null;
         void Draw(Gui gui)
@@ -54,15 +58,56 @@ public class FieldWidgetSignalsTests
             {
                 submissions++;
             }
+            gui.TextInput(ref next, id: "next");
         }
 
         harness.Frame(Draw);
         harness.Click(Draw, FrameHarness.Center(field!));
-        harness.Input.PressKey(KeyboardKey.Enter);
+        harness.Input.PressKey(key);
         harness.Frame(Draw);
 
         Assert.Equal(1, submissions);
         Assert.Equal("go", text);
+        if (key == KeyboardKey.Tab)
+        {
+            harness.Input.ReleaseKey(key);
+            harness.Frame(Draw);
+            Assert.True(harness.Gui.HasFocus("next"));
+            Assert.Equal(1, submissions);
+        }
+    }
+
+    /// <summary>Numeric edits commit on Tab and keypad Enter, and Tab advances focus.</summary>
+    [Theory]
+    [InlineData(KeyboardKey.Tab)]
+    [InlineData(KeyboardKey.KeyPadEnter)]
+    public void NumberFieldCommitsAndTabAdvancesFocus(KeyboardKey key)
+    {
+        using var harness = new FrameHarness();
+        var value = 1f;
+        var next = "";
+        LayoutNode? field = null;
+        void Draw(Gui gui)
+        {
+            field = gui.NumberField(ref value, id: "number");
+            gui.TextInput(ref next, id: "next");
+        }
+
+        harness.Frame(Draw);
+        harness.Click(Draw, FrameHarness.Center(field!));
+        harness.Input.PressKey(KeyboardKey.LeftControl);
+        harness.Input.PressKey(KeyboardKey.A);
+        harness.Frame(Draw);
+        harness.Input.ReleaseKey(KeyboardKey.A);
+        harness.Input.ReleaseKey(KeyboardKey.LeftControl);
+        harness.Input.TypeText("42");
+        harness.Frame(Draw);
+        harness.Input.PressKey(key);
+        harness.Frame(Draw);
+        harness.Input.ReleaseKey(key);
+        harness.Frame(Draw);
+        Assert.Equal(42f, value);
+        if (key == KeyboardKey.Tab) { Assert.True(harness.Gui.HasFocus("next")); }
     }
 
     [Fact]

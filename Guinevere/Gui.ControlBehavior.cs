@@ -163,7 +163,7 @@ public partial class Gui
     }
 
     bool IsBehaviorActivationPressed(ControlBehaviorOptions options) =>
-        Input.IsKeyPressed(options.ActivationKey) || Input.IsKeyPressed(KeyboardKey.Enter)
+        Input.IsKeyPressed(options.ActivationKey) || Input.IsEnterPressed()
         || ControlActivation?.IsActivated(CurrentNode.Id) == true || IsSemanticActionPressed(SemanticAction.Accept);
 
     void UpdateBehaviorDrag(HeadlessBehaviorState behavior, ControlBehaviorOptions options, BehaviorKind kind)

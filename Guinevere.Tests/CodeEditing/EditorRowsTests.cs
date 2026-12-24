@@ -138,7 +138,7 @@ public sealed class EditorRowsTests : IDisposable
     [Fact]
     public void TheCaretMovesThroughWrappedRowsAndKeepsItsColumn()
     {
-        var state = Editor("|" + LongLine + "\nnext line");
+        var state = Editor("|" + new string('0', 300) + "\n000000000");
         Frame(state, Wrapped);
         for (var i = 0; i < 7; i++)
         {

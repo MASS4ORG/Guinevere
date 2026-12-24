@@ -139,7 +139,7 @@ public static partial class ControlsExtensions
             case KeyboardKey.Left when row.Option < 0 && row.Expanded:
                 state.RequestedToggle = row.Path;
                 break;
-            case KeyboardKey.Enter or KeyboardKey.Space when row.Option < 0:
+            case KeyboardKey.Enter or KeyboardKey.KeyPadEnter or KeyboardKey.Space when row.Option < 0:
                 state.RequestedToggle = row.Path;
                 break;
             case KeyboardKey.Escape:

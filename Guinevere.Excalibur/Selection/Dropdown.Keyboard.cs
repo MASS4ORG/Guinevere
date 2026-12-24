@@ -17,8 +17,8 @@ public static partial class ControlsExtensions
         e.StopPropagation();
     }
 
-    static bool OpensDropdown(KeyboardKey key) => key is KeyboardKey.Enter or KeyboardKey.Space
-        or KeyboardKey.Down or KeyboardKey.Up;
+    static bool OpensDropdown(KeyboardKey key) => key is KeyboardKey.Enter or KeyboardKey.KeyPadEnter
+        or KeyboardKey.Space or KeyboardKey.Down or KeyboardKey.Up;
 
     static void DropdownOptionKey(Gui gui, KeyDownEvent e, string id, int count, int option, DropdownState state)
     {
@@ -27,7 +27,7 @@ public static partial class ControlsExtensions
         {
             gui.Focus.RequestFocus($"{id}/list/{next}", FocusReason.Keyboard);
         }
-        else if (e.Key is KeyboardKey.Enter or KeyboardKey.Space)
+        else if (e.Key is KeyboardKey.Enter or KeyboardKey.KeyPadEnter or KeyboardKey.Space)
         {
             state.RequestedSelection = option;
             CloseDropdown(gui, id, state);

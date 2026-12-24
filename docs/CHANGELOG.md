@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added: TextEditor word wrap and horizontal scrollbar
 - Added: TextEditor diff
 - Fixed: text area draws its text from the top
+- Fixed: enter/tab on textfields
 
 ## [7.8.0] - 2026-12-21
 

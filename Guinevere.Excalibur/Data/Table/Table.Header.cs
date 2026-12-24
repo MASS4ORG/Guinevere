@@ -264,7 +264,7 @@ public static partial class ControlsExtensions
     {
         var (gui, state, source, _, _, _, _, _, _, _, _, _) = b;
         var input = gui.Input;
-        if (input.IsKeyPressed(KeyboardKey.Enter) || input.IsKeyPressed(KeyboardKey.Space))
+        if (input.IsEnterPressed() || input.IsKeyPressed(KeyboardKey.Space))
         {
             SortByHeader(state, source, column);
             return;

@@ -124,7 +124,7 @@ public partial class Gui
 
         if (keyboard)
         {
-            if (HasFocus(sourceId) && (Input.IsKeyPressed(KeyboardKey.Space) || Input.IsKeyPressed(KeyboardKey.Enter)))
+            if (HasFocus(sourceId) && (Input.IsKeyPressed(KeyboardKey.Space) || Input.IsEnterPressed()))
             {
                 return BeginDragCore(sourceId, payload, payloadType, tag, ghost, true);
             }
@@ -230,7 +230,7 @@ public partial class Gui
 
     /// <summary>Whether the drag is being dropped: the pointer released, or Enter/Space for a keyboard drag.</summary>
     bool IsDropConfirmed(DragSession drag) => drag.Keyboard
-        ? Input.IsKeyPressed(KeyboardKey.Enter) || Input.IsKeyPressed(KeyboardKey.Space)
+        ? Input.IsEnterPressed() || Input.IsKeyPressed(KeyboardKey.Space)
         : !Input.IsMouseButtonDown(MouseButton.Left);
 
     /// <summary>Draws standard accepted or rejected feedback over a drop target.</summary>

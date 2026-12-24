@@ -224,7 +224,7 @@ public static partial class ControlsExtensions
 
         DrawWindowChromeGlyph(gui, kind, gui.CurrentNode.Rect);
         return interaction.OnClick() || (gui.HasFocus()
-            && (gui.Input.IsKeyPressed(KeyboardKey.Enter) || gui.Input.IsKeyPressed(KeyboardKey.Space)));
+            && (gui.Input.IsEnterPressed() || gui.Input.IsKeyPressed(KeyboardKey.Space)));
     }
 
     static void DrawWindowChromeGlyph(Gui gui, int kind, Rect rect)

@@ -43,7 +43,7 @@ public static partial class ControlsExtensions
             return;
         }
 
-        HandleBoxKeys(gui, state, id, box.Submitted);
+        HandleBoxKeys(gui, state, id, box.Submitted && !gui.Input.IsKeyPressed(KeyboardKey.Tab));
     }
 
     /// <summary>Typing starts any Tab cycle over and clears a completion hint the status line was showing.</summary>

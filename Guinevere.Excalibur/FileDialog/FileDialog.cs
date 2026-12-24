@@ -103,7 +103,7 @@ public static partial class ControlsExtensions
 
             PlaceInitialFocus(gui, state, request);
             HandlePathShortcuts(gui, state);
-            if (gui.Input.IsKeyPressed(KeyboardKey.Enter) && EnterConfirms(gui, state))
+            if (gui.Input.IsEnterPressed() && EnterConfirms(gui, state))
             {
                 _ = ConfirmAsync(state).AsTask();
             }

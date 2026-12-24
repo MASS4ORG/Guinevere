@@ -210,7 +210,7 @@ public static partial class ControlsExtensions
     static void CurrentRowActions<TRow>(in TableBuild<TRow> b, int row, string key)
     {
         var input = b.Gui.Input;
-        var enter = input.IsKeyPressed(KeyboardKey.Enter);
+        var enter = input.IsEnterPressed();
         var right = input.IsKeyPressed(KeyboardKey.Right);
         var left = input.IsKeyPressed(KeyboardKey.Left);
         if (!enter && !right && !left)

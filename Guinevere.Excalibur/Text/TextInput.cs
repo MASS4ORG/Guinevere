@@ -57,9 +57,10 @@ public static partial class ControlsExtensions
         }
     }
 
-    /// <summary>Whether the focused single-line field was submitted with Enter this frame.</summary>
-    static bool EnterSubmits(Gui gui, TextEditState state) =>
-        gui.Pass == Pass.Pass2Render && state.IsFocused && gui.Input.IsKeyPressed(KeyboardKey.Enter);
+    /// <summary>Whether the focused single-line field was confirmed this frame.</summary>
+    static bool SingleLineSubmits(Gui gui, TextEditState state) =>
+        gui.Pass == Pass.Pass2Render && state.IsFocused
+        && (gui.Input.IsEnterPressed() || gui.Input.IsKeyPressed(KeyboardKey.Tab));
 
     /// <summary>
     /// A color declared for a part the control draws itself, such as <c>input selection { background-color = …; }</c>,
@@ -170,7 +171,7 @@ public static partial class ControlsExtensions
     /// <param name="lineNumber">Compiler-supplied; do not pass.</param>
     /// <returns>
     /// The field's node: <see cref="LayoutNode.Changed"/> on a frame the text changed, <see cref="LayoutNode.Submitted"/>
-    /// on Enter while focused; as a <c>bool</c> either one.
+    /// on Enter or Tab while focused; as a <c>bool</c> either one.
     /// </returns>
     public static ControlNode TextInput(this Gui gui, ref string text, string placeholder = "",
         bool grabFocus = false, bool enabled = true, IReadOnlyList<string>? classes = null, string? id = null,
@@ -207,7 +208,7 @@ public static partial class ControlsExtensions
             DrawCursor(gui, state, state.Text, fontSize);
 
             text = state.Text;
-            RaiseFieldSignals(gui, node, original, text, EnterSubmits(gui, state));
+            RaiseFieldSignals(gui, node, original, text, SingleLineSubmits(gui, state));
         }
 
         return node;
@@ -227,7 +228,7 @@ public static partial class ControlsExtensions
     /// <param name="lineNumber">Compiler-supplied; do not pass.</param>
     /// <returns>
     /// The field's node: <see cref="LayoutNode.Changed"/> on a frame the secret changed, <see cref="LayoutNode.Submitted"/>
-    /// on Enter while focused; as a <c>bool</c> either one.
+    /// on Enter or Tab while focused; as a <c>bool</c> either one.
     /// </returns>
     public static ControlNode PasswordInput(this Gui gui, ref string text, char maskChar = '*',
         string placeholder = "", bool enabled = true, IReadOnlyList<string>? classes = null, string? id = null,
@@ -259,7 +260,7 @@ public static partial class ControlsExtensions
             DrawCursor(gui, state, maskedText, fontSize);
 
             text = state.Text;
-            RaiseFieldSignals(gui, node, original, text, EnterSubmits(gui, state));
+            RaiseFieldSignals(gui, node, original, text, SingleLineSubmits(gui, state));
         }
 
         return node;
@@ -290,7 +291,7 @@ public static partial class ControlsExtensions
             gui.Focus.RegisterTextInput(nodeId);
             var state = TextEditor.State(gui, nodeId, text);
             var submitted = gui.Pass == Pass.Pass2Render && state.IsFocused
-                && gui.Input.IsKeyPressed(KeyboardKey.Enter)
+                && gui.Input.IsEnterPressed()
                 && (gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl));
 
             if (enabled)

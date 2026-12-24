@@ -98,7 +98,7 @@ public static partial class ControlsExtensions
             state.Draft = value.ToColor().ToHex(alpha);
             return value;
         }
-        if (!(focused ? gui.Input.IsKeyPressed(KeyboardKey.Enter) : state.Editing))
+        if (!(focused ? gui.Input.IsEnterPressed() : state.Editing))
         {
             return value;
         }
