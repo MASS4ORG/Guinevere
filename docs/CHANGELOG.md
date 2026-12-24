@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.9.0] - 2026-12-24
+
 - Added: TextEditor YAML, TOML, shell, CSS, HTML, C, C++, Java, Go and Rust syntax highlighting
 - Added: tooltips for context menu items
 - Added: undo and redo in text fields (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y)
@@ -335,7 +337,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.8.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.9.0...HEAD
+[7.9.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.8.0...v7.9.0
 [7.8.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.7.0...v7.8.0
 [7.7.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.6.0...v7.7.0
 [7.6.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.5.0...v7.6.0
