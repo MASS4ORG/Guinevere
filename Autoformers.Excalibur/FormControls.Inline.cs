@@ -21,9 +21,10 @@ public static partial class FormControls
                 FormIcons.ResolveColor(gui, field, button.ButtonColor, $"{buttonId}/bg", context),
                 FormIcons.ResolveColor(gui, field, button.TextColor, $"{buttonId}/text", context),
                 FormIcons.ResolveColor(gui, field, button.IconColor, $"{buttonId}/icon", context));
-            if (TextButton(gui, button.Label, buttonId,
+            var label = context?.Translate?.Invoke(button.Label) ?? button.Label;
+            if (TextButton(gui, label, buttonId,
                     enabled && !field.IsReadOnly && context?.IsReadOnly(id, field, gui.Pass) != true,
-                    button.Icon, ButtonSize.Small, button.IconAlignment ?? IconAlignment.LeftOfText, 0f, true, colors))
+                    button.Icon, ButtonSize.Small, button.IconAlignment ?? IconAlignment.LeftOfText, 0f, false, colors))
             {
                 button.Invoke();
             }

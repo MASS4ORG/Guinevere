@@ -29,8 +29,8 @@ static partial class FormLayout
     static void AddField(List<Entry> roots, FormField field, int index,
         IReadOnlyDictionary<string, GroupSpec> declarations)
     {
-        var priority = field.Metadata?.Priority ?? 0;
-        var attributes = field.Metadata?.Attributes ?? [];
+        var priority = field.Attribute<SetOrderAttribute>()?.Priority ?? 0;
+        var attributes = field.Attributes;
         foreach (var chain in Chains(Groups(field)))
         {
             var siblings = roots;
@@ -149,7 +149,7 @@ static partial class FormLayout
         declarations[key] = declarations.TryGetValue(key, out var first) ? Combine(first, group) : group;
 
     static IEnumerable<Attribute> GroupAttributes(IReadOnlyList<FormField> fields, IReadOnlyList<Button>? buttons) =>
-        fields.SelectMany(static field => field.Metadata?.Attributes ?? [])
+        fields.SelectMany(static field => field.Attributes)
             .Concat(buttons?.SelectMany(static button => button.GroupAttributes) ?? []);
 
     /// <summary>The declaration key: a named group's path, or the kind for an unnamed group.</summary>
@@ -190,12 +190,7 @@ static partial class FormLayout
     static IReadOnlyList<GroupSpec> Groups(FormField field)
     {
         var groups = new List<GroupSpec>();
-        if (field.Metadata is null)
-        {
-            return groups;
-        }
-
-        foreach (var attribute in field.Metadata.Attributes)
+        foreach (var attribute in field.Attributes)
         {
             if (Group(attribute) is { } group)
             {

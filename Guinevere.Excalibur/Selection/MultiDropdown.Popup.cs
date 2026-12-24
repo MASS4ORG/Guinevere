@@ -237,7 +237,7 @@ public static partial class ControlsExtensions
 
     static bool ChoiceKeyboardActivation(Gui gui, string id) =>
         (gui.Focus.IsTextInputFocused || gui.HasFocus($"{id}/list"))
-        && (gui.Input.IsKeyPressed(KeyboardKey.Enter)
+        && (gui.Input.IsEnterPressed()
             || gui.HasFocus($"{id}/list") && gui.Input.IsKeyPressed(KeyboardKey.Space));
 
     static int ChoiceNavigationIndex(Gui gui, int current, int count, int page)

@@ -219,7 +219,7 @@ public static partial class ControlsExtensions
         {
             Close(state, visible, index);
         }
-        else if (EnterPressed(gui) && index >= 0)
+        else if (gui.Input.IsEnterPressed() && index >= 0)
         {
             onClick?.Invoke(new TreeViewEvent(visible[index], MouseButton.Left, 2));
         }
@@ -507,7 +507,7 @@ public static partial class ControlsExtensions
             return;
         }
 
-        if (!EnterPressed(gui) && !gui.Input.IsKeyPressed(KeyboardKey.Tab) && !clickedAway)
+        if (!gui.Input.IsEnterPressed() && !gui.Input.IsKeyPressed(KeyboardKey.Tab) && !clickedAway)
         {
             return;
         }

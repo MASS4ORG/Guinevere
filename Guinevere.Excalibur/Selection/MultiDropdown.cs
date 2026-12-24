@@ -283,7 +283,7 @@ public static partial class ControlsExtensions
     }
 
     static bool ChoiceActivateKey(Gui gui) =>
-        gui.Input.IsKeyPressed(KeyboardKey.Enter) || gui.Input.IsKeyPressed(KeyboardKey.Space);
+        gui.Input.IsEnterPressed() || gui.Input.IsKeyPressed(KeyboardKey.Space);
 
     static bool ChoicePressed(Gui gui, bool enabled) =>
         enabled && (gui.GetInteractable().OnClick() || gui.HasFocus() && ChoiceActivateKey(gui));

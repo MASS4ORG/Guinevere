@@ -39,14 +39,14 @@ public sealed partial class FormField
         _elementBounds;
 
     /// <summary>
-    /// Reads <c>[MinValue]</c>, <c>[MaxValue]</c> and <c>[Range]</c> from the member and reports any that its type
+    /// Reads <c>[MinValue]</c>, <c>[MaxValue]</c> and <c>[Range]</c> from the field and reports any that its type
     /// cannot honour. On a list they bound its elements, not the list, so the list itself is never clamped.
     /// </summary>
-    void BindBounds(MemberMetadata metadata, object target, FormOptions options)
+    void BindBounds(object target, FormOptions options)
     {
-        var minimum = metadata.GetAttribute<MinValueAttribute>();
-        var maximum = metadata.GetAttribute<MaxValueAttribute>();
-        (float, float)? range = metadata.GetAttribute<RangeAttribute>() is { } declared
+        var minimum = Attribute<MinValueAttribute>();
+        var maximum = Attribute<MaxValueAttribute>();
+        (float, float)? range = Attribute<RangeAttribute>() is { } declared
             ? (declared.Min, declared.Max)
             : null;
         var boundType = ListElementType(ValueType) ?? ValueType;

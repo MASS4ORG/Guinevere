@@ -228,7 +228,7 @@ public static partial class FormRenderer
     /// <summary>Wraps <paramref name="inner"/> in the decorators registered for the field's attributes.</summary>
     static void Decorate(Gui gui, FormField field, string id, FormRenderContext context, Action inner)
     {
-        var attributes = field.Metadata?.Attributes ?? [];
+        var attributes = field.Attributes;
         var firstValidation = attributes.OfType<ValidateInputAttribute>().FirstOrDefault();
         var chain = DecoratorChain(attributes, context, entry => entry.attribute is not ValidateInputAttribute
             || ReferenceEquals(entry.attribute, firstValidation));
@@ -348,7 +348,7 @@ public static partial class FormRenderer
         ?? drawers.PredicateDrawer(field)
         ?? (!readOnly && field.HasValueDropdown ? ValueDropdownDrawer.Instance : null);
 
-    static bool HidesLabel(FormField field) => field.Metadata?.GetAttribute<HideLabelAttribute>() is not null;
+    static bool HidesLabel(FormField field) => field.Attribute<HideLabelAttribute>() is not null;
 
     /// <summary>Draws a collection or an inlined nested object; false when the field is neither.</summary>
     static bool TryDrawGroup(Gui gui, FormField field, string id, FormRenderContext context, bool readOnly)

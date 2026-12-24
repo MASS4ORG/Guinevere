@@ -12,7 +12,8 @@ public sealed partial class FormField
     Exception? _minimumFailure;
     MaxValueAttribute? _maximum;
     Exception? _maximumFailure;
-    readonly RequiredAttribute? _required;
+    RequiredAttribute? _required;
+    IReadOnlyList<Attribute> _attributes = [];
     readonly Func<object?> _read;
     readonly Func<object?, bool> _write;
     readonly Action<object>? _mutationNotifier;
@@ -41,7 +42,7 @@ public sealed partial class FormField
         ValueType = metadata.ValueType;
         BindInlineButtons(metadata, target, options);
         _required = metadata.GetAttribute<RequiredAttribute>();
-        BindBounds(metadata, target, options);
+        BindBounds(target, options);
 
         _read = () =>
         {
@@ -107,6 +108,31 @@ public sealed partial class FormField
         ValueType = valueType;
     }
 
+    /// <summary>
+    /// Creates a field over accessors, for a value a host describes at runtime instead of declaring as a member. Its
+    /// <paramref name="attributes"/> bound, decorate and arrange it as the same attributes on a member would; those
+    /// naming a member (conditions, providers, callbacks) need a member and are ignored.
+    /// </summary>
+    /// <param name="name">The field's name and label.</param>
+    /// <param name="valueType">The type the value holds.</param>
+    /// <param name="target">The object the value belongs to.</param>
+    /// <param name="read">Reads the value; it must not throw.</param>
+    /// <param name="write">Writes a value, returning true when it was taken; it must not throw.</param>
+    /// <param name="attributes">The attributes the value would declare.</param>
+    /// <param name="isReadOnly">Whether the value refuses writes.</param>
+    [PublicAPI]
+    public static FormField ForAccessors(string name, Type valueType, object target, Func<object?> read,
+        Func<object?, bool> write, IReadOnlyList<Attribute>? attributes = null, bool isReadOnly = false)
+    {
+        var field = new FormField(name, valueType, target, read, write, null, isReadOnly)
+        {
+            _attributes = attributes ?? [],
+        };
+        field._required = field.Attribute<RequiredAttribute>();
+        field.BindBounds(target, field.Options);
+        return field;
+    }
+
     /// <summary>The object this value belongs to.</summary>
     public object Target { get; }
 
@@ -129,8 +155,8 @@ public sealed partial class FormField
     /// <summary>The policy this field was built under; entries of a collection inherit their owner's.</summary>
     public FormOptions Options { get; internal init; } = FormOptions.Default;
 
-    /// <summary>The display label from metadata or the field name.</summary>
-    public string Label { get; internal set; }
+    /// <summary>The display label from metadata or the field name; a host may replace it, to translate it.</summary>
+    public string Label { get; set; }
 
     /// <summary>The type the value holds, which selects the drawer.</summary>
     public Type ValueType { get; }
@@ -179,8 +205,10 @@ public sealed partial class FormField
 
     /// <summary>Looks up an attribute on the member, for drawers that honour ranges, tooltips and such.</summary>
     /// <typeparam name="TAttribute">The attribute to find.</typeparam>
-    public TAttribute? Attribute<TAttribute>() where TAttribute : Attribute =>
-        _metadata?.GetAttribute<TAttribute>();
+    public TAttribute? Attribute<TAttribute>() where TAttribute : Attribute => Attributes.OfType<TAttribute>().FirstOrDefault();
+
+    /// <summary>The member's attributes, or those given to <see cref="ForAccessors"/>.</summary>
+    internal IReadOnlyList<Attribute> Attributes => _metadata?.Attributes ?? _attributes;
 
     /// <summary>Turns <c>MaxResolution</c> into <c>Max Resolution</c>.</summary>
     internal static string Humanize(string name)

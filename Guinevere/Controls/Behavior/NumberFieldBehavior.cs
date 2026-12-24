@@ -122,7 +122,7 @@ public sealed class NumberFieldBehavior
 
     double ProcessFocused(Gui gui, double value, double min, double max, string format)
     {
-        if (!gui.Input.IsKeyPressed(KeyboardKey.Enter) && !gui.Input.IsKeyPressed(KeyboardKey.KeyPadEnter))
+        if (!gui.Input.IsEnterPressed())
         {
             TextEditor.ProcessKeyboard(gui, Buffer);
             return value;

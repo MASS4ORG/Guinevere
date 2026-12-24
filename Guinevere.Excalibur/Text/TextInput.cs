@@ -57,12 +57,10 @@ public static partial class ControlsExtensions
         }
     }
 
-    static bool EnterPressed(Gui gui) =>
-        gui.Input.IsKeyPressed(KeyboardKey.Enter) || gui.Input.IsKeyPressed(KeyboardKey.KeyPadEnter);
-
     /// <summary>Whether the focused single-line field was confirmed this frame.</summary>
     static bool SingleLineSubmits(Gui gui, TextEditState state) =>
-        gui.Pass == Pass.Pass2Render && state.IsFocused && (EnterPressed(gui) || gui.Input.IsKeyPressed(KeyboardKey.Tab));
+        gui.Pass == Pass.Pass2Render && state.IsFocused
+        && (gui.Input.IsEnterPressed() || gui.Input.IsKeyPressed(KeyboardKey.Tab));
 
     /// <summary>
     /// A color declared for a part the control draws itself, such as <c>input selection { background-color = …; }</c>,
@@ -293,7 +291,7 @@ public static partial class ControlsExtensions
             gui.Focus.RegisterTextInput(nodeId);
             var state = TextEditor.State(gui, nodeId, text);
             var submitted = gui.Pass == Pass.Pass2Render && state.IsFocused
-                && EnterPressed(gui)
+                && gui.Input.IsEnterPressed()
                 && (gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl));
 
             if (enabled)
