@@ -210,7 +210,7 @@ public partial class GuiWindow : IDisposable, IInputHandler, IWindowIdentityCapa
         // Typed characters are queued until read; keep them for the frame instead of losing them to the next poll.
         for (var c = Raylib.GetCharPressed(); c > 0; c = Raylib.GetCharPressed())
         {
-            _typedCharacters.Append((char)c);
+            OnCharInput((uint)c);
             arrived = true;
         }
         return arrived;
@@ -257,7 +257,7 @@ public partial class GuiWindow : IDisposable, IInputHandler, IWindowIdentityCapa
         var keyPressed = Raylib.GetCharPressed();
         while (keyPressed > 0)
         {
-            _typedCharacters.Append((char)keyPressed);
+            OnCharInput((uint)keyPressed);
             keyPressed = Raylib.GetCharPressed();
         }
 
@@ -272,6 +272,30 @@ public partial class GuiWindow : IDisposable, IInputHandler, IWindowIdentityCapa
         ApplyPendingResize();
         _gameInput.NewFrame();
         _touchInput.NewFrame();
+    }
+
+    void OnCharInput(uint codepoint)
+    {
+        if (!TryGetText(codepoint, out var text))
+        {
+            return;
+        }
+
+        _gui.FrameController?.Input(new GuiInputEvent("text", Text: text));
+        _typedCharacters.Append(text);
+        Pacing.NotifyInput();
+    }
+
+    internal static bool TryGetText(uint codepoint, out string text)
+    {
+        if (!Rune.TryCreate(codepoint, out var rune))
+        {
+            text = string.Empty;
+            return false;
+        }
+
+        text = rune.ToString();
+        return true;
     }
 
     /// <summary>

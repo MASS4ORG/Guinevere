@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Fixed: Unicode text input
+
 ## [7.9.0] - 2026-12-24
 
 - Added: TextEditor YAML, TOML, shell, CSS, HTML, C, C++, Java, Go and Rust syntax highlighting
