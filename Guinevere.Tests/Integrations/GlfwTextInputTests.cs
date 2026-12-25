@@ -15,7 +15,7 @@ public sealed class GlfwTextInputTests
     {
         Assert.True(Vulkan::Guinevere.GuiWindow.TryGetText(codepoint, out var text));
         Assert.Equal(expected, text);
-        Assert.True(Guinevere.GuiWindow.TryGetText(codepoint, out text));
+        Assert.True(GuiWindow.TryGetText(codepoint, out text));
         Assert.Equal(expected, text);
         Assert.True(Raylib::Guinevere.GuiWindow.TryGetText(codepoint, out text));
         Assert.Equal(expected, text);
@@ -38,7 +38,7 @@ public sealed class GlfwTextInputTests
     {
         Assert.False(Vulkan::Guinevere.GuiWindow.TryGetText(codepoint, out var text));
         Assert.Equal(string.Empty, text);
-        Assert.False(Guinevere.GuiWindow.TryGetText(codepoint, out text));
+        Assert.False(GuiWindow.TryGetText(codepoint, out text));
         Assert.Equal(string.Empty, text);
         Assert.False(Raylib::Guinevere.GuiWindow.TryGetText(codepoint, out text));
         Assert.Equal(string.Empty, text);
