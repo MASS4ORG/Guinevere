@@ -13,6 +13,8 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
+        <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
         <EmbeddedResource Include="Backgrounds/*.png"/>
         <EmbeddedResource Include="Styles/*.pss" LogicalName="Controls01.Styles.%(Filename)%(Extension)"/>
         <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="Controls_01.guinevere-badge.png"/>
