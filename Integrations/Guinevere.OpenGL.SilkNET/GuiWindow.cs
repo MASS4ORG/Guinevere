@@ -45,6 +45,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     readonly Font _fontIcon;
     readonly Font _fontWidgetIcon;
     readonly Glfw _glfw = Glfw.GetApi();
+    readonly GlfwCallbacks.CharCallback _charCallback;
 
     /// <summary>
     /// Initializes a new instance of the GuiWindow class with the specified parameters.
@@ -55,6 +56,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
     /// <param name="title">The title of the window. Default is empty string.</param>
     public GuiWindow(Gui gui, int width = 800, int height = 600, string title = "")
     {
+        _charCallback = OnCharInput;
         _gui = gui;
         _gui.Input = this;
         _gui.WindowHandler = this;
@@ -189,7 +191,7 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
         // Hook up keyboard events
         _keyboard.KeyDown += OnKeyDown;
         _keyboard.KeyUp += OnKeyUp;
-        _keyboard.KeyChar += OnKeyChar;
+        _glfw.SetCharCallback((WindowHandle*)_window.Handle, _charCallback);
 
         _isInitialized = true;
     }
@@ -325,11 +327,28 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
         Pacing.NotifyInput();
     }
 
-    void OnKeyChar(IKeyboard keyboard, char c)
+    void OnCharInput(WindowHandle* window, uint codepoint)
     {
-        _gui.FrameController?.Input(new GuiInputEvent("text", Text: c.ToString()));
-        _typedCharacters.Append(c);
+        if (!TryGetText(codepoint, out var text))
+        {
+            return;
+        }
+
+        _gui.FrameController?.Input(new GuiInputEvent("text", Text: text));
+        _typedCharacters.Append(text);
         Pacing.NotifyInput();
+    }
+
+    internal static bool TryGetText(uint codepoint, out string text)
+    {
+        if (!Rune.TryCreate(codepoint, out var rune))
+        {
+            text = string.Empty;
+            return false;
+        }
+
+        text = rune.ToString();
+        return true;
     }
 
     /// <summary>
@@ -356,6 +375,10 @@ public unsafe partial class GuiWindow : IInputHandler, IWindowIdentityCapability
         }
 
         Teardown("accessibility", () => _accessibility?.Dispose());
+        if (_window.IsInitialized)
+        {
+            Teardown("text input", () => _glfw.SetCharCallback((WindowHandle*)_window.Handle, null));
+        }
         Teardown("input", () => _inputContext?.Dispose());
         Teardown("window", _window.Dispose);
         Teardown("text font", _fontText.Dispose);
