@@ -1,0 +1,6 @@
+timeline-canvas { background-color = #1a1c21; color = #ffffff; }
+timeline-header { background-color = #252b35; color = #ffffff; }
+timeline-clip { background-color = #315c83; color = #ffffff; }
+timeline-clip:selected { background-color = #568ec0; }
+timeline-ruler { stroke = #66738c; stroke-width = 1; }
+timeline-playhead { stroke = #ffcc66; stroke-width = 2; }

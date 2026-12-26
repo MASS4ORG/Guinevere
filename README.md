@@ -20,6 +20,7 @@ A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for
 
 ## Highlights
 
+- **Timeline editing**: [headless models and typed animation](Timeline/README.md), [timeline and curve controls](Guinevere.Timeline/README.md), and a [scene animation example](Examples/Example-05-Timeline/README.md).
 - **Cross-Platform: Windows, Linux & Mac**
 - **Immediate Mode**
 - **100% C# with Latest .NET**
