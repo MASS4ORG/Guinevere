@@ -1,0 +1,30 @@
+$ink = #ffffff;
+$surface = #161616;
+$accent = #ffe263;
+$selection = #65e4ff;
+
+timeline-demo { background-color = #000000; color = $ink; }
+timeline-demo-header { background-color = $surface; color = $ink; }
+timeline-demo-muted { color = $ink; }
+timeline-demo-stage { background-color = #101010; color = $ink; stroke = $selection; }
+timeline-demo button, timeline-demo dropdown, listbox { background-color = $surface; color = $ink; border-color = $ink; border-width = 1; }
+timeline-demo button:hover, timeline-demo dropdown:hover, option:hover, option:selected { background-color = #343434; }
+timeline-demo button:active, timeline-demo dropdown:open { background-color = #444444; }
+option, timeline-demo value { color = $ink; }
+timeline-canvas { background-color = #000000; color = $ink; }
+timeline-header, timeline-ruler-background { background-color = $surface; color = $ink; }
+timeline-header:hover { background-color = #343434; }
+timeline-clip { background-color = #194d70; color = $ink; }
+timeline-clip:alternate { background-color = #234465; }
+timeline-clip:bordered { border-color = $ink; }
+timeline-clip:hover { background-color = #2c6288; }
+timeline-clip:selected, timeline-clip:active { background-color = $selection; color = #000000; }
+timeline-marker { background-color = $accent; color = #000000; }
+timeline-marker:selected, timeline-marker:hover { background-color = $ink; color = #000000; }
+timeline-ruler { stroke = $ink; }
+timeline-grid { stroke = #505050; }
+timeline-playhead { stroke = $accent; }
+timeline-marquee { background-color = #65e4ff22; border-color = $selection; }
+timeline-scrollbar { background-color = #282828; }
+timeline-scrollbar-thumb { background-color = $ink; }
+timeline-fade-handle { background-color = $accent; border-color = #000000; }

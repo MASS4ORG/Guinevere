@@ -1,6 +1,26 @@
 timeline-canvas { background-color = #1a1c21; color = #ffffff; }
 timeline-header { background-color = #252b35; color = #ffffff; }
+timeline-header:hover, timeline-header:drop { background-color = #384655; }
+timeline-header:active { background-color = #455971; }
+timeline-track-row:alternate { background-color = #ffffff08; }
+timeline-track-row:bordered { border-color = #ffffff20; border-width = 1; }
+timeline-expander:hover { background-color = #ffffff22; }
 timeline-clip { background-color = #315c83; color = #ffffff; }
+timeline-clip:alternate { background-color = #3b678e; }
+timeline-clip:hover { background-color = #4779a5; }
 timeline-clip:selected { background-color = #568ec0; }
+timeline-clip:active { background-color = #639ed0; }
+timeline-clip:bordered { border-color = #8293a8; border-width = 1; }
+timeline-grid { stroke = #465066; stroke-width = 1; }
+timeline-marker { background-color = #e0a94f; color = #1a1c21; }
+timeline-marker:selected { background-color = #ffd277; }
+timeline-marquee { background-color = #66b3ff22; border-color = #66b3ff; border-width = 1; }
+timeline-scrollbar { background-color = #252b35; }
+timeline-scrollbar-thumb { background-color = #66738c; }
+timeline-scrollbar-thumb:hover, timeline-scrollbar-thumb:active { background-color = #899bb8; }
+timeline-fade-handle { background-color = #ffd277; border-color = #1a1c21; border-width = 1; }
+timeline-weight-handle { background-color = #b9e3ff; border-color = #1a1c21; border-width = 1; }
+timeline-fade-handle:hover, timeline-weight-handle:hover { background-color = #ffffff; }
 timeline-ruler { stroke = #66738c; stroke-width = 1; }
+timeline-ruler-background { background-color = #1a1c21; }
 timeline-playhead { stroke = #ffcc66; stroke-width = 2; }

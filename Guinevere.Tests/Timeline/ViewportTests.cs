@@ -39,6 +39,21 @@ public sealed class ViewportTests
         Assert.Equal(9, view.Start, 8);
         Assert.Equal(50, view.PixelsPerSecond, 8);
     }
+    /// <summary>Frame quantization and the zero-time boundary remain shared viewport settings.</summary>
+    [Fact]
+    public void FrameQuantizationAndMinimumTimeAreConfigurable()
+    {
+        var view = new TimelineViewport { FrameRate = new TimelineFrameRate(30000, 1001), SnapToFrames = true };
+        view.SetView(-2, 100);
+        Assert.Equal(0, view.Start);
+        var exact = view.Quantize(TimelineTime.FromSeconds(1.01));
+        Assert.Equal(view.FrameRate.AtFrame(30), exact);
+        view.AllowNegativeTime = true;
+        view.SetView(-2, 100);
+        Assert.Equal(-2, view.Start);
+        view.SnapToFrames = false;
+        Assert.Equal(TimelineTime.FromSeconds(1.01), view.Quantize(TimelineTime.FromSeconds(1.01)));
+    }
     /// <summary>Verifies that snap Includes Either Tolerance Boundary.</summary>
 
     [Theory]

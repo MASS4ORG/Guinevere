@@ -1,8 +1,46 @@
+using JetBrains.Annotations;
+using MASS4.Timeline;
+
 namespace Guinevere.Timeline;
 
 /// <summary>Maps timeline seconds to horizontal logical pixels using a double precision origin.</summary>
+[PublicAPI]
 public sealed class TimelineViewport
 {
+    double _minimumTime;
+    bool _allowNegativeTime;
+    /// <summary>Gets or sets the rational frame rate used for exact frame snapping.</summary>
+    [PublicAPI]
+    public TimelineFrameRate FrameRate { get; set; } = new(30);
+    /// <summary>Gets or sets whether edits snap to exact frame boundaries.</summary>
+    [PublicAPI]
+    public bool SnapToFrames { get; set; }
+    /// <summary>Gets or sets whether the ruler draws frame grid lines.</summary>
+    [PublicAPI]
+    public bool ShowFrameGrid { get; set; }
+    /// <summary>Gets or sets the earliest visible time when negative time is disabled.</summary>
+    [PublicAPI]
+    public double MinimumTime
+    {
+        get => _minimumTime;
+        set
+        {
+            if (!double.IsFinite(value)) { throw new ArgumentOutOfRangeException(nameof(value)); }
+            _minimumTime = value;
+            if (!_allowNegativeTime && Start < value) { Start = value; }
+        }
+    }
+    /// <summary>Gets or sets whether the view may extend before zero.</summary>
+    [PublicAPI]
+    public bool AllowNegativeTime
+    {
+        get => _allowNegativeTime;
+        set
+        {
+            _allowNegativeTime = value;
+            if (!value && Start < MinimumTime) { Start = MinimumTime; }
+        }
+    }
     /// <summary>Gets the first visible time in seconds.</summary>
     public double Start { get; private set; }
     /// <summary>Gets the horizontal scale in logical pixels per second.</summary>
@@ -17,7 +55,7 @@ public sealed class TimelineViewport
         {
             throw new ArgumentOutOfRangeException(nameof(pixelsPerSecond));
         }
-        Start = start;
+        Start = AllowNegativeTime ? start : Math.Max(MinimumTime, start);
         PixelsPerSecond = Math.Clamp(pixelsPerSecond, 0.000001, 1000000);
     }
 
@@ -47,4 +85,48 @@ public sealed class TimelineViewport
         }
         SetView(start, width / (end - start));
     }
+
+    /// <summary>Quantizes time to the nearest frame while retaining the rational frame clock.</summary>
+    [PublicAPI]
+    public TimelineTime Quantize(TimelineTime time)
+    {
+        if (!SnapToFrames || FrameRate.Numerator <= 0 || FrameRate.Denominator <= 0)
+        {
+            return time;
+        }
+
+        var (index, remainder, denominator) = DivideIntoFrames(time);
+        var twiceRemainder = Int128.Abs(remainder) * 2;
+        if (twiceRemainder > denominator || twiceRemainder == denominator && index % 2 != 0)
+        {
+            index += Int128.Sign(remainder);
+        }
+        return FrameRate.AtFrame(checked((long)index));
+    }
+
+    internal TimelineTime Place(TimelineTime time)
+    {
+        var result = Quantize(time);
+        return AllowNegativeTime ? result : Max(result, SnapAtOrAfter(TimelineTime.FromSeconds(MinimumTime)));
+    }
+
+    internal TimelineTime SnapAtOrAfter(TimelineTime time)
+    {
+        if (!SnapToFrames || FrameRate.Numerator <= 0) { return time; }
+        var (index, remainder, _) = DivideIntoFrames(time);
+        return FrameRate.AtFrame(checked((long)(remainder > 0 ? index + 1 : index)));
+    }
+
+    internal TimelineTime PlacementDelta(TimelineTime earliest, TimelineTime delta) => AllowNegativeTime
+        ? delta
+        : Max(delta, SnapAtOrAfter(TimelineTime.FromSeconds(MinimumTime)) - earliest);
+
+    (Int128 Index, Int128 Remainder, Int128 Denominator) DivideIntoFrames(TimelineTime time)
+    {
+        var numerator = (Int128)time.Numerator * FrameRate.Numerator;
+        var denominator = (Int128)time.Denominator * FrameRate.Denominator;
+        return (numerator / denominator, numerator % denominator, denominator);
+    }
+
+    static TimelineTime Max(TimelineTime left, TimelineTime right) => left >= right ? left : right;
 }

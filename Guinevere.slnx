@@ -58,6 +58,5 @@
     <Project Path="Guinevere.Tests/Guinevere.Tests.csproj"/>
     <Project Path="Guinevere.TextShaping/Guinevere.TextShaping.csproj"/>
     <Project Path="Guinevere.Timeline/Guinevere.Timeline.csproj"/>
-    <Project Path="Timeline/Timeline.csproj"/>
     <Project Path="Guinevere/Guinevere.csproj"/>
 </Solution>

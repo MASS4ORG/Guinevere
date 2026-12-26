@@ -1,0 +1,4 @@
+timeline-demo { background-color = #16191f; color = #f1f4fa; }
+timeline-demo-header { background-color = #252b35; color = #f1f4fa; }
+timeline-demo-muted { color = #aab6c8; }
+timeline-demo-stage { background-color = #212936; color = #f1f4fa; stroke = #82b2f4; }

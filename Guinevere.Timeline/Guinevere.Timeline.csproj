@@ -15,7 +15,8 @@
     <ItemGroup>
         <ProjectReference Include="../Guinevere/Guinevere.csproj"/>
         <ProjectReference Include="../Guinevere.Styling/Guinevere.Styling.csproj"/>
-        <ProjectReference Include="../Timeline/Timeline.csproj"/>
+        <ProjectReference Include="$(TimelineLocalPath)/Timeline/Timeline.csproj" Condition="'$(TimelineLocalPath)' != ''"/>
+        <PackageReference Include="MASS4.Timeline" Version="[1.0.0]" Condition="'$(TimelineLocalPath)' == ''"/>
         <EmbeddedResource Include="Styles/*.pss"/>
         <None Include="README.md" Pack="true" PackagePath="/"/>
     </ItemGroup>

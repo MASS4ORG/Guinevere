@@ -48,7 +48,7 @@ public sealed partial class TimelineCanvas
         }
 
         var previousIds = AllClips(history.Document.Tracks).Select(static clip => clip.Id).ToHashSet();
-        if (!TryEdit(document => clipboard.Paste(document, PlayheadTime - clipboard.Origin)))
+        if (!TryEdit(document => PasteClips(document, clipboard, Viewport.Place(PlayheadTime), previousIds)))
         {
             return false;
         }
@@ -69,23 +69,50 @@ public sealed partial class TimelineCanvas
             return false;
         }
 
-        return TryCommand(() =>
+        var clipboard = TimelineClipboard.Copy(history.Document, Selection);
+        var end = clipboard.Clips.Max(static clip => clip.Range.End);
+        var before = AllClips(history.Document.Tracks).Select(static clip => clip.Id).ToHashSet();
+        if (!TryEdit(document => PasteClips(document, clipboard, Viewport.SnapAtOrAfter(end), before)))
         {
-            var clipboard = TimelineClipboard.Copy(history.Document, Selection);
-            var delta = clipboard.Clips.Max(static clip => clip.Range.End) - clipboard.Origin;
-            var before = AllClips(history.Document.Tracks).Select(static clip => clip.Id).ToHashSet();
-            history.Execute(document => clipboard.Paste(document, delta));
-            Selection.Clear();
-            Selection.UnionWith(AllClips(history.Document.Tracks).Select(static clip => clip.Id)
-                .Where(id => !before.Contains(id)));
-            SynchronizeSelection(history.Document);
-        });
+            return false;
+        }
+        Selection.Clear();
+        Selection.UnionWith(AllClips(history.Document.Tracks).Select(static clip => clip.Id)
+            .Where(id => !before.Contains(id)));
+        SynchronizeSelection(history.Document);
+        return true;
+    }
+
+    TimelineDocument PasteClips(TimelineDocument document, TimelineClipboard clipboard, TimelineTime start,
+        IReadOnlySet<Guid> previousIds)
+    {
+        var next = clipboard.Paste(document, start - clipboard.Origin);
+        if (!Viewport.SnapToFrames) { return next; }
+        return PlaceClips(next, AllClips(next.Tracks).Select(static clip => clip.Id)
+            .Where(id => !previousIds.Contains(id)).ToHashSet());
     }
 
     /// <summary>Splits all selected clips at the playhead or rejects the whole edit.</summary>
     [PublicAPI]
     public bool SplitSelection() => PrepareSelection() && TryEdit(document =>
-        TimelineEdits.Split(document, Selection, PlayheadTime));
+        TimelineEdits.Split(document, Selection, Viewport.Place(PlayheadTime)));
+
+    /// <summary>Assigns selected clips to a persistent group identity.</summary>
+    [PublicAPI]
+    public bool GroupSelection(Guid groupId)
+    {
+        if (groupId == Guid.Empty || !PrepareSelection())
+        {
+            return false;
+        }
+
+        return TryEdit(document => TimelineEdits.Group(document, Selection, groupId));
+    }
+
+    /// <summary>Removes persistent group membership from selected clips.</summary>
+    [PublicAPI]
+    public bool UngroupSelection() => PrepareSelection() && TryEdit(document =>
+        TimelineEdits.Ungroup(document, Selection));
 
     bool PrepareSelection()
     {
@@ -139,7 +166,8 @@ public sealed partial class TimelineCanvas
     bool HandleCanvasKey(Gui gui, KeyboardKey key)
     {
         var control = gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl);
-        if (control && HandleHistoryCommand(key))
+        var shift = gui.Input.IsKeyDown(KeyboardKey.LeftShift) || gui.Input.IsKeyDown(KeyboardKey.RightShift);
+        if (control && HandleHistoryCommand(key, shift))
         {
             return true;
         }
@@ -148,12 +176,13 @@ public sealed partial class TimelineCanvas
             return true;
         }
 
-        return HandleEditKey(key) || HandleTransportKey(key);
+        return HandleEditKey(key, shift) || HandleTransportKey(key);
     }
 
-    bool HandleEditKey(KeyboardKey key) => HandleRegionKey(key) || HandleDeleteKey(key) || HandleFrameKey(key);
+    bool HandleEditKey(KeyboardKey key, bool shift) => HandleRegionKey(key) || HandleDeleteKey(key) ||
+        HandleFrameKey(key, shift);
 
-    bool HandleHistoryCommand(KeyboardKey key)
+    bool HandleHistoryCommand(KeyboardKey key, bool shift)
     {
         if (key is not (KeyboardKey.Z or KeyboardKey.Y))
         {
@@ -161,7 +190,7 @@ public sealed partial class TimelineCanvas
         }
         if (History is { } history)
         {
-            if (key == KeyboardKey.Z) { history.Undo(); }
+            if (key == KeyboardKey.Z && !shift) { history.Undo(); }
             else { history.Redo(); }
             SynchronizeSelection(history.Document);
         }
@@ -185,14 +214,15 @@ public sealed partial class TimelineCanvas
         return true;
     }
 
-    bool HandleFrameKey(KeyboardKey key)
+    bool HandleFrameKey(KeyboardKey key, bool shift)
     {
         if (key != KeyboardKey.F || History is not { } history)
         {
             return false;
         }
 
-        Fit(history.Document);
+        if (shift) { FitSelection(history.Document); }
+        else { Fit(history.Document); }
         return true;
     }
 

@@ -126,7 +126,7 @@ public sealed class CurveInteractionTests
         harness.Click(DrawFirst, new Vector2(260, 16));
         Assert.Contains(new TimelineKeyId(id, TimelineTime.FromSeconds(1)), second.Selection);
         first.Frame();
-        Assert.InRange(first.Viewport.Start, -0.101, -0.099);
+        Assert.Equal(0, first.Viewport.Start, 8);
         viewport.SetView(2, 80);
         second.ValueCenter = 3;
         second.PixelsPerValue = 25;

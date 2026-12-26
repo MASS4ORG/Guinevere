@@ -150,6 +150,121 @@ public sealed class InteractionTests
         Drag(harness, Draw, new Vector2(300, 44), new Vector2(447, 44));
         Assert.InRange(history.Document.Tracks[0].Clips[0].Start.TotalSeconds, 2.499, 2.501);
     }
+
+    /// <summary>Disabling overlap rejects a move that would create a new same-track intersection.</summary>
+    [Fact]
+    public void DisabledClipOverlapRejectsConflictingMove()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var first = Clip(1);
+        var second = Clip(3);
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [first, second] }] });
+        var canvas = new TimelineCanvas { History = history, AllowClipOverlap = false };
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        harness.Input.PressKey(KeyboardKey.LeftAlt);
+        Drag(harness, Draw, new Vector2(300, 44), new Vector2(440, 44));
+        harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
+        Assert.Equal(first.Start, history.Document.Tracks[0].Clips[0].Start);
+        Assert.NotNull(canvas.EditError);
+    }
+
+    /// <summary>Marquee selection adds clips whose visible bounds intersect the drag rectangle.</summary>
+    [Fact]
+    public void MarqueeSelectsIntersectedClips()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var clip = Clip(1);
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [clip] }] });
+        var canvas = new TimelineCanvas { History = history };
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        Drag(harness, Draw, new Vector2(200, 35), new Vector2(360, 58));
+        Assert.Contains(clip.Id, canvas.Selection);
+    }
+
+    /// <summary>Track headers collapse descendants and drag onto another header to reparent.</summary>
+    [Fact]
+    public void TrackHeadersCollapseAndReparentTracks()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var child = new TimelineTrack { Name = "Child" };
+        var source = new TimelineTrack { Name = "Source", Children = [child] };
+        var destination = new TimelineTrack { Name = "Destination" };
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [source, destination] });
+        var canvas = new TimelineCanvas { History = history };
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        harness.Click(Draw, new Vector2(8, 44));
+        Assert.Contains(source.Id, canvas.CollapsedTracks);
+        harness.Click(Draw, new Vector2(8, 44));
+        Drag(harness, Draw, new Vector2(40, 76), new Vector2(40, 108));
+        Assert.Empty(history.Document.Tracks[0].Children);
+        Assert.Contains(child.Id, history.Document.Tracks[1].Children.Select(static track => track.Id));
+    }
+
+    /// <summary>Dragging the selected fade handle edits the clip envelope as one history entry.</summary>
+    [Fact]
+    public void FadeHandleEditsFadeIn()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var clip = Clip(1) with
+        {
+            FadeIn = TimelineTime.FromSeconds(0.2),
+            FadeOut = TimelineTime.FromSeconds(0.2)
+        };
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [clip] }] });
+        var canvas = new TimelineCanvas { History = history };
+        canvas.Selection.Add(clip.Id);
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        harness.Input.PressKey(KeyboardKey.LeftAlt);
+        Drag(harness, Draw, new Vector2(280, 34), new Vector2(300, 34));
+        harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
+        Assert.InRange(history.Document.Tracks[0].Clips[0].FadeIn.TotalSeconds, 0.399, 0.401);
+        Assert.True(history.Undo());
+        Assert.Equal(clip.FadeIn, history.Document.Tracks[0].Clips[0].FadeIn);
+    }
+
+    /// <summary>A selected zero-length fade handle can create a fade from the clip edge.</summary>
+    [Fact]
+    public void FadeHandleCreatesFadeFromZero()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var clip = Clip(1);
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [clip] }] });
+        var canvas = new TimelineCanvas { History = history };
+        canvas.Selection.Add(clip.Id);
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        harness.Input.PressKey(KeyboardKey.LeftAlt);
+        Drag(harness, Draw, new Vector2(260, 34), new Vector2(280, 34));
+        harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
+        Assert.InRange(history.Document.Tracks[0].Clips[0].FadeIn.TotalSeconds, 0.199, 0.201);
+    }
+
+    /// <summary>A vertical weight gesture previews a selected clip and commits one reversible edit.</summary>
+    [Fact]
+    public void BlendWeightHandleCommitsOneEdit()
+    {
+        using var harness = new FrameHarness(800, 300);
+        var clip = Clip(1);
+        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [clip] }] });
+        var canvas = new TimelineCanvas { History = history };
+        canvas.Selection.Add(clip.Id);
+        void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
+        harness.Frame(Draw);
+        harness.Frame(Draw);
+        Drag(harness, Draw, new Vector2(310, 48), new Vector2(310, 28));
+        Assert.Equal(1.5, history.Document.Tracks[0].Clips[0].Weight, 8);
+        Assert.True(history.Undo());
+        Assert.False(history.CanUndo);
+    }
     /// <summary>Verifies that trimming Start Preserves Source Mapping.</summary>
 
     [Fact]

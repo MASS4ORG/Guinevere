@@ -13,13 +13,17 @@ public sealed record TimelineCurveChannel(Guid Id, string Name, TimelineCurve<do
 /// <summary>Persistent, transactional curve edits shared by keyframe views.</summary>
 public sealed class TimelineCurveEditorHistory
 {
-    readonly Stack<ImmutableArray<TimelineCurveChannel>> _undo = new();
-    readonly Stack<ImmutableArray<TimelineCurveChannel>> _redo = new();
+    readonly TimelineUndoStack _undoStack;
     ImmutableArray<(Guid Channel, TimelineKeyframe<double> Key)> _clipboard = [];
+    object? _previewOwner;
+    ImmutableArray<TimelineCurveChannel> _preview = [];
+    IReadOnlyDictionary<TimelineKeyId, TimelineKeyframe<double>> _previewKeys =
+        new Dictionary<TimelineKeyId, TimelineKeyframe<double>>();
 
     /// <summary>Creates history for channels with unique identities.</summary>
-    public TimelineCurveEditorHistory(IEnumerable<TimelineCurveChannel> channels)
+    public TimelineCurveEditorHistory(IEnumerable<TimelineCurveChannel> channels, TimelineUndoStack? undoStack = null)
     {
+        _undoStack = undoStack ?? new TimelineUndoStack();
         Channels = [.. channels];
         if (Channels.Select(static c => c.Id).Distinct().Count() != Channels.Length)
         {
@@ -29,10 +33,12 @@ public sealed class TimelineCurveEditorHistory
 
     /// <summary>Gets the current immutable channel snapshot.</summary>
     public ImmutableArray<TimelineCurveChannel> Channels { get; private set; }
+    /// <summary>Gets shared transient gesture curves, or the authored channels when no gesture is active.</summary>
+    public ImmutableArray<TimelineCurveChannel> PreviewChannels => _preview.IsEmpty ? Channels : _preview;
     /// <summary>Gets whether an edit can be undone.</summary>
-    public bool CanUndo => _undo.Count > 0;
+    public bool CanUndo => _undoStack.CanUndo;
     /// <summary>Gets whether an edit can be redone.</summary>
-    public bool CanRedo => _redo.Count > 0;
+    public bool CanRedo => _undoStack.CanRedo;
 
     /// <summary>Applies an edit atomically after validating all channel key times.</summary>
     public void Execute(Func<ImmutableArray<TimelineCurveChannel>, ImmutableArray<TimelineCurveChannel>> edit)
@@ -48,15 +54,42 @@ public sealed class TimelineCurveEditorHistory
             return;
         }
 
-        _undo.Push(Channels);
-        Channels = next;
-        _redo.Clear();
+        var previous = Channels;
+        _undoStack.Record(() => Restore(previous), () => Restore(next));
+        Restore(next);
     }
 
     /// <summary>Restores the preceding snapshot.</summary>
-    public void Undo() { if (_undo.TryPop(out var value)) { _redo.Push(Channels); Channels = value; } }
+    public void Undo() => _undoStack.Undo();
     /// <summary>Restores the next snapshot.</summary>
-    public void Redo() { if (_redo.TryPop(out var value)) { _undo.Push(Channels); Channels = value; } }
+    public void Redo() => _undoStack.Redo();
+
+    internal void SetPreview(object owner, ImmutableArray<TimelineCurveChannel> channels,
+        IReadOnlyDictionary<TimelineKeyId, TimelineKeyframe<double>> keys)
+    {
+        _previewOwner = owner;
+        _preview = channels;
+        _previewKeys = keys;
+    }
+
+    internal void ClearPreview(object owner)
+    {
+        if (!ReferenceEquals(_previewOwner, owner)) { return; }
+        _previewOwner = null;
+        _preview = [];
+        _previewKeys = new Dictionary<TimelineKeyId, TimelineKeyframe<double>>();
+    }
+
+    internal TimelineKeyframe<double> PreviewKey(TimelineKeyId id, TimelineKeyframe<double> key) =>
+        _previewKeys.TryGetValue(id, out var preview) ? preview : key;
+
+    void Restore(ImmutableArray<TimelineCurveChannel> channels)
+    {
+        Channels = channels;
+        _previewOwner = null;
+        _preview = [];
+        _previewKeys = new Dictionary<TimelineKeyId, TimelineKeyframe<double>>();
+    }
 
     /// <summary>Copies the selected keys to the internal clipboard.</summary>
     public void Copy(TimelineKeySelection selection) => _clipboard = [.. Channels.SelectMany(c
@@ -64,6 +97,9 @@ public sealed class TimelineCurveEditorHistory
 
     /// <summary>Pastes copied keys at a new start time, rejecting duplicate times atomically.</summary>
     public void Paste(TimelineTime start, TimelineKeySelection selection)
+        => Paste(start, selection, static time => time);
+
+    internal void Paste(TimelineTime start, TimelineKeySelection selection, Func<TimelineTime, TimelineTime> place)
     {
         if (_clipboard.IsEmpty)
         {
@@ -73,8 +109,7 @@ public sealed class TimelineCurveEditorHistory
         var origin = _clipboard.Min(item => item.Key.Time);
         var pasted = _clipboard.Select(item => (item.Channel, Key: item.Key with
         {
-            Time =
-            start + (item.Key.Time - origin)
+            Time = place(start + (item.Key.Time - origin))
         }))
             .ToArray();
         Execute(channels => [.. channels.Select(c => Rebuild(c, c.Curve.Keys.Concat(
@@ -88,7 +123,10 @@ public sealed class TimelineCurveEditorHistory
 
     /// <summary>Moves or scales selected key times and offsets their values in one transaction.</summary>
     public void Transform(TimelineKeySelection selection, TimelineTime origin, double scale, TimelineTime delta,
-        double valueDelta = 0)
+        double valueDelta = 0) => Transform(selection, origin, scale, delta, valueDelta, static time => time);
+
+    internal void Transform(TimelineKeySelection selection, TimelineTime origin, double scale, TimelineTime delta,
+        double valueDelta, Func<TimelineTime, TimelineTime> place)
     {
         if (!double.IsFinite(scale) || scale <= 0 || !double.IsFinite(valueDelta))
         {
@@ -104,8 +142,8 @@ public sealed class TimelineCurveEditorHistory
             }
 
             var offset = key.Time - origin;
-            var time = origin + (Math.Abs(scale - 1) < 1e-12 ? offset :
-                TimelineTime.FromSeconds(offset.TotalSeconds * scale)) + delta;
+            var time = place(origin + (Math.Abs(scale - 1) < 1e-12 ? offset :
+                TimelineTime.FromSeconds(offset.TotalSeconds * scale)) + delta);
             replacement.Add(new(channel.Id, time));
             return key with
             {

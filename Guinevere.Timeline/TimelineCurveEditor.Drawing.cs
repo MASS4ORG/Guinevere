@@ -12,7 +12,7 @@ public sealed partial class TimelineCurveEditor
         var color = style.GetColor("stroke") ?? Color.Transparent;
         var width = style.GetLength("stroke-width") ?? 1;
         var end = Viewport.ToTime(Math.Max(0, _size.X - HeaderWidth));
-        foreach (var channel in History.Channels)
+        foreach (var channel in PreviewChannels)
         {
             var keys = channel.Curve.Keys;
             var low = 0;

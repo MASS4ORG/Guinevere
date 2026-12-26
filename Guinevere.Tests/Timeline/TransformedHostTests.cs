@@ -15,6 +15,7 @@ public sealed class TransformedHostTests
     {
         using var harness = new FrameHarness(800, 400);
         var canvas = new TimelineCanvas();
+        canvas.Viewport.AllowNegativeTime = true;
         canvas.Viewport.SetView(2, 100);
         void Draw(Gui gui)
         {

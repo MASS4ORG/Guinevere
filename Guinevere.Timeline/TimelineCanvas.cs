@@ -19,16 +19,28 @@ public sealed partial class TimelineCanvas
     double _frameStart;
     double _frameScale;
     double _frameOffset;
+    double _contentStart;
+    double _contentEnd = 10;
+    int _totalRows;
     TimelineTime _scrubTime;
     TimelineTime _playhead;
+    Vector2? _marqueeStart;
+    Vector2 _marqueeEnd;
     TimelineDocument? _selectionDocument;
     TimelineClip? _dragClip;
     double _dragDelta;
+    TimelineTrack? _dragTrack;
 
     /// <summary>Gets the time and track viewport.</summary>
     public TimelineViewport Viewport { get; } = new();
     /// <summary>Gets the selected clip identities.</summary>
     public ISet<Guid> Selection { get; } = new HashSet<Guid>();
+    /// <summary>Gets or sets whether alternating track row accents are drawn.</summary>
+    [PublicAPI]
+    public bool AlternateTrackRows { get; set; }
+    /// <summary>Gets or sets whether clip borders are drawn.</summary>
+    [PublicAPI]
+    public bool ShowTrackBorders { get; set; }
     /// <summary>Gets track identities whose descendants are hidden.</summary>
     public ISet<Guid> CollapsedTracks { get; } = new HashSet<Guid>();
     /// <summary>Gets or sets the displayed playhead time in seconds.</summary>
@@ -92,12 +104,17 @@ public sealed partial class TimelineCanvas
                 _size = canvas.Rect.Size;
                 gui.RequestFrame();
             }
-            DrawRuler(gui, canvas, document);
         }
+        DrawPinnedRuler(gui, canvas, document);
         DrawRegions(gui, canvas, document);
-        DrawTrackHeaders(gui);
-        DrawClips(gui, canvas, document);
-        DrawRulerLabels(gui);
+        using (gui.Node(_size.X, BodyHeight).Absolute(0, RulerHeight).Enter())
+        {
+            gui.SetClipped(true);
+            DrawTrackHeaders(gui, canvas);
+            DrawClips(gui, canvas, document);
+        }
+        DrawOverlayLayer(gui, canvas);
+        DrawScrollbars(gui, canvas);
         if (EditError is { } error)
         {
             using var message = gui.Node(Math.Max(1, _size.X - HeaderWidth), TrackHeight)
@@ -112,19 +129,6 @@ public sealed partial class TimelineCanvas
         return canvas;
     }
 
-    void DrawTrackHeaders(Gui gui)
-    {
-        foreach (var (track, depth, row) in _rows)
-        {
-            using var key = gui.ItemKey(track.Id);
-            using var header = gui.StyledNode("timeline-header").Width(HeaderWidth).Height(TrackHeight)
-                .Absolute(0, (float)(RulerHeight + row * TrackHeight - _frameOffset)).Enter();
-            using var label = gui.Node(Math.Max(1, HeaderWidth - depth * 12), TrackHeight)
-                .Absolute(depth * 12, 0).Enter();
-            gui.DrawText(track.Name).HitTestVisible(false);
-        }
-    }
-
     void DrawClips(Gui gui, LayoutNode canvas, TimelineDocument document)
     {
         foreach (var (clip, row) in _clips)
@@ -133,23 +137,30 @@ public sealed partial class TimelineCanvas
             var (start, end, rowOffset, mediaClip) = PreviewClip(clip);
             var left = Math.Max(HeaderWidth, HeaderWidth + (start - _frameStart) * _frameScale);
             var right = Math.Min(_size.X, HeaderWidth + (end - _frameStart) * _frameScale);
-            var node = gui.StyledNode("timeline-clip", modifiers: Selection.Contains(clip.Id) ? ["selected"] : [])
+            var modifiers = new List<string>();
+            if (Selection.Contains(clip.Id)) { modifiers.Add("selected"); }
+            if (AlternateTrackRows && row % 2 != 0) { modifiers.Add("alternate"); }
+            if (ShowTrackBorders) { modifiers.Add("bordered"); }
+            var node = gui.StyledNode("timeline-clip", modifiers: modifiers)
                 .Width((float)Math.Max(1, right - left)).Height(TrackHeight - 2)
-                .Absolute((float)left, (float)(RulerHeight +
-                    (row + rowOffset) * TrackHeight - _frameOffset + 1));
+                .Absolute((float)left, (float)((row + rowOffset) * TrackHeight - _frameOffset + 1))
+                .Cursor(ClipCursor(gui, canvas, clip));
             AttachClipInput(gui, canvas, document, node, clip);
             using var clipScope = node.Enter();
             gui.SetClipped(true);
             gui.DrawText(clip.Name).HitTestVisible(false);
             DrawMedia?.Invoke(gui, mediaClip, Math.Max(start, _frameStart),
                 Math.Min(end, _frameStart + Math.Max(0, _size.X - HeaderWidth) / _frameScale));
+            DrawFadeHandles(gui, canvas, clip, left, right);
+            DrawWeightHandle(gui, canvas, clip, right - left);
         }
     }
 
     (double Start, double End, int RowOffset, TimelineClip Clip) PreviewClip(TimelineClip clip)
     {
+        clip = PreviewBlend(clip);
         var start = clip.Start.TotalSeconds;
-        var end = start + clip.Duration.TotalSeconds;
+        var end = clip.Range.End.TotalSeconds;
         if (_dragClip is null || !Selection.Contains(clip.Id))
         {
             return (start, end, 0, clip);
@@ -160,22 +171,25 @@ public sealed partial class TimelineCanvas
         }
         if (_trimEdge == 0)
         {
-            return (start + _dragDelta, end + _dragDelta, _dragRowDelta, clip);
+            var moved = PlaceMovedClip(clip, _dragExactDelta);
+            return (moved.Start.TotalSeconds, moved.Range.End.TotalSeconds, _dragRowDelta, moved);
         }
         if (_dragClip.Id != clip.Id)
         {
             return (start, end, 0, clip);
         }
-        if (_trimEdge < 0)
-        {
-            start += _dragDelta;
-        }
-        else
-        {
-            end += _dragDelta;
-        }
+        return _trimEdge < 0 ? (start + _dragDelta, end, 0, clip) : (start, end + _dragDelta, 0, clip);
+    }
 
-        return (start, end, 0, clip);
+    PointerCursor ClipCursor(Gui gui, LayoutNode canvas, TimelineClip clip)
+    {
+        if (ClipTool == TimelineClipTool.Slip) { return PointerCursor.ResizeHorizontal; }
+        var point = canvas.ScreenToLocal(gui.Input.MousePosition) - canvas.Rect.Position;
+        var time = _frameStart + (point.X - HeaderWidth) / _frameScale;
+        var edge = 6 / _frameScale;
+        return Math.Abs(time - clip.Start.TotalSeconds) <= edge ||
+            Math.Abs(time - clip.Range.End.TotalSeconds) <= edge
+            ? PointerCursor.ResizeHorizontal : PointerCursor.Move;
     }
 
     void AttachClipInput(Gui gui, LayoutNode canvas, TimelineDocument document, LayoutNode node, TimelineClip clip)
@@ -226,47 +240,52 @@ public sealed partial class TimelineCanvas
         _frameStart = Viewport.Start;
         _frameScale = Viewport.PixelsPerSecond;
         _frameWidth = _size.X;
-        if (FollowPlayhead && !IsScrubbing && double.IsFinite(Playhead) && _size.X > HeaderWidth)
+        FollowPlayback();
+        FlattenRows(document.Tracks, 0);
+        _totalRows = _expandedRows.Count;
+        ScrollTracksTo(Viewport.VerticalOffset);
+        _frameOffset = Viewport.VerticalOffset;
+        var first = Math.Min(_totalRows, (int)(_frameOffset / TrackHeight));
+        var last = Math.Min(_totalRows, (int)Math.Ceiling((_frameOffset + BodyHeight) / TrackHeight));
+        for (var row = first; row < last; row++)
         {
-            var width = (_size.X - HeaderWidth) / _frameScale;
-            var position = Playhead - _frameStart;
-            var limit = width * (1 - Math.Clamp(FollowLookahead, 0, 0.95));
-            if (position < 0 || position > limit)
-            {
-                Viewport.SetView(Playhead - limit, _frameScale);
-                _frameStart = Viewport.Start;
-            }
+            AddTrack(row);
         }
-        _frameOffset = Math.Max(0, Viewport.VerticalOffset);
-        var row = 0;
-        foreach (var track in document.Tracks)
-        {
-            AddTrack(track, 0, ref row);
-        }
+        UpdateContentBounds(document);
     }
 
-    void AddTrack(TimelineTrack track, int depth, ref int row)
+    void FollowPlayback()
     {
-        var current = row++;
-        var y = RulerHeight + current * TrackHeight - _frameOffset;
-        if (y + TrackHeight > RulerHeight && y < _size.Y)
+        if (!FollowPlayhead || IsScrubbing || _size.X <= HeaderWidth) { return; }
+        var width = (_size.X - HeaderWidth) / _frameScale;
+        var position = Playhead - _frameStart;
+        var limit = width * (1 - Math.Clamp(FollowLookahead, 0, 0.95));
+        if (position >= 0 && position <= limit) { return; }
+        Viewport.SetView(Playhead - limit, _frameScale);
+        _frameStart = Viewport.Start;
+    }
+
+    void UpdateContentBounds(TimelineDocument document)
+    {
+        var content = ContentRange(document);
+        _contentStart = content is null || !Viewport.AllowNegativeTime
+            ? Viewport.MinimumTime
+            : content.Value.Start.TotalSeconds;
+        _contentEnd = content is null ? _contentStart + 10 :
+            Math.Max(_contentStart + 1e-6, content.Value.End.TotalSeconds);
+    }
+
+    void AddTrack(int row)
+    {
+        var (track, depth) = _expandedRows[row];
+        _rows.Add((track, depth, row));
+        var width = Math.Max(0, _size.X - HeaderWidth);
+        var index = _indexes.GetValue(track, static item => new TimelineClipIndex(item.Clips));
+        var visible = new TimelineRange(TimelineTime.FromSeconds(_frameStart),
+            TimelineTime.FromSeconds(width / _frameScale));
+        foreach (var clip in index.Query(visible))
         {
-            _rows.Add((track, depth, current));
-            var end = _frameStart + Math.Max(0, _size.X - HeaderWidth) / _frameScale;
-            var index = _indexes.GetValue(track, static item => new TimelineClipIndex(item.Clips));
-            var visible = new TimelineRange(TimelineTime.FromSeconds(_frameStart),
-                TimelineTime.FromSeconds(Math.Max(0, end - _frameStart)));
-            foreach (var clip in index.Query(visible))
-            {
-                _clips.Add((clip, current));
-            }
-        }
-        if (!CollapsedTracks.Contains(track.Id))
-        {
-            foreach (var child in track.Children)
-            {
-                AddTrack(child, depth + 1, ref row);
-            }
+            _clips.Add((clip, row));
         }
     }
 
@@ -286,49 +305,66 @@ public sealed partial class TimelineCanvas
         });
         canvas.On<ScrollEvent>(e =>
         {
-            var x = canvas.ScreenToLocal(e.Position).X - canvas.Rect.Position.X - HeaderWidth;
-            Viewport.ZoomAt(x, Math.Pow(1.15, Math.Clamp(e.Delta, -32, 32)));
+            var local = canvas.ScreenToLocal(e.Position) - canvas.Rect.Position;
+            var shift = gui.Input.IsKeyDown(KeyboardKey.LeftShift) || gui.Input.IsKeyDown(KeyboardKey.RightShift);
+            if (local.X < HeaderWidth)
+            {
+                ScrollTracksTo(Viewport.VerticalOffset - e.Delta * TrackHeight);
+            }
+            else if (shift)
+            {
+                Viewport.Pan(e.Delta * 36);
+            }
+            else
+            {
+                Viewport.ZoomAt(local.X - HeaderWidth, Math.Pow(1.15, Math.Clamp(e.Delta, -32, 32)));
+            }
             e.PreventDefault();
             e.StopPropagation();
+            gui.RequestFrame();
         });
         canvas.On<DragStartEvent>(e => Drag(gui, canvas, e));
         canvas.On<DragMoveEvent>(e => Drag(gui, canvas, e));
         canvas.On<DragEndEvent>(e =>
         {
-            if (e.Button == MouseButton.Left)
-            {
-                if (IsScrubbing)
-                {
-                    _playhead = _scrubTime;
-                }
+            FinishTrackDrag(gui, canvas, e);
+            EndCanvasGesture(gui, canvas, e.Button, e.Position);
+        });
+        canvas.On<PointerUpEvent>(e => EndCanvasGesture(gui, canvas, e.Button, e.Position));
+        canvas.On<PointerDownEvent>(e => BeginCanvasGesture(gui, canvas, e));
+    }
 
-                IsScrubbing = false;
-            }
-        });
-        canvas.On<PointerUpEvent>(e =>
+    void EndCanvasGesture(Gui gui, LayoutNode canvas, MouseButton button, Vector2 position)
+    {
+        if (button != MouseButton.Left) { return; }
+        if (_marqueeStart is { } start)
         {
-            if (e.Button == MouseButton.Left)
-            {
-                if (IsScrubbing)
-                {
-                    _playhead = _scrubTime;
-                }
+            _marqueeEnd = canvas.ScreenToLocal(position) - canvas.Rect.Position;
+            SelectMarquee(start, _marqueeEnd);
+            _marqueeStart = null;
+            gui.RequestFrame();
+        }
+        if (IsScrubbing) { _playhead = _scrubTime; }
+        IsScrubbing = false;
+    }
 
-                IsScrubbing = false;
-            }
-        });
-        canvas.On<PointerDownEvent>(e =>
+    void BeginCanvasGesture(Gui gui, LayoutNode canvas, PointerDownEvent e)
+    {
+        if (e.Button != MouseButton.Left) { return; }
+        var p = canvas.ScreenToLocal(e.Position) - canvas.Rect.Position;
+        if (p.X < HeaderWidth) { return; }
+        if (p.Y < RulerHeight)
         {
-            var p = canvas.ScreenToLocal(e.Position) - canvas.Rect.Position;
-            if (e.Button == MouseButton.Left && p.X >= HeaderWidth && p.Y < RulerHeight)
-            {
-                _selectedMarker = null;
-                _selectedRegion = null;
-                IsScrubbing = true;
-                Scrub(p.X - HeaderWidth);
-                AnnounceTime(gui, canvas);
-            }
-        });
+            _selectedMarker = null;
+            _selectedRegion = null;
+            IsScrubbing = true;
+            Scrub(p.X - HeaderWidth);
+            AnnounceTime(gui, canvas);
+        }
+        else if (p.Y < RulerHeight + BodyHeight)
+        {
+            BeginMarquee(gui, canvas, p);
+        }
     }
 
     void Drag(Gui gui, LayoutNode canvas, DragEvent e)
@@ -338,7 +374,8 @@ public sealed partial class TimelineCanvas
         {
             var previous = canvas.ScreenToLocal(e.Position - e.FrameDelta);
             Viewport.Pan(current.X - previous.X);
-            Viewport.VerticalOffset = Math.Max(0, Viewport.VerticalOffset - (current.Y - previous.Y));
+            ScrollTracksTo(Viewport.VerticalOffset - (current.Y - previous.Y));
+            gui.RequestFrame();
             e.StopPropagation();
         }
         else if (e.Button == MouseButton.Left && IsScrubbing)
@@ -346,11 +383,17 @@ public sealed partial class TimelineCanvas
             Scrub(current.X - canvas.Rect.Position.X - HeaderWidth);
             AnnounceTime(gui, canvas);
         }
+        else if (e.Button == MouseButton.Left && _marqueeStart is not null)
+        {
+            _marqueeEnd = current - canvas.Rect.Position;
+            gui.RequestFrame();
+            e.StopPropagation();
+        }
     }
 
     void Scrub(double x)
     {
-        _scrubTime = TimelineTime.FromSeconds(Viewport.ToTime(x));
+        _scrubTime = Viewport.Place(TimelineTime.FromSeconds(Viewport.ToTime(x)));
         RequestScrub(_scrubTime);
     }
 
@@ -360,7 +403,15 @@ public sealed partial class TimelineCanvas
         ScrubRequested?.Invoke(time.TotalSeconds);
     }
 
-    void DrawRuler(Gui gui, LayoutNode canvas, TimelineDocument document)
+    void DrawPinnedRuler(Gui gui, LayoutNode canvas, TimelineDocument document)
+    {
+        using var ruler = gui.StyledNode("timeline-ruler-background").Width(_size.X).Height(RulerHeight)
+            .Absolute(0, 0).HitTestVisible(false).Enter();
+        if (gui.Pass == Pass.Pass2Render) { DrawRulerTicksAndMarkers(gui, canvas, document); }
+        DrawRulerLabels(gui);
+    }
+
+    void DrawRulerTicksAndMarkers(Gui gui, LayoutNode canvas, TimelineDocument document)
     {
         var style = gui.ResolvePart("timeline-ruler");
         var color = style.GetColor("stroke") ?? Color.Transparent;
@@ -370,14 +421,19 @@ public sealed partial class TimelineCanvas
         {
             DrawTimeLine(gui, canvas, marker.Time.TotalSeconds, color, width, RulerHeight);
         }
-        if (_snapGuide is { } guide)
+
+    }
+
+    void DrawPlayhead(Gui gui, LayoutNode canvas)
+    {
+        if (gui.Pass != Pass.Pass2Render)
         {
-            DrawTimeLine(gui, canvas, guide, color, width, _size.Y);
+            return;
         }
 
-        var playheadStyle = gui.ResolvePart("timeline-playhead");
-        DrawTimeLine(gui, canvas, Playhead, playheadStyle.GetColor("stroke") ?? Color.Transparent,
-            playheadStyle.GetLength("stroke-width") ?? 1, _size.Y);
+        var style = gui.ResolvePart("timeline-playhead");
+        DrawTimeLine(gui, canvas, Playhead, style.GetColor("stroke") ?? Color.Transparent,
+            style.GetLength("stroke-width") ?? 1, _size.Y);
     }
 
     void DrawRulerTicks(Gui gui, LayoutNode canvas, Color color, float width)

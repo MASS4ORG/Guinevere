@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using JetBrains.Annotations;
 using MASS4.Timeline;
 
@@ -39,11 +40,19 @@ public sealed partial class TimelineCanvas
     public TimelineClipTool ClipTool { get; set; }
 
     /// <summary>Gets or sets the frame rate used for stepping and snapping.</summary>
-    public TimelineFrameRate FrameRate { get; set; } = new(30);
+    [PublicAPI]
+    public TimelineFrameRate FrameRate
+    {
+        get => Viewport.FrameRate;
+        set => Viewport.FrameRate = value;
+    }
     /// <summary>Gets or sets the optional additional grid interval in seconds.</summary>
     public double GridInterval { get; set; } = 1;
     /// <summary>Gets or sets the snap distance in logical pixels.</summary>
     public double SnapTolerance { get; set; } = 6;
+    /// <summary>Gets or sets whether overlapping clips may remain on the same track.</summary>
+    [PublicAPI]
+    public bool AllowClipOverlap { get; set; } = true;
     /// <summary>Receives transport requests from keyboard commands.</summary>
     public Action<TimelineTransportRequest>? TransportRequested { get; set; }
     /// <summary>Receives a description when an edit is rejected.</summary>
@@ -64,6 +73,7 @@ public sealed partial class TimelineCanvas
         var ids = AllClips(document.Tracks).Select(static clip => clip.Id).ToArray();
         if (shift && _selectionAnchor is { } anchor && SelectRange(ids, anchor, id, control))
         {
+            SelectClipGroup(document, id);
             return;
         }
         if (control)
@@ -79,6 +89,19 @@ public sealed partial class TimelineCanvas
             Selection.Add(id);
         }
         _selectionAnchor = id;
+        SelectClipGroup(document, id);
+    }
+
+    void SelectClipGroup(TimelineDocument document, Guid id)
+    {
+        var group = AllClips(document.Tracks).FirstOrDefault(clip => clip.Id == id)?.GroupId;
+        if (group is { } groupId)
+        {
+            var members = AllClips(document.Tracks).Where(clip => clip.GroupId == groupId)
+                .Select(static clip => clip.Id).ToArray();
+            if (Selection.Contains(id)) { Selection.UnionWith(members); }
+            else { Selection.ExceptWith(members); }
+        }
     }
 
     bool SelectRange(Guid[] ids, Guid anchor, Guid id, bool additive)
@@ -145,27 +168,59 @@ public sealed partial class TimelineCanvas
             return;
         }
 
-        var delta = (canvas.ScreenToLocal(e.Position).X - canvas.ScreenToLocal(e.Origin).X) / _frameScale;
+        var movement = canvas.ScreenToLocal(e.Position) - canvas.ScreenToLocal(e.Origin);
+        var delta = TimelineTime.FromSeconds(movement.X / _frameScale);
         if (_slipDrag)
         {
-            _dragExactDelta = TimelineTime.FromSeconds(delta);
-            _dragDelta = delta;
+            _dragExactDelta = Viewport.Quantize(delta);
+            _dragDelta = _dragExactDelta.TotalSeconds;
             _snapGuide = null;
             gui.RequestFrame();
             return;
         }
 
-        _dragRowDelta = _trimEdge == 0 ? checked((int)Math.Round(
-            (canvas.ScreenToLocal(e.Position).Y - canvas.ScreenToLocal(e.Origin).Y) / TrackHeight)) : 0;
-        var origin = _trimEdge > 0 ? clip.Range.End : clip.Start;
-        var proposed = origin + TimelineTime.FromSeconds(delta);
-        var candidates = SnapCandidates(document, proposed);
-        var bypass = gui.Input.IsKeyDown(KeyboardKey.LeftAlt) || gui.Input.IsKeyDown(KeyboardKey.RightAlt);
-        var snapped = TimelineSnap.Nearest(proposed, candidates, _frameScale, SnapTolerance, bypass);
-        _snapGuide = !bypass && snapped != proposed ? snapped.TotalSeconds : null;
-        _dragExactDelta = snapped - origin;
+        _dragRowDelta = _trimEdge == 0 ? checked((int)Math.Round(movement.Y / TrackHeight)) : 0;
+        _dragExactDelta = SnapClipDrag(gui, document, clip, delta);
         _dragDelta = _dragExactDelta.TotalSeconds;
+        if (!AllowClipOverlap && e is not DragEndEvent && !CanPreviewClipDrag(document, clip))
+        {
+            _snapGuide = null;
+            gui.RequestCursor(PointerCursor.NotAllowed);
+        }
         gui.RequestFrame();
+    }
+
+    TimelineTime SnapClipDrag(Gui gui, TimelineDocument document, TimelineClip clip, TimelineTime delta)
+    {
+        var origin = _trimEdge > 0 ? clip.Range.End : clip.Start;
+        var proposed = origin + delta;
+        var bypass = gui.Input.IsKeyDown(KeyboardKey.LeftAlt) || gui.Input.IsKeyDown(KeyboardKey.RightAlt);
+        var target = TimelineSnap.Nearest(proposed, SnapCandidates(document, proposed), _frameScale,
+            SnapTolerance, bypass);
+        var snapped = _trimEdge > 0 ? Viewport.Quantize(target) : Viewport.Place(target);
+        var exactDelta = snapped - origin;
+        if (_trimEdge == 0)
+        {
+            var earliest = AllClips(document.Tracks).Where(item => Selection.Contains(item.Id))
+                .Select(static item => item.Start).DefaultIfEmpty(clip.Start).Min();
+            exactDelta = Viewport.PlacementDelta(earliest, exactDelta);
+            snapped = Viewport.Place(origin + exactDelta);
+        }
+        _snapGuide = snapped != proposed ? snapped.TotalSeconds : null;
+        return exactDelta;
+    }
+
+    bool CanPreviewClipDrag(TimelineDocument document, TimelineClip clip)
+    {
+        try
+        {
+            RejectNewOverlaps(document, ClipDragCandidate(document, clip));
+            return true;
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or OverflowException)
+        {
+            return false;
+        }
     }
 
     List<TimelineTime> SnapCandidates(TimelineDocument document, TimelineTime proposed)
@@ -182,11 +237,6 @@ public sealed partial class TimelineCanvas
 
             candidates.Add(other.Start);
             candidates.Add(other.Range.End);
-        }
-        if (FrameRate.Numerator > 0 && FrameRate.Denominator > 0)
-        {
-            var step = (double)FrameRate.Denominator / FrameRate.Numerator;
-            candidates.Add(FrameRate.AtFrame(checked((long)Math.Round(proposed.TotalSeconds / step))));
         }
         if (double.IsFinite(GridInterval) && GridInterval > 0)
         {
@@ -206,15 +256,68 @@ public sealed partial class TimelineCanvas
             return;
         }
 
+        TryEdit(document => ClipDragCandidate(document, clip));
+    }
+
+    TimelineDocument ClipDragCandidate(TimelineDocument document, TimelineClip clip)
+    {
         var delta = _dragExactDelta;
-        var ids = Selection.ToArray();
-        TryEdit(document => _slipDrag ? TimelineEdits.Slip(document, ids, delta) : _trimEdge switch
+        var ids = Selection.ToHashSet();
+        return _slipDrag ? TimelineEdits.Slip(document, ids, delta) : _trimEdge switch
         {
             -1 => TimelineEdits.TrimStart(document, [clip.Id], clip.Start + delta),
             1 => TimelineEdits.TrimEnd(document, [clip.Id], clip.Duration + delta),
-            _ when _dragRowDelta != 0 => MoveDragAcrossTracks(document, delta),
-            _ => TimelineEdits.Move(document, ids, delta)
-        });
+            _ when _dragRowDelta != 0 => PlaceClips(MoveDragAcrossTracks(document, delta), ids),
+            _ => PlaceClips(TimelineEdits.Move(document, ids, delta), ids)
+        };
+    }
+
+    TimelineClip PlaceMovedClip(TimelineClip clip, TimelineTime delta)
+    {
+        var start = Viewport.Place(clip.Start + delta);
+        var duration = Viewport.Quantize(clip.Duration);
+        if (duration == TimelineTime.Zero && clip.Duration > TimelineTime.Zero && FrameRate.Numerator > 0)
+        {
+            duration = FrameRate.AtFrame(1);
+        }
+        return duration == clip.Duration ? clip with { Start = start } : clip with
+        {
+            Start = start,
+            Duration = duration,
+            FadeIn = clip.FadeIn > duration ? duration : clip.FadeIn,
+            FadeOut = clip.FadeOut > duration ? duration : clip.FadeOut,
+            BlendEnvelope = null
+        };
+    }
+
+    TimelineDocument PlaceClips(TimelineDocument document, IReadOnlySet<Guid> ids)
+    {
+        if (!Viewport.SnapToFrames) { return document; }
+        var tracks = PlaceTracks(document.Tracks, ids);
+        return tracks == document.Tracks ? document : document with { Tracks = tracks };
+    }
+
+    ImmutableArray<TimelineTrack> PlaceTracks(ImmutableArray<TimelineTrack> tracks, IReadOnlySet<Guid> ids)
+    {
+        var result = tracks;
+        for (var row = 0; row < tracks.Length; row++)
+        {
+            var track = tracks[row];
+            var clips = track.Clips;
+            for (var index = 0; index < clips.Length; index++)
+            {
+                var clip = clips[index];
+                if (!ids.Contains(clip.Id)) { continue; }
+                var placed = PlaceMovedClip(clip, TimelineTime.Zero);
+                if (placed != clip) { clips = clips.SetItem(index, placed); }
+            }
+            var children = PlaceTracks(track.Children, ids);
+            if (clips != track.Clips || children != track.Children)
+            {
+                result = result.SetItem(row, track with { Clips = clips, Children = children });
+            }
+        }
+        return result;
     }
 
     IEnumerable<TimelineTrack> ExpandedTracks(IEnumerable<TimelineTrack> tracks)
@@ -263,7 +366,49 @@ public sealed partial class TimelineCanvas
             return false;
         }
 
-        return TryCommand(() => history.Execute(edit));
+        return TryCommand(() => history.Execute(document =>
+        {
+            var next = edit(document);
+            if (!AllowClipOverlap)
+            {
+                RejectNewOverlaps(document, next);
+            }
+
+            return next;
+        }));
+    }
+
+    static void RejectNewOverlaps(TimelineDocument before, TimelineDocument after)
+    {
+        var previous = TrackOverlaps(before.Tracks);
+        var next = TrackOverlaps(after.Tracks);
+        if (next.Except(previous).Any())
+        {
+            throw new ArgumentException("The edit would overlap clips on the same track.");
+        }
+    }
+
+    static HashSet<(Guid Track, Guid First, Guid Second)> TrackOverlaps(IEnumerable<TimelineTrack> tracks)
+    {
+        var overlaps = new HashSet<(Guid, Guid, Guid)>();
+        foreach (var track in tracks)
+        {
+            var clips = track.Clips.Where(static clip => clip.Duration > TimelineTime.Zero)
+                .OrderBy(static clip => clip.Start).ToArray();
+            for (var i = 0; i < clips.Length; i++)
+            {
+                for (var j = i + 1; j < clips.Length && clips[j].Start < clips[i].Range.End; j++)
+                {
+                    var first = clips[i].Id.CompareTo(clips[j].Id) <= 0 ? clips[i].Id : clips[j].Id;
+                    var second = first == clips[i].Id ? clips[j].Id : clips[i].Id;
+                    overlaps.Add((track.Id, first, second));
+                }
+            }
+
+            overlaps.UnionWith(TrackOverlaps(track.Children));
+        }
+
+        return overlaps;
     }
 
     bool HandleTransportKey(KeyboardKey key)
@@ -288,7 +433,7 @@ public sealed partial class TimelineCanvas
             return false;
         }
 
-        RequestScrub(PlayheadTime + FrameRate.AtFrame(direction));
+        RequestScrub(Viewport.Place(PlayheadTime + FrameRate.AtFrame(direction)));
         return true;
     }
 }

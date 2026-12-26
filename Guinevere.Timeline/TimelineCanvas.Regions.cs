@@ -8,7 +8,7 @@ public sealed partial class TimelineCanvas
     Guid? _selectedMarker;
     Guid? _selectedRegion;
     TimelineMarker? _dragMarker;
-    double _markerDelta;
+    TimelineTime _markerPreview;
 
     /// <summary>Gets the selected marker identity, if any.</summary>
     public Guid? SelectedMarker => _selectedMarker;
@@ -60,8 +60,7 @@ public sealed partial class TimelineCanvas
     {
         foreach (var marker in document.Markers)
         {
-            var time = _dragMarker?.Id == marker.Id ? marker.Time.TotalSeconds + _markerDelta :
-                marker.Time.TotalSeconds;
+            var time = (_dragMarker?.Id == marker.Id ? _markerPreview : marker.Time).TotalSeconds;
             var x = HeaderWidth + (time - _frameStart) * _frameScale;
             if ((x < HeaderWidth || x > _frameWidth) && _dragMarker?.Id != marker.Id)
             {
@@ -69,9 +68,11 @@ public sealed partial class TimelineCanvas
             }
 
             using var key = gui.ItemKey(marker.Id);
-            var node = gui.StyledNode("timeline-clip", modifiers: _selectedMarker == marker.Id ? ["selected"] : [])
-                .Width(10).Height(15).Absolute((float)x - 5, 0);
+            var node = gui.StyledNode("timeline-marker", modifiers: _selectedMarker == marker.Id ? ["selected"] : [])
+                .Width(14).Height(18).Absolute((float)x - 7, 0).Cursor(PointerCursor.Hand);
             AttachMarkerInput(gui, canvas, node, marker);
+            using var scope = node.Enter();
+            gui.DrawText("◆").HitTestVisible(false);
         }
     }
 
@@ -120,9 +121,9 @@ public sealed partial class TimelineCanvas
 
             UpdateMarkerDrag(gui, canvas, e);
             _dragMarker = null;
-            if (Math.Abs(_markerDelta) > 1e-9)
+            if (_markerPreview != marker.Time)
             {
-                var target = marker.Time + TimelineTime.FromSeconds(_markerDelta);
+                var target = _markerPreview;
                 TryEdit(d => TimelineEdits.MoveMarker(d, marker.Id, target));
             }
             e.StopPropagation();
@@ -131,7 +132,8 @@ public sealed partial class TimelineCanvas
 
     void UpdateMarkerDrag(Gui gui, LayoutNode canvas, DragEvent e)
     {
-        _markerDelta = (canvas.ScreenToLocal(e.Position).X - canvas.ScreenToLocal(e.Origin).X) / _frameScale;
+        var delta = (canvas.ScreenToLocal(e.Position).X - canvas.ScreenToLocal(e.Origin).X) / _frameScale;
+        _markerPreview = Viewport.Place(_dragMarker!.Time + TimelineTime.FromSeconds(delta));
         gui.RequestFrame();
     }
 
@@ -151,15 +153,7 @@ public sealed partial class TimelineCanvas
 
         if (key is KeyboardKey.Delete or KeyboardKey.Backspace)
         {
-            if (marker is not null && TryEdit(d => TimelineRegionEdits.DeleteMarker(d, marker.Id)))
-            {
-                _selectedMarker = null;
-            }
-            else if (region is not null && TryEdit(d => TimelineRegionEdits.DeleteRegion(d, region.Id)))
-            {
-                _selectedRegion = null;
-            }
-
+            DeleteTimelineItem(marker, region);
             return true;
         }
         if (key is not (KeyboardKey.Left or KeyboardKey.Right) || FrameRate.Numerator <= 0 ||
@@ -169,18 +163,35 @@ public sealed partial class TimelineCanvas
         }
 
         var step = FrameRate.AtFrame(key == KeyboardKey.Left ? -1 : 1);
+        MoveTimelineItem(marker, region, step);
+        return true;
+    }
+
+    void DeleteTimelineItem(TimelineMarker? marker, TimelineRegion? region)
+    {
+        if (marker is not null && TryEdit(d => TimelineRegionEdits.DeleteMarker(d, marker.Id)))
+        {
+            _selectedMarker = null;
+        }
+        else if (region is not null && TryEdit(d => TimelineRegionEdits.DeleteRegion(d, region.Id)))
+        {
+            _selectedRegion = null;
+        }
+    }
+
+    void MoveTimelineItem(TimelineMarker? marker, TimelineRegion? region, TimelineTime step)
+    {
         if (marker is not null)
         {
-            TryEdit(d => TimelineEdits.MoveMarker(d, marker.Id, marker.Time + step));
+            TryEdit(d => TimelineEdits.MoveMarker(d, marker.Id, Viewport.Place(marker.Time + step)));
         }
         else if (region is not null)
         {
             TryEdit(d => TimelineRegionEdits.UpdateRegion(d, region with
             {
-                Range = new TimelineRange(region.Range.Start + step, region.Range.Duration)
+                Range = new TimelineRange(Viewport.Place(region.Range.Start + step),
+                    Viewport.Quantize(region.Range.Duration))
             }));
         }
-
-        return true;
     }
 }

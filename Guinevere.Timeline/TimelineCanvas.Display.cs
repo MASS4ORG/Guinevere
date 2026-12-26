@@ -28,15 +28,44 @@ public sealed partial class TimelineCanvas
     /// <summary>Gets or sets the sample rate for sample labels.</summary>
     public double SampleRate { get; set; } = 48000;
 
-    /// <summary>Fits all clips and markers in the current viewport width.</summary>
-    public void Fit(TimelineDocument document)
+    /// <summary>Fits clips, markers, regions, and any additional content in the current viewport width.</summary>
+    public void Fit(TimelineDocument document, TimelineRange? additionalRange = null)
     {
-        var positions = AllClips(document.Tracks).SelectMany(static clip => new[]
-            { clip.Start.TotalSeconds, clip.Range.End.TotalSeconds })
-            .Concat(document.Markers.Select(static marker => marker.Time.TotalSeconds)).ToArray();
-        if (positions.Length > 0)
+        if (ContentRange(document, additionalRange) is { } range)
         {
-            Viewport.Fit(positions.Min(), positions.Max(), _size.X - HeaderWidth);
+            var start = range.Start.TotalSeconds;
+            var end = range.End.TotalSeconds;
+            if (range.Duration == TimelineTime.Zero) { end += 1; }
+            Viewport.Fit(start, end, _size.X - HeaderWidth);
+        }
+    }
+
+    static TimelineRange? ContentRange(TimelineDocument document, TimelineRange? additionalRange = null)
+    {
+        var start = additionalRange?.Start;
+        var end = additionalRange?.End;
+        foreach (var clip in AllClips(document.Tracks)) { Include(clip.Start, clip.Range.End); }
+        foreach (var marker in document.Markers) { Include(marker.Time, marker.Time); }
+        foreach (var region in document.Regions) { Include(region.Range.Start, region.Range.End); }
+        return start is { } first && end is { } last ? new TimelineRange(first, last - first) : null;
+
+        void Include(TimelineTime from, TimelineTime to)
+        {
+            if (start is null || from < start.Value) { start = from; }
+            if (end is null || to > end.Value) { end = to; }
+        }
+    }
+
+    /// <summary>Fits the selected clips, or all clips when selection is empty, in the viewport.</summary>
+    [PublicAPI]
+    public void FitSelection(TimelineDocument document)
+    {
+        var clips = AllClips(document.Tracks).Where(clip => Selection.Count == 0 || Selection.Contains(clip.Id))
+            .ToArray();
+        if (clips.Length > 0)
+        {
+            Viewport.Fit(clips.Min(static clip => clip.Start.TotalSeconds),
+                clips.Max(static clip => clip.Range.End.TotalSeconds), _size.X - HeaderWidth);
         }
     }
 
@@ -106,9 +135,12 @@ public sealed partial class TimelineCanvas
         {
             var left = Math.Max(HeaderWidth, HeaderWidth + (clip.Start.TotalSeconds - _frameStart) * _frameScale);
             var right = Math.Min(_size.X, HeaderWidth + (clip.Range.End.TotalSeconds - _frameStart) * _frameScale);
-            var bounds = new Rect(canvas.Rect.X + (float)left,
-                canvas.Rect.Y + (float)(RulerHeight + row * TrackHeight - _frameOffset + 1),
-                (float)Math.Max(1, right - left), TrackHeight - 2);
+            var rowTop = RulerHeight + row * TrackHeight - _frameOffset + 1;
+            var top = Math.Max(RulerHeight, rowTop);
+            var bottom = Math.Min(RulerHeight + BodyHeight, rowTop + TrackHeight - 2);
+            if (bottom <= top) { continue; }
+            var bounds = new Rect(canvas.Rect.X + (float)left, canvas.Rect.Y + (float)top,
+                (float)Math.Max(1, right - left), (float)(bottom - top));
             sink.PublishElement(new AccessibilityElement(canvas.Id + "/" + clip.Id, canvas.Id, ControlRole.ListItem,
                 clip.Name, FormatTime(clip.Start.TotalSeconds), canvas.LocalToScreen(bounds),
                 Selection.Contains(clip.Id) ? ControlVisualState.Selected : ControlVisualState.None));
