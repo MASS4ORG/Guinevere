@@ -1,3 +1,5 @@
+using Guinevere.Tests.Mocks;
+
 namespace Guinevere.Tests.Interaction;
 
 /// <summary>
@@ -9,14 +11,13 @@ public class InputArbitrationTests
 {
     static Gui NewFrame(Vector2 mouse, int width = 200, int height = 200)
     {
-        var surface = SKSurface.Create(new SKImageInfo(width, height));
         var input = Substitute.For<IInputHandler>();
         input.MousePosition.Returns(mouse);
         input.PrevMousePosition.Returns(mouse);
 
         var gui = new Gui { Input = input };
         gui.SetStage(Pass.Pass1Build);
-        gui.BeginFrame(surface.Canvas);
+        gui.BeginFrame(OffscreenCanvas.Create(width, height));
         return gui;
     }
 

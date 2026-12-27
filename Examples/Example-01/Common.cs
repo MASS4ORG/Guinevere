@@ -48,7 +48,7 @@ static class Common
 
     static Bitmap LoadBadge()
     {
-        using var stream = typeof(Common).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.png")
+        using var stream = typeof(Common).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.webp")
                            ?? throw new InvalidOperationException("The embedded demo badge is missing.");
         return Bitmap.FromStream(stream);
     }

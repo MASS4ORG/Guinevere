@@ -1,0 +1,96 @@
+// Every part of the demo, styled from the color variables a theme sheet declares ahead of these rules.
+timeline-demo { background-color = $app; color = $ink; }
+timeline-demo-header { background-color = $chrome; color = $ink; }
+timeline-demo-toolbar { background-color = $chrome; color = $ink; }
+timeline-demo-separator { background-color = $line; }
+timeline-demo-status { background-color = $chrome; color = $dim; }
+timeline-demo-muted { color = $dim; }
+timeline-demo-stage { background-color = $stage; color = $ink; stroke = $object; }
+
+button.tool { background-color = transparent; color = $ink; border-width = 0; border-radius = 5; padding = 0; }
+button.tool:hover { background-color = $hover; border-width = 0; }
+button.tool:active { background-color = $active; border-width = 0; }
+button.tool.on { background-color = $accent; color = $accentInk; }
+button.tool:disabled { background-color = transparent; color = $off; border-width = 0; }
+dropdown { background-color = $raised; color = $ink; border-color = $line; border-width = 1; border-radius = 4; }
+dropdown:hover { background-color = $hover; }
+dropdown:open { border-color = $accent; }
+listbox { background-color = $popup; color = $ink; border-color = $line; border-width = 1; border-radius = 4; }
+option, value { color = $ink; }
+option:hover, option:highlighted { background-color = $hover; }
+option:selected { background-color = $selected; color = $ink; }
+tooltip { background-color = $tipBack; color = $tipInk; border-radius = 4; }
+splitter { background-color = $app; }
+splitter:vertical { height = 5; }
+splitter:hover, splitter:active { background-color = $accent; }
+
+timeline-canvas { background-color = $panel; color = $ink; }
+timeline-ruler-background { background-color = $panel; color = $dim; }
+timeline-timecode { color = $timecode; font-size = 17; }
+timeline-header { background-color = $raised; color = $ink; }
+timeline-header:selected { background-color = $selected; color = $ink; }
+timeline-header:hot, timeline-header:hover { background-color = $hover; color = $ink; }
+timeline-header:drop { background-color = $drop; }
+timeline-header:active { background-color = $active; }
+timeline-header:locked, timeline-header:hidden { background-color = $lockedRow; color = $lockedInk; }
+timeline-track-accent { background-color = $accent; }
+timeline-track-toggle { background-color = $panel; color = $dim; }
+timeline-track-toggle:hover { background-color = $active; color = $ink; }
+timeline-track-toggle:on { background-color = $handle; color = #141416; }
+timeline-track-row { background-color = $row; }
+timeline-track-row:alternate { background-color = $rowAlt; }
+timeline-track-row:hover, timeline-track-row:hot { background-color = $rowHot; }
+timeline-track-row:bordered { border-color = $grid; border-width = 1; }
+timeline-track-row:drop { background-color = $drop; }
+timeline-expander { color = $dim; }
+timeline-expander:hover { background-color = $active; }
+timeline-clip { background-color = $clip; color = $clipInk; border-radius = 3; }
+timeline-clip:alternate { background-color = $clipAlt; }
+timeline-clip:bordered { border-color = $clipBorder; border-width = 1; }
+timeline-clip:overlap { background-color = $clipAlt; border-color = $clipSelectedBorder; border-width = 1; }
+timeline-clip:hover { background-color = $clipHover; }
+timeline-clip:selected {
+    background-color = $clipSelected; color = $clipSelectedInk; border-color = $clipSelectedBorder; border-width = 2;
+}
+timeline-clip:active { background-color = $clipActive; }
+timeline-clip:muted { background-color = $clipOff; color = $clipOffInk; }
+timeline-clip:locked { background-color = $clipOff; color = $clipOffInk; }
+timeline-clip:invalid { background-color = $invalid; color = #ffffff; border-color = $invalidBorder; border-width = 1; }
+timeline-clip-edge { background-color = $clipSelectedBorder; }
+timeline-fade { background-color = #00000050; stroke = #ffffffb0; stroke-width = 1; }
+timeline-grid { stroke = $grid; stroke-width = 1; }
+timeline-grid:major { stroke = $gridMajor; }
+timeline-snap-guide { stroke = $guide; stroke-width = 1; }
+timeline-marker { background-color = $marker; color = $markerText; }
+timeline-marker:hover, timeline-marker:selected { background-color = $markerSelected; color = $markerText; }
+timeline-region { background-color = $region; color = $regionInk; }
+timeline-region:hover { background-color = $regionSelected; }
+timeline-region:selected { background-color = $regionSelected; border-color = $ink; border-width = 1; }
+timeline-marquee { background-color = #66b3ff22; border-color = $accent; border-width = 1; }
+timeline-scrollbar { background-color = $scroll; }
+timeline-scrollbar-thumb { background-color = $thumb; }
+timeline-scrollbar-thumb:hover, timeline-scrollbar-thumb:active { background-color = $thumbHover; }
+timeline-scrollbar-grip { background-color = $grip; }
+timeline-scrollbar-grip:hover, timeline-scrollbar-grip:active { background-color = $ink; }
+timeline-fade-handle { background-color = $handle; border-color = $panel; border-width = 1; }
+timeline-weight-handle { background-color = $weight; border-color = $panel; border-width = 1; }
+timeline-fade-handle:hover, timeline-weight-handle:hover { background-color = $ink; }
+timeline-weight-line { stroke = $weight; stroke-width = 1; }
+timeline-ruler { stroke = $ruler; stroke-width = 1; }
+timeline-playhead { stroke = $playhead; stroke-width = 2; }
+
+timeline-curve { stroke-width = 1.5; }
+timeline-curve:c0 { stroke = $c0; }
+timeline-curve:c1 { stroke = $c1; }
+timeline-curve:c2 { stroke = $c2; }
+timeline-curve:c3 { stroke = $c3; }
+timeline-curve:c4 { stroke = $c4; }
+timeline-curve:c5 { stroke = $c5; }
+timeline-key { border-color = $panel; border-width = 1; }
+timeline-key:hover { background-color = #ffffff66; }
+timeline-key:selected { background-color = #ffffff80; border-color = $ink; border-width = 1.5; }
+timeline-key:active { background-color = #ffffffc0; border-color = $ink; border-width = 1.5; }
+timeline-tangent { stroke = $dim; stroke-width = 1; background-color = $dim; }
+timeline-tangent:hover { background-color = $ink; }
+timeline-axis-label { color = $dim; font-size = 10; }
+timeline-readout { background-color = $popup; color = $ink; border-color = $line; border-width = 1; border-radius = 3; }

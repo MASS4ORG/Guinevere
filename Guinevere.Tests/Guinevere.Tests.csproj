@@ -41,6 +41,8 @@
         <ProjectReference Include="../Guinevere.DevTools/Guinevere.DevTools.csproj"/>
         <Using Include="MASS4.StableIdentity" />
         <ProjectReference Include="../Guinevere.Graphs/Guinevere.Graphs.csproj"/>
+        <ProjectReference Include="../Guinevere.Timeline/Guinevere.Timeline.csproj"/>
+        <ProjectReference Include="../Examples/Example-05-Timeline/Example-05-Timeline.csproj"/>
         <ProjectReference Include="../Examples/Example-02-Graph/Example-02-Graph.csproj"/>
         <ProjectReference Include="../Guinevere.Excalibur/Guinevere.Excalibur.csproj"/>
         <ProjectReference Include="../Guinevere.Excalibur.TextEditor/Guinevere.Excalibur.TextEditor.csproj"/>

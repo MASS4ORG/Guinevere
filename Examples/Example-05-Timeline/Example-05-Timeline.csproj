@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../Guinevere.Excalibur/Guinevere.Excalibur.csproj" />
+        <ProjectReference Include="../../Guinevere.Timeline/Guinevere.Timeline.csproj" />
+        <ProjectReference Include="../../Integrations/Guinevere.OpenGL.SilkNET/Guinevere.OpenGL.SilkNET.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="../../docs/guinevere-badge.webp" LogicalName="GuinevereDemos.guinevere-badge.webp" />
+        <EmbeddedResource Include="Styles/*.pss" LogicalName="Example05.Styles.%(Filename)%(Extension)" />
+        <InternalsVisibleTo Include="Guinevere.Tests" />
+    </ItemGroup>
+</Project>

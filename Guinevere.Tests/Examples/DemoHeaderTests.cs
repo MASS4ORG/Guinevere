@@ -10,7 +10,7 @@ public class DemoHeaderTests
     [Fact]
     public void HeaderRendersWithEmbeddedBadge()
     {
-        using var resource = typeof(GraphPlayground).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.png");
+        using var resource = typeof(GraphPlayground).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.webp");
         Assert.NotNull(resource);
         using var frame = new FrameHarness();
         var playground = new GraphPlayground();

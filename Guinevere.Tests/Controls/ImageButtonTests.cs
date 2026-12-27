@@ -1,3 +1,5 @@
+using Guinevere.Tests.Mocks;
+
 namespace Guinevere.Tests.Controls;
 
 // ReSharper disable AccessToDisposedClosure - RunFrame executes its callback synchronously, so the
@@ -130,9 +132,8 @@ public class ImageButtonTests
         using var normal = Solid(new SKColor(220, 30, 30, 255));
 
         var gui = new Gui { Input = OffscreenMouse() };
-        var surface = SKSurface.Create(new SKImageInfo(Surface, Surface));
         gui.SetStage(Pass.Pass1Build);
-        gui.BeginFrame(surface.Canvas);
+        gui.BeginFrame(OffscreenCanvas.Create(Surface, Surface));
 
         Assert.False(gui.ImageButton(normal, normal, normal).Width(40).Height(20).Clicked);
     }

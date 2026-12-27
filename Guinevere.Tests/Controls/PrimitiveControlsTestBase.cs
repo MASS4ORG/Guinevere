@@ -1,3 +1,5 @@
+using Guinevere.Tests.Mocks;
+
 namespace Guinevere.Tests.Controls;
 
 /// <summary>
@@ -14,11 +16,7 @@ public abstract class PrimitiveControlsTestBase
         return gui;
     }
 
-    protected SKCanvas CreateTestCanvas()
-    {
-        var surface = SKSurface.Create(new SKImageInfo(800, 600));
-        return surface.Canvas;
-    }
+    protected SKCanvas CreateTestCanvas() => OffscreenCanvas.Create(800, 600);
 
     protected IInputHandler CreateMockInput()
     {

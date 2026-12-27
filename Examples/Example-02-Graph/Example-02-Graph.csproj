@@ -9,7 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="../../docs/guinevere-badge.png" LogicalName="GuinevereDemos.guinevere-badge.png"/>
+        <EmbeddedResource Include="../../docs/guinevere-badge.webp" LogicalName="GuinevereDemos.guinevere-badge.webp"/>
         <Using Include="MASS4.StableIdentity"/>
         <ProjectReference Include="$(GraphLocalPath)/Graph.Dataflow/Graph.Dataflow.csproj" Condition="'$(GraphLocalPath)' != ''"/>
         <PackageReference Include="MASS4.Graph.Dataflow" Version="[1.2.0]" Condition="'$(GraphLocalPath)' == ''"/>

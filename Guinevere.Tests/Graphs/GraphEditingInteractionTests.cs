@@ -230,7 +230,7 @@ public sealed class GraphEditingInteractionTests
         harness.Frame(draw);
         harness.Frame(draw);
         Assert.False(playground.ShowPendingScenarios);
-        const string resourceName = "GuinevereDemos.guinevere-badge.png";
+        const string resourceName = "GuinevereDemos.guinevere-badge.webp";
         using var resource = typeof(GraphPlayground).Assembly.GetManifestResourceStream(resourceName);
         Assert.NotNull(resource);
         GraphPlaygroundInput.Menu(harness, playground, 3, 0);

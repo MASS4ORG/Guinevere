@@ -9,8 +9,8 @@ public class ControlGalleryTests
     {
         var badge = Controls01.Program.LoadBadge();
 
-        Assert.Equal(1024, badge.Width);
-        Assert.Equal(1024, badge.Height);
+        Assert.Equal(512, badge.Width);
+        Assert.Equal(512, badge.Height);
         Assert.Same(badge, Controls01.Program.LoadBadge());
     }
 }
