@@ -6,7 +6,7 @@
         <RootNamespace>Guinevere.Timeline</RootNamespace>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PackageId>MASS4.Guinevere.Timeline</PackageId>
-        <Version>7.9.0</Version>
+        <Version>7.10.0</Version>
         <Description>Virtualized timeline controls for Guinevere.</Description>
         <Company>MASS4</Company>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>

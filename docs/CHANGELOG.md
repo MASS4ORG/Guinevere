@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [7.10.0] - 2026-12-27
+
 - Added: timeline #89 #90 #91 #92 #93 #94
 - Fixed: Unicode text input
 
@@ -340,7 +342,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.9.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.10.0...HEAD
+[7.10.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.8.0...v7.9.0
 [7.8.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.7.0...v7.8.0
 [7.7.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.6.0...v7.7.0
