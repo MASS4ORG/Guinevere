@@ -1,6 +1,6 @@
 # Guinevere
 
-![guinevere](/guinevere-badge.png)
+![guinevere](/docs/guinevere-logo.webp)
 
 [![CI](https://github.com/mass4org/guinevere/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/mass4org/guinevere/actions/workflows/build-and-test.yml)
 [![Release](https://github.com/mass4org/guinevere/actions/workflows/check-new-release.yml/badge.svg)](https://github.com/mass4org/guinevere/actions/workflows/check-new-release.yml)
@@ -11,8 +11,11 @@
 A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for high-performance applications with modern graphics APIs support. You can use it to create rich and beautiful apps.
 
 ![Guinevere overview](docs/guinevere-examples.webp)
-![Guinevere overview](docs/guinevere-excalibur-examples.webp)
-![Guinevere overview](docs/guinevere-autoformers-examples.webp)
+![Guinevere excalibur](docs/guinevere-excalibur.webp)
+![Guinevere autoformers](docs/guinevere-autoformers.webp)
+![Guinevere graph](docs/guinevere-graph.webp)
+![Guinevere timeline](docs/guinevere-timeline.webp)
+![Guinevere profiler](docs/guinevere-profiler.webp)
 
 > **Important**
 >

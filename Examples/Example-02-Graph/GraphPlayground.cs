@@ -226,7 +226,7 @@ public sealed class GraphPlayground
 
     static Bitmap LoadBadge()
     {
-        using var stream = typeof(GraphPlayground).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.png")!;
+        using var stream = typeof(GraphPlayground).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.webp")!;
         return Bitmap.FromStream(stream);
     }
 }

@@ -13,9 +13,6 @@
     <!-- `Directory.Build.local.props` points to local checkouts instead of the published packages (git-ignored) -->
     <Import Project="$(MSBuildThisFileDirectory)Directory.Build.local.props"
             Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.local.props')"/>
-    <PropertyGroup>
-        <TimelineLocalPath Condition="'$(TimelineLocalPath)' == '' and Exists('$(MSBuildThisFileDirectory)../libs/Timeline/Timeline/Timeline.csproj')">$(MSBuildThisFileDirectory)../libs/Timeline</TimelineLocalPath>
-    </PropertyGroup>
 
     <!-- `-p:NoLocalPackages=true` ignores every local checkout and builds against the published packages -->
     <PropertyGroup Condition="'$(NoLocalPackages)' == 'true'">

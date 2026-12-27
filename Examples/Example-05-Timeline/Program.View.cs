@@ -228,7 +228,7 @@ public static partial class Program
 
     static Bitmap LoadBadge()
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.png")
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("GuinevereDemos.guinevere-badge.webp")
             ?? throw new InvalidOperationException("The embedded demo badge is missing.");
         return Bitmap.FromStream(stream);
     }

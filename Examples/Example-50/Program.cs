@@ -85,7 +85,7 @@ public abstract partial class Program
 
     static Bitmap DecodeBadge()
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Controls_01.guinevere-badge.png")
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Controls_01.guinevere-badge.webp")
                            ?? throw new InvalidOperationException("The embedded gallery badge is missing.");
         return Bitmap.FromStream(stream);
     }
