@@ -27,13 +27,13 @@ public sealed class InteractionTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(300, 44));
+        harness.Click(Draw, new Vector2(340, 56));
         harness.Input.PressKey(KeyboardKey.LeftControl);
-        harness.Click(Draw, new Vector2(500, 44));
+        harness.Click(Draw, new Vector2(540, 56));
         harness.Input.ReleaseKey(KeyboardKey.LeftControl);
         Assert.Equal(2, canvas.Selection.Count);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(350, 44));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(390, 56));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
         Assert.InRange(history.Document.Tracks[0].Clips[0].Start.TotalSeconds, 1.499, 1.501);
         Assert.InRange(history.Document.Tracks[0].Clips[1].Start.TotalSeconds, 3.499, 3.501);
@@ -66,7 +66,7 @@ public sealed class InteractionTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(350, 44));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(390, 56));
         Assert.Same(document, history.Document);
         Assert.False(history.CanUndo);
         Assert.NotNull(canvas.EditError);
@@ -85,15 +85,15 @@ public sealed class InteractionTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(260, 10));
+        harness.Input.MoveTo(new Vector2(300, 10));
         harness.Input.PressButton();
         harness.Frame(Draw);
         Assert.True(canvas.IsScrubbing);
         canvas.Playhead = 99;
         Assert.InRange(canvas.Playhead, 0.999, 1.001);
-        harness.Input.MoveTo(new Vector2(900, 10));
+        harness.Input.MoveTo(new Vector2(940, 10));
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(950, 10));
+        harness.Input.MoveTo(new Vector2(990, 10));
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
@@ -117,7 +117,7 @@ public sealed class InteractionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(359, 44), new Vector2(309, 44));
+        Drag(harness, Draw, new Vector2(399, 56), new Vector2(349, 56));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
         var result = history.Document.Tracks[0].Clips[0];
         Assert.InRange(result.Duration.TotalSeconds, 0.499, 0.501);
@@ -147,27 +147,30 @@ public sealed class InteractionTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(447, 44));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(487, 56));
         Assert.InRange(history.Document.Tracks[0].Clips[0].Start.TotalSeconds, 2.499, 2.501);
     }
 
-    /// <summary>Disabling overlap rejects a move that would create a new same-track intersection.</summary>
+    /// <summary>Disabling overlap stops a moved clip flush against its neighbour instead of rejecting it.</summary>
     [Fact]
-    public void DisabledClipOverlapRejectsConflictingMove()
+    public void DisabledClipOverlapStopsMoveAtNeighbour()
     {
         using var harness = new FrameHarness(800, 300);
         var first = Clip(1);
         var second = Clip(3);
-        var history = new TimelineHistory(new TimelineDocument { Tracks = [new TimelineTrack { Clips = [first, second] }] });
+        var history = new TimelineHistory(new TimelineDocument
+        {
+            Tracks = [new TimelineTrack { Clips = [first, second] }]
+        });
         var canvas = new TimelineCanvas { History = history, AllowClipOverlap = false };
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(440, 44));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(480, 56));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
-        Assert.Equal(first.Start, history.Document.Tracks[0].Clips[0].Start);
-        Assert.NotNull(canvas.EditError);
+        Assert.Equal(TimelineTime.FromSeconds(2), history.Document.Tracks[0].Clips[0].Start);
+        Assert.Null(canvas.EditError);
     }
 
     /// <summary>Marquee selection adds clips whose visible bounds intersect the drag rectangle.</summary>
@@ -181,7 +184,7 @@ public sealed class InteractionTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(200, 35), new Vector2(360, 58));
+        Drag(harness, Draw, new Vector2(240, 47), new Vector2(400, 70));
         Assert.Contains(clip.Id, canvas.Selection);
     }
 
@@ -198,10 +201,10 @@ public sealed class InteractionTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(8, 44));
+        harness.Click(Draw, new Vector2(8, 56));
         Assert.Contains(source.Id, canvas.CollapsedTracks);
-        harness.Click(Draw, new Vector2(8, 44));
-        Drag(harness, Draw, new Vector2(40, 76), new Vector2(40, 108));
+        harness.Click(Draw, new Vector2(8, 56));
+        Drag(harness, Draw, new Vector2(40, 88), new Vector2(40, 120));
         Assert.Empty(history.Document.Tracks[0].Children);
         Assert.Contains(child.Id, history.Document.Tracks[1].Children.Select(static track => track.Id));
     }
@@ -223,7 +226,7 @@ public sealed class InteractionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(280, 34), new Vector2(300, 34));
+        Drag(harness, Draw, new Vector2(320, 46), new Vector2(340, 46));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
         Assert.InRange(history.Document.Tracks[0].Clips[0].FadeIn.TotalSeconds, 0.399, 0.401);
         Assert.True(history.Undo());
@@ -243,7 +246,7 @@ public sealed class InteractionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(260, 34), new Vector2(280, 34));
+        Drag(harness, Draw, new Vector2(300, 46), new Vector2(320, 46));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
         Assert.InRange(history.Document.Tracks[0].Clips[0].FadeIn.TotalSeconds, 0.199, 0.201);
     }
@@ -260,7 +263,7 @@ public sealed class InteractionTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(310, 48), new Vector2(310, 28));
+        Drag(harness, Draw, new Vector2(350, 60), new Vector2(350, 40));
         Assert.Equal(1.5, history.Document.Tracks[0].Clips[0].Weight, 8);
         Assert.True(history.Undo());
         Assert.False(history.CanUndo);
@@ -287,7 +290,7 @@ public sealed class InteractionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        Drag(harness, Draw, new Vector2(261, 44), new Vector2(311, 44));
+        Drag(harness, Draw, new Vector2(301, 56), new Vector2(351, 56));
         harness.Input.ReleaseKey(KeyboardKey.LeftAlt);
         var result = history.Document.Tracks[0].Clips[0];
         Assert.InRange(result.Start.TotalSeconds, 1.499, 1.501);

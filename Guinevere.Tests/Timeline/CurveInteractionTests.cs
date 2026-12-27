@@ -19,7 +19,7 @@ public sealed class CurveInteractionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(260, 16), new Vector2(310, 16));
+        Drag(harness, Draw, new Vector2(300, 16), new Vector2(350, 16));
         Assert.Contains(new TimelineKeyId(id, TimelineTime.FromSeconds(1.5)), selection);
         Assert.Equal(TimelineTime.FromSeconds(1.5), history.Channels[0].Curve.Keys[1].Time);
         Assert.True(history.CanUndo);
@@ -40,7 +40,7 @@ public sealed class CurveInteractionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(260, 16));
+        harness.Click(Draw, new Vector2(300, 16));
         Key(harness, Draw, KeyboardKey.C, KeyboardKey.LeftControl);
         editor.Viewport.SetView(2, 100);
         Key(harness, Draw, KeyboardKey.V, KeyboardKey.LeftControl);
@@ -66,9 +66,9 @@ public sealed class CurveInteractionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(260, 16));
+        harness.Click(Draw, new Vector2(300, 16));
         harness.Input.PressKey(KeyboardKey.LeftControl);
-        harness.Click(Draw, new Vector2(360, 16));
+        harness.Click(Draw, new Vector2(400, 16));
         harness.Input.ReleaseKey(KeyboardKey.LeftControl);
         Key(harness, Draw, KeyboardKey.Equal);
         Assert.InRange(history.Channels[0].Curve.Keys[1].Time.TotalSeconds, 2.099, 2.101);
@@ -99,7 +99,7 @@ public sealed class CurveInteractionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         var before = history.Channels[0].Curve.Evaluate(TimelineTime.FromSeconds(0.5));
-        Drag(harness, Draw, new Vector2(200, 150), new Vector2(200, 130));
+        Drag(harness, Draw, new Vector2(240, 150), new Vector2(240, 130));
         var after = history.Channels[0].Curve.Evaluate(TimelineTime.FromSeconds(0.5));
         Assert.True(after > before + 0.05);
         Assert.True(history.CanUndo);
@@ -123,7 +123,7 @@ public sealed class CurveInteractionTests
         void DrawSecond(Gui gui) => second.Draw(gui, "second");
         harness.Frame(DrawFirst);
         harness.Frame(DrawFirst);
-        harness.Click(DrawFirst, new Vector2(260, 16));
+        harness.Click(DrawFirst, new Vector2(300, 16));
         Assert.Contains(new TimelineKeyId(id, TimelineTime.FromSeconds(1)), second.Selection);
         first.Frame();
         Assert.Equal(0, first.Viewport.Start, 8);

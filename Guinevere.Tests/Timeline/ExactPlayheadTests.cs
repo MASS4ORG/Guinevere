@@ -76,7 +76,7 @@ public sealed class ExactPlayheadTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(300, 44));
+        harness.Click(Draw, new Vector2(340, 56));
         harness.Input.PressKey(KeyboardKey.LeftControl);
         Key(harness, Draw, KeyboardKey.C);
         Key(harness, Draw, KeyboardKey.V);

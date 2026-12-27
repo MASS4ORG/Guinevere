@@ -1,4 +1,5 @@
 using Example05;
+using Guinevere.Timeline;
 using MASS4.Timeline;
 
 namespace Guinevere.Tests.Timeline;
@@ -51,6 +52,39 @@ public sealed class SceneTransportTests
         Assert.False(transport.IsPlaying);
     }
 
+    /// <summary>Without looping, playback stops on the end and the next start begins over.</summary>
+    [Fact]
+    public void PlaybackWithoutLoopStopsAtTheEnd()
+    {
+        var clock = new ManualTimeProvider();
+        var transport = new SceneTransport(clock, new TimelineTime(6, 1)) { Loop = false };
+        transport.TogglePlayback();
+        clock.Advance(9);
+        Assert.False(transport.IsPlaying);
+        Assert.Equal(new TimelineTime(6, 1), transport.Position);
+        transport.Seek(new TimelineTime(2, 1));
+        Assert.False(transport.IsPlaying);
+
+        transport.Seek(new TimelineTime(6, 1));
+        transport.TogglePlayback();
+        Assert.True(transport.IsPlaying);
+        Assert.Equal(TimelineTime.Zero, transport.Position);
+    }
+
+    /// <summary>A pause lands on the frame the viewport quantizes to.</summary>
+    [Fact]
+    public void PauseLandsOnAFrame()
+    {
+        var clock = new ManualTimeProvider();
+        var transport = new SceneTransport(clock, new TimelineTime(6, 1));
+        var viewport = new TimelineViewport { SnapToFrames = true };
+        transport.TogglePlayback(viewport.Quantize);
+        clock.Advance(1.51);
+        transport.TogglePlayback(viewport.Quantize);
+        Assert.False(transport.IsPlaying);
+        Assert.Equal(new TimelineTime(3, 2), transport.Position);
+    }
+
     sealed class ManualTimeProvider : TimeProvider
     {
         long _timestamp;
@@ -61,6 +95,6 @@ public sealed class SceneTransportTests
         /// <summary>Returns the test's current timestamp.</summary>
         public override long GetTimestamp() => _timestamp;
 
-        internal void Advance(int seconds) => _timestamp += TimeSpan.FromSeconds(seconds).Ticks;
+        internal void Advance(double seconds) => _timestamp += TimeSpan.FromSeconds(seconds).Ticks;
     }
 }

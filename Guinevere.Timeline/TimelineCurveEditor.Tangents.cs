@@ -7,7 +7,7 @@ namespace Guinevere.Timeline;
 public sealed partial class TimelineCurveEditor
 {
     void DrawTangent(Gui gui, LayoutNode canvas, TimelineKeyId id, TimelineKeyframe<double> key,
-        double x, float y, bool incoming)
+        double x, float y, bool incoming, Color color)
     {
         var direction = incoming ? -1 : 1;
         var seconds = 40 / Viewport.PixelsPerSecond;
@@ -19,16 +19,10 @@ public sealed partial class TimelineCurveEditor
             return;
         }
 
-        if (gui.Pass == Pass.Pass2Render)
-        {
-            var style = gui.ResolvePart("timeline-ruler");
-            gui.DrawLine(canvas.Rect.Position + new Vector2((float)x, y),
-                canvas.Rect.Position + new Vector2((float)handleX, (float)handleY),
-                style.GetColor("stroke") ?? Color.Transparent, style.GetLength("stroke-width") ?? 1);
-        }
         using var item = gui.ItemKey(incoming ? "in" : "out");
-        var node = gui.StyledNode("timeline-clip").Width(8).Height(8)
-            .Absolute((float)handleX - 4, (float)handleY - 4).Cursor(PointerCursor.Move);
+        var node = gui.Node(10, 10).Absolute((float)handleX - HeaderWidth - 5, (float)handleY - 5)
+            .Cursor(PointerCursor.Move);
+        DrawHandle(gui, canvas, node, new((float)x, y), new((float)handleX, (float)handleY), color);
         node.On<DragStartEvent>(e =>
         {
             if (e.Button != MouseButton.Left) { return; }
@@ -67,6 +61,19 @@ public sealed partial class TimelineCurveEditor
         });
     }
 
+    static void DrawHandle(Gui gui, LayoutNode canvas, LayoutNode node, Vector2 key, Vector2 handle, Color color)
+    {
+        using var scope = node.Enter();
+        if (gui.Pass != Pass.Pass2Render) { return; }
+        var hovered = gui.GetInteractable(node).OnHover();
+        var style = gui.ResolvePart("timeline-tangent", hovered ? StyleState.Hover : StyleState.None);
+        var origin = canvas.Rect.Position;
+        gui.DrawLine(origin + key, origin + handle, style.GetColor("stroke") ?? color,
+            style.GetLength("stroke-width") ?? 1);
+        gui.DrawCircleFilled(origin + handle, style.GetLength("width") ?? 3.5f,
+            style.GetColor("background-color") ?? color);
+    }
+
     void UpdateTangentDrag(Gui gui, LayoutNode canvas, TimelineKeyId id, bool incoming, int direction, DragEvent e)
     {
         var original = History.Channels.Single(channel => channel.Id == id.ChannelId).Curve.Keys
@@ -80,7 +87,6 @@ public sealed partial class TimelineCurveEditor
             UpdateTangentPreview(id, incoming,
                 -dy / Math.Max(0.000001, PixelsPerValue) * Viewport.PixelsPerSecond / dx);
         }
-        gui.RequestCursor(PointerCursor.Move);
         gui.RequestFrame();
     }
 }

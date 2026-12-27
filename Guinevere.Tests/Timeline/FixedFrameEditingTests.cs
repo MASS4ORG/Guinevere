@@ -34,10 +34,10 @@ public sealed class FixedFrameEditingTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         harness.Input.PressKey(KeyboardKey.LeftAlt);
-        harness.Input.MoveTo(new(283, 44));
+        harness.Input.MoveTo(new(323, 56));
         harness.Input.PressButton();
         harness.Frame(Draw);
-        harness.Input.MoveTo(new(315, 44));
+        harness.Input.MoveTo(new(355, 56));
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);

@@ -18,13 +18,13 @@ public sealed class TransportTests
         void Draw(Gui gui) => canvas.Draw(gui, new TimelineDocument(), "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(260, 10));
+        harness.Input.MoveTo(new Vector2(300, 10));
         harness.Input.PressButton();
         harness.Frame(Draw);
         Assert.True(canvas.IsScrubbing);
         canvas.Playhead = 25;
         Assert.InRange(canvas.Playhead, 0.999, 1.001);
-        harness.Input.MoveTo(new Vector2(310, 10));
+        harness.Input.MoveTo(new Vector2(350, 10));
         harness.Frame(Draw);
         canvas.Playhead = 26;
         Assert.InRange(canvas.Playhead, 1.499, 1.501);
@@ -83,7 +83,7 @@ public sealed class TransportTests
         canvas.Viewport.SetView(20, 10);
         Key(harness, Draw, KeyboardKey.F);
         Assert.InRange(canvas.Viewport.Start, 3.9, 4.1);
-        Assert.InRange(canvas.Viewport.PixelsPerSecond, 319, 321);
+        Assert.InRange(canvas.Viewport.PixelsPerSecond, 291, 293);
     }
 
     /// <summary>Checks follow mode lookahead and disabling follow behavior.</summary>
@@ -96,7 +96,7 @@ public sealed class TransportTests
         harness.Frame(Draw);
         canvas.Playhead = 5;
         harness.Frame(Draw);
-        var widthSeconds = 640 / canvas.Viewport.PixelsPerSecond;
+        var widthSeconds = 600 / canvas.Viewport.PixelsPerSecond;
         Assert.Equal(5 - widthSeconds * 0.75, canvas.Viewport.Start, 6);
         canvas.FollowPlayhead = false;
         var start = canvas.Viewport.Start;

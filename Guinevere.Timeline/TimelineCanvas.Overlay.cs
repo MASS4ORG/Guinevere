@@ -36,14 +36,8 @@ public sealed partial class TimelineCanvas
     {
         var overlay = gui.Node(_size.X, _size.Y).Absolute(0, 0).HitTestVisible(false);
         using var scope = overlay.Enter();
-        DrawGridOverlay(gui, canvas);
         DrawMarquee(gui, canvas);
-        if (gui.Pass == Pass.Pass2Render && _snapGuide is { } guide)
-        {
-            var style = gui.ResolvePart("timeline-ruler");
-            DrawTimeLine(gui, canvas, guide, style.GetColor("stroke") ?? Color.Transparent,
-                style.GetLength("stroke-width") ?? 1, RulerHeight + BodyHeight);
-        }
+        DrawSnapGuide(gui, canvas);
         DrawPlayhead(gui, canvas);
     }
 
@@ -87,48 +81,17 @@ public sealed partial class TimelineCanvas
             style.GetLength("border-width") ?? 1);
     }
 
-    void DrawGridOverlay(Gui gui, LayoutNode canvas)
-    {
-        if (gui.Pass == Pass.Pass2Render && Viewport.ShowFrameGrid && FrameRate.Numerator > 0 &&
-            FrameRate.Denominator > 0)
-        {
-            var style = gui.ResolvePart("timeline-grid");
-            DrawFrameGrid(gui, canvas, style.GetColor("stroke") ?? Color.Transparent,
-                style.GetLength("stroke-width") ?? 1);
-        }
-    }
-
-    void DrawFrameGrid(Gui gui, LayoutNode canvas, Color color, float width)
-    {
-        var frameDuration = (double)FrameRate.Denominator / FrameRate.Numerator;
-        var stride = Math.Max(1, Math.Ceiling(6 / (frameDuration * _frameScale)));
-        var step = frameDuration * stride;
-        var end = _frameStart + Math.Max(0, _size.X - HeaderWidth) / _frameScale;
-        var firstFrame = (long)Math.Ceiling(_frameStart / step);
-        var count = (int)Math.Clamp(Math.Ceiling((end - _frameStart) / step), 0, 10000);
-        for (var i = 0; i <= count; i++)
-        {
-            var time = (firstFrame + i) * step;
-            var x = canvas.Rect.Position.X + HeaderWidth + (float)((time - _frameStart) * _frameScale);
-            if (x > canvas.Rect.X + canvas.Rect.W) { break; }
-            gui.DrawLine(new Vector2(x, canvas.Rect.Position.Y + RulerHeight),
-                new Vector2(x, canvas.Rect.Y + RulerHeight + BodyHeight), color, width);
-        }
-    }
-
     void DrawFadeHandles(Gui gui, LayoutNode canvas, TimelineClip clip, double left, double right)
     {
-        if (!Selection.Contains(clip.Id) || History is null || right <= left)
+        var shown = Selection.Contains(clip.Id) || _hoverClip == clip.Id || _fadeDragClip?.Id == clip.Id;
+        if (!shown || History is null || right <= left)
         {
             return;
         }
 
-        var fadeIn = _fadeDragClip?.Id == clip.Id && _fadeDragEdge == 0
-            ? _fadeDragValue.TotalSeconds
-            : clip.FadeIn.TotalSeconds;
-        var fadeOut = _fadeDragClip?.Id == clip.Id && _fadeDragEdge == 1
-            ? _fadeDragValue.TotalSeconds
-            : clip.FadeOut.TotalSeconds;
+        var preview = PreviewBlend(clip);
+        var fadeIn = preview.FadeIn.TotalSeconds;
+        var fadeOut = preview.FadeOut.TotalSeconds;
         using (gui.ItemKey("fade-in"))
         {
             AddFadeHandle(gui, canvas, clip, 0,
@@ -192,6 +155,13 @@ public sealed partial class TimelineCanvas
         var weight = _weightDragClip == clip.Id ? _weightDragValue : clip.Weight;
         using var key = gui.ItemKey("blend-weight");
         var y = (float)Math.Clamp(22 - weight * 5, 10, 22);
+        if (gui.Pass == Pass.Pass2Render)
+        {
+            var rect = gui.CurrentNode.Rect;
+            var line = gui.ResolvePart("timeline-weight-line");
+            gui.DrawLine(new Vector2(rect.X, rect.Y + y + 3), new Vector2(rect.X + rect.W, rect.Y + y + 3),
+                line.GetColor("stroke") ?? Color.Transparent, line.GetLength("stroke-width") ?? 1);
+        }
         var handle = gui.StyledNode("timeline-weight-handle").Width(12).Height(6)
             .Absolute((float)(width / 2) - 6, y).Cursor(PointerCursor.ResizeVertical);
         handle.On<DragStartEvent>(e =>

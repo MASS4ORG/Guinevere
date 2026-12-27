@@ -117,6 +117,13 @@ public sealed class TimelineViewport
         return FrameRate.AtFrame(checked((long)(remainder > 0 ? index + 1 : index)));
     }
 
+    internal TimelineTime SnapAtOrBefore(TimelineTime time)
+    {
+        if (!SnapToFrames || FrameRate.Numerator <= 0) { return time; }
+        var (index, remainder, _) = DivideIntoFrames(time);
+        return FrameRate.AtFrame(checked((long)(remainder < 0 ? index - 1 : index)));
+    }
+
     internal TimelineTime PlacementDelta(TimelineTime earliest, TimelineTime delta) => AllowNegativeTime
         ? delta
         : Max(delta, SnapAtOrAfter(TimelineTime.FromSeconds(MinimumTime)) - earliest);

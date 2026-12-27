@@ -11,15 +11,16 @@ namespace Guinevere.Timeline;
 [PublicAPI]
 public sealed partial class TimelineCurveEditor
 {
-    const float HeaderWidth = 160;
+    const float HeaderWidth = TimelineCanvas.HeaderWidth;
     const float RowHeight = 32;
+    // Half the pointer target of a key.
+    const float KeyReach = 7;
     readonly List<(TimelineCurveChannel Channel, int Row,
         TimelineKeyframe<double> Key, bool IncomingCubic)> _visible = [];
     Vector2 _size;
     TimelineKeyId? _drag;
-    double _dragTime;
     double _dragValue;
-    TimelineTime _dragDelta;
+    bool _dragMoved;
 
     /// <summary>Creates an editor over shared history, viewport, and selection.</summary>
     public TimelineCurveEditor(TimelineCurveEditorHistory history, TimelineViewport? viewport = null,
@@ -44,6 +45,14 @@ public sealed partial class TimelineCurveEditor
     public double ValueCenter { get; set; }
     /// <summary>Gets or sets vertical pixels per value unit.</summary>
     public double PixelsPerValue { get; set; } = 50;
+    /// <summary>Gets or sets the time of the displayed playhead, or null to hide it.</summary>
+    public TimelineTime? PlayheadTime { get; set; }
+    /// <summary>Gets or sets how times are written and how the frame grid is spaced; match the canvas.</summary>
+    public TimelineTimeFormat TimeFormat { get; set; }
+    /// <summary>Gets or sets the sample rate used when times are written as samples.</summary>
+    public double SampleRate { get; set; } = 48000;
+    /// <summary>Gets the channel identities not shown in curve mode.</summary>
+    public ISet<Guid> HiddenChannels { get; } = new HashSet<Guid>();
     /// <summary>Formats displayed values.</summary>
     public Func<double, string> FormatValue { get; set; } = static value => value.ToString("0.###",
         CultureInfo.InvariantCulture);
@@ -56,20 +65,26 @@ public sealed partial class TimelineCurveEditor
     /// <summary>Gets whether this view has a key or tangent gesture in progress.</summary>
     public bool IsEditing => _drag is not null || _tangentDrag is not null;
 
-    /// <summary>Fits all channel keys to the view.</summary>
-    public void Frame()
-    {
-        var keys = History.Channels.SelectMany(static c => c.Curve.Keys).ToArray();
-        FitKeys(keys);
-    }
+    float PlotWidth => Math.Max(0, _size.X - HeaderWidth -
+        (LaneScrollRange > 0 ? TimelineCanvas.ScrollbarSize : 0));
 
-    /// <summary>Fits selected keys in time and value, or all keys if the selection is empty.</summary>
-    public void FrameSelection()
-    {
-        var keys = History.Channels.SelectMany(channel => channel.Curve.Keys.Where(key =>
-            Selection.Count == 0 || Selection.Contains(new(channel.Id, key.Time)))).ToArray();
-        FitKeys(keys);
-    }
+    // An overflowing dope sheet scrolls one empty row past its last lane.
+    double LaneScrollRange => DopeSheet && History.Channels.Length * RowHeight > _size.Y && _size.Y > 0
+        ? (History.Channels.Length + 1) * RowHeight - _size.Y
+        : 0;
+
+    bool IsHidden(TimelineCurveChannel channel) => !DopeSheet && HiddenChannels.Contains(channel.Id);
+
+    IEnumerable<(TimelineKeyId Id, TimelineKeyframe<double> Key)> ShownKeys() =>
+        History.Channels.Where(channel => !IsHidden(channel)).SelectMany(static channel =>
+            channel.Curve.Keys.Select(key => (new TimelineKeyId(channel.Id, key.Time), key)));
+
+    /// <summary>Fits the keys of all visible channels to the view.</summary>
+    public void Frame() => FitKeys([.. ShownKeys().Select(static item => item.Key)]);
+
+    /// <summary>Fits selected keys in time and value, or all visible keys if the selection is empty.</summary>
+    public void FrameSelection() => FitKeys([.. ShownKeys()
+        .Where(item => Selection.Count == 0 || Selection.Contains(item.Id)).Select(static item => item.Key)]);
 
     void FitKeys(TimelineKeyframe<double>[] keys)
     {
@@ -80,7 +95,17 @@ public sealed partial class TimelineCurveEditor
 
         var min = keys.Min(static k => k.Time.TotalSeconds);
         var max = keys.Max(static k => k.Time.TotalSeconds);
-        Viewport.Fit(min - 0.1, max + 0.1, Math.Max(1, _size.X - HeaderWidth));
+        Viewport.Fit(min - 0.1, max + 0.1, Math.Max(1, PlotWidth));
+        FitValues(keys);
+    }
+
+    void FitValues(TimelineKeyframe<double>[] keys)
+    {
+        if (keys.Length == 0)
+        {
+            return;
+        }
+
         var low = keys.Min(static k => k.Value);
         var high = keys.Max(static k => k.Value);
         ValueCenter = (low + high) / 2;
@@ -106,50 +131,64 @@ public sealed partial class TimelineCurveEditor
         {
             gui.RegisterFocusable(claimsArrowKeys: true);
             if (_size != canvas.Rect.Size) { _size = canvas.Rect.Size; gui.RequestFrame(); }
-            DrawFrameGrid(gui, canvas);
-            if (!DopeSheet)
-            {
-                DrawCurves(gui, canvas);
-            }
         }
-        if (DopeSheet)
+        if (DopeSheet) { DrawLanes(gui); }
+        DrawPlot(gui, canvas);
+        DrawOverlay(gui, canvas);
+        if (DopeSheet) { DrawLaneScrollbar(gui, canvas); }
+        else { DrawChannelList(gui, canvas); }
+        if (gui.Pass == Pass.Pass2Render)
         {
-            DrawHeaders(gui);
+            ApplyDragCursor(gui);
+            TrackPointer(gui, canvas);
         }
 
+        return canvas;
+    }
+
+    // Everything timed lives in this clipped node, so nothing draws or takes the pointer over the header column.
+    void DrawPlot(Gui gui, LayoutNode canvas)
+    {
+        using var plot = gui.Node(PlotWidth, _size.Y).Absolute(HeaderWidth, 0).HitTestVisible(false).Enter();
+        gui.SetClipped(true);
+        DrawBackdrop(gui, canvas);
         foreach (var (channel, row, key, incomingCubic) in _visible)
         {
             DrawKey(gui, canvas, channel, row, key, incomingCubic);
         }
-
-        DrawMarquee(gui, canvas);
-
-        return canvas;
     }
 
     void Prepare()
     {
         _visible.Clear();
-        var start = Viewport.Start;
-        var end = Viewport.ToTime(Math.Max(0, _size.X - HeaderWidth));
+        VerticalOffset = Math.Clamp(VerticalOffset, 0, _size.Y > 0 ? LaneScrollRange : double.MaxValue);
+        var margin = KeyReach / Viewport.PixelsPerSecond;
+        var start = Viewport.Start - margin;
+        var end = Viewport.ToTime(PlotWidth) + margin;
         for (var row = 0; row < History.Channels.Length; row++)
         {
-            if (DopeSheet && (row * RowHeight - VerticalOffset >= _size.Y ||
-                (row + 1) * RowHeight - VerticalOffset <= 0))
+            var channel = History.Channels[row];
+            if (IsHidden(channel) || DopeSheet && !IsLaneInView(row))
             {
                 continue;
             }
 
-            var channel = History.Channels[row];
-            var keys = channel.Curve.Keys;
-            var low = FirstVisibleKey(channel, start);
-            for (var i = low; i < keys.Length && keys[i].Time.TotalSeconds <= end; i++)
-            {
-                _visible.Add((channel, row, keys[i],
-                    i > 0 && keys[i - 1].Interpolation == TimelineInterpolation.CubicHermite));
-            }
+            AddVisibleKeys(channel, row, start, end);
         }
     }
+
+    void AddVisibleKeys(TimelineCurveChannel channel, int row, double start, double end)
+    {
+        var keys = channel.Curve.Keys;
+        for (var i = FirstVisibleKey(channel, start); i < keys.Length && keys[i].Time.TotalSeconds <= end; i++)
+        {
+            _visible.Add((channel, row, keys[i],
+                i > 0 && keys[i - 1].Interpolation == TimelineInterpolation.CubicHermite));
+        }
+    }
+
+    bool IsLaneInView(int row) => row * RowHeight - VerticalOffset < _size.Y &&
+        (row + 1) * RowHeight - VerticalOffset > 0;
 
     static int FirstVisibleKey(TimelineCurveChannel channel, double start)
     {
@@ -171,149 +210,10 @@ public sealed partial class TimelineCurveEditor
         return low;
     }
 
-    void DrawHeaders(Gui gui)
-    {
-        for (var row = 0; row < History.Channels.Length; row++)
-        {
-            var y = row * RowHeight - VerticalOffset;
-            if (y >= _size.Y || y + RowHeight <= 0)
-            {
-                continue;
-            }
+    float KeyY(double value) =>
+        (float)(_size.Y / 2 - (value - ValueCenter) * Math.Max(0.000001, PixelsPerValue));
 
-            using var key = gui.ItemKey(History.Channels[row].Id);
-            using var node = gui.StyledNode("timeline-header").Width(HeaderWidth).Height(RowHeight)
-                .Absolute(0, (float)y).Enter();
-            gui.DrawText(History.Channels[row].Name).HitTestVisible(false);
-        }
-    }
-
-    float KeyY(int row, double value) => DopeSheet
-        ? (float)(row * RowHeight - VerticalOffset + RowHeight / 2)
-        : (float)(_size.Y / 2 - (value - ValueCenter) * Math.Max(0.000001, PixelsPerValue));
-
-    void DrawKey(Gui gui, LayoutNode canvas, TimelineCurveChannel channel, int row,
-        TimelineKeyframe<double> key, bool incomingCubic)
-    {
-        var identity = new TimelineKeyId(channel.Id, key.Time);
-        var displayKey = PreviewKey(identity, key);
-        var x = HeaderWidth + Viewport.ToPixel(displayKey.Time.TotalSeconds);
-        var y = KeyY(row, displayKey.Value);
-        using var keyScope = gui.ItemKey(identity);
-        var node = gui.StyledNode("timeline-clip", modifiers: Selection.Contains(identity) ? ["selected"] : [])
-            .Width(10).Height(10).Absolute((float)x - 5, y - 5).Cursor(PointerCursor.Move);
-        AttachKeyInput(gui, canvas, node, identity);
-        if (!DopeSheet && Selection.Contains(identity))
-        {
-            if (key.Interpolation == TimelineInterpolation.CubicHermite)
-            {
-                DrawTangent(gui, canvas, identity, displayKey, x, y, false);
-            }
-            if (incomingCubic)
-            {
-                DrawTangent(gui, canvas, identity, displayKey, x, y, true);
-            }
-        }
-        if (!DopeSheet && Selection.Contains(identity))
-        {
-            using var label = gui.Node(100, 20).Absolute((float)x + 8, y - 20).HitTestVisible(false).Enter();
-            gui.DrawText(FormatValue(displayKey.Value)).HitTestVisible(false);
-        }
-    }
-
-    void AttachKeyInput(Gui gui, LayoutNode canvas, LayoutNode node, TimelineKeyId identity)
-    {
-        node.On<PointerDownEvent>(e =>
-        {
-            if (e.Button != MouseButton.Left)
-            {
-                return;
-            }
-
-            var ctrl = gui.Input.IsKeyDown(KeyboardKey.LeftControl) || gui.Input.IsKeyDown(KeyboardKey.RightControl);
-            var shift = gui.Input.IsKeyDown(KeyboardKey.LeftShift) || gui.Input.IsKeyDown(KeyboardKey.RightShift);
-            if (shift && _selectionAnchor is { } anchor)
-            {
-                SelectRange(anchor, identity, ctrl);
-            }
-            else if (ctrl)
-            {
-                if (!Selection.Remove(identity))
-                {
-                    Selection.Add(identity);
-                }
-            }
-            else if (!Selection.Contains(identity))
-            {
-                Selection.Select(identity);
-            }
-            _selectionAnchor = identity;
-
-            gui.Focus.RequestFocus(canvas.Id, FocusReason.Mouse);
-            e.StopPropagation();
-        });
-        node.On<DragStartEvent>(e =>
-        {
-            if (e.Button == MouseButton.Left && Selection.Contains(identity))
-            {
-                _drag = identity;
-                _dragDelta = TimelineTime.Zero;
-                _dragTime = 0;
-                _dragValue = 0;
-                History.ClearPreview(this);
-                UpdateDrag(canvas, e);
-                gui.RequestCursor(DopeSheet ? PointerCursor.ResizeHorizontal : PointerCursor.Move);
-                gui.RequestFrame();
-                e.StopPropagation();
-            }
-        });
-        node.On<DragMoveEvent>(e =>
-        {
-            if (_drag is not null && e.Button == MouseButton.Left)
-            {
-                UpdateDrag(canvas, e);
-                gui.RequestCursor(PointerCursor.Move);
-                gui.RequestFrame();
-                e.StopPropagation();
-            }
-        });
-        node.On<DragEndEvent>(e =>
-        {
-            if (_drag is null || e.Button != MouseButton.Left)
-            {
-                return;
-            }
-
-            UpdateDrag(canvas, e);
-            if (Math.Abs(_dragTime) > 1e-9 || Math.Abs(_dragValue) > 1e-9)
-            {
-                TryEdit(() => History.Transform(Selection, TimelineTime.Zero, 1, _dragDelta, _dragValue,
-                    Viewport.Place));
-            }
-
-            _drag = null; _dragTime = 0; _dragValue = 0;
-            _dragDelta = TimelineTime.Zero;
-            History.ClearPreview(this);
-            e.StopPropagation();
-        });
-    }
-
-    void UpdateDrag(LayoutNode canvas, DragEvent e)
-    {
-        var delta = canvas.ScreenToLocal(e.Position) - canvas.ScreenToLocal(e.Origin);
-        if (_drag is not { } anchor)
-        {
-            return;
-        }
-        var requested = anchor.Time + TimelineTime.FromSeconds(delta.X / Viewport.PixelsPerSecond);
-        var offset = Viewport.Place(requested) - anchor.Time;
-        if (Selection.Count > 0)
-        {
-            offset = Viewport.PlacementDelta(Selection.Min(static key => key.Time), offset);
-        }
-        var value = DopeSheet ? 0 : -delta.Y / Math.Max(0.000001, PixelsPerValue);
-        UpdatePreview(offset, value);
-    }
+    float LaneY(int row) => (float)(row * RowHeight - VerticalOffset);
 
     void TryEdit(Action edit)
     {

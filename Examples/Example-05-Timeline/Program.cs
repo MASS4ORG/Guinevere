@@ -12,6 +12,7 @@ public static partial class Program
     static readonly TimelineUndoStack UndoStack = new();
     static readonly TimelineHistory History = new(CreateDocument(), undoStack: UndoStack);
     static readonly TimelineCanvas Canvas = new() { History = History };
+    internal static bool IsPlaying => Transport.IsPlaying;
     static readonly SceneTransport Transport = new(TimeProvider.System, new TimelineTime(6, 1));
     static readonly ScenePreview Scene = new();
     static readonly TimelineVectorCurveChannels PositionLanes = new("Position", new TimelineCurve<Vector3>(
@@ -29,8 +30,7 @@ public static partial class Program
     static readonly TimelineCurveEditor CurveEditor = new(CurveHistory, Canvas.Viewport, KeySelection);
     static readonly TimelineCurveEditor DopeSheet = new(CurveHistory, Canvas.Viewport, KeySelection)
     {
-        DopeSheet =
-        true
+        DopeSheet = true
     };
     static TimelineTime _playhead;
     static ImmutableArray<TimelineCurveChannel> _registeredCurves = [];
@@ -57,13 +57,25 @@ public static partial class Program
 
         evaluatedFrame = gui.FrameNumber;
         UpdateProjectBounds();
-        _playhead = Transport.Position;
-        Canvas.PlayheadTime = _playhead;
+        SyncPlayhead();
         UpdateCurveSources();
         Scene.Evaluate(Runtime, History.Document, _playhead);
         if (Transport.IsPlaying)
         {
             gui.RequestFrame();
+        }
+    }
+
+    // With a fixed frame rate the displayed and evaluated time is always a whole frame.
+    static void SyncPlayhead()
+    {
+        _playhead = Canvas.Viewport.Quantize(Transport.Position);
+        Canvas.PlayheadTime = _playhead;
+        foreach (var editor in (ReadOnlySpan<TimelineCurveEditor>)[CurveEditor, DopeSheet])
+        {
+            editor.PlayheadTime = _playhead;
+            editor.TimeFormat = Canvas.TimeFormat;
+            editor.SampleRate = Canvas.SampleRate;
         }
     }
 
@@ -105,8 +117,7 @@ public static partial class Program
     static void Scrub(TimelineTime time)
     {
         Transport.Seek(time);
-        _playhead = Transport.Position;
-        Canvas.PlayheadTime = _playhead;
+        SyncPlayhead();
     }
 
     static void HandleTransport(TimelineTransportRequest request)
@@ -117,10 +128,18 @@ public static partial class Program
         }
         else
         {
-            Transport.TogglePlayback();
+            Transport.TogglePlayback(Canvas.Viewport.Quantize);
         }
-        _playhead = Transport.Position;
-        Canvas.PlayheadTime = _playhead;
+        SyncPlayhead();
+    }
+
+    static void StepFrame(int direction) =>
+        Scrub(Canvas.Viewport.Quantize(_playhead + Canvas.Viewport.FrameRate.AtFrame(direction)));
+
+    static void GoToEnd()
+    {
+        Transport.Pause();
+        Scrub(Canvas.Viewport.Quantize(Transport.Duration));
     }
 
     static void UpdateCurveSources()
@@ -139,109 +158,6 @@ public static partial class Program
         PositionChannel.SetSource("position", PositionLanes.Resolve(channels));
         _registeredCurves = channels;
     }
-
-    static TimelineProgram CreateRuntime()
-    {
-        var program = new TimelineProgram();
-        var active = new TimelineChannel<bool>("active",
-            new PropertyBinding<bool>(static value => Scene.Active = value), TimelineBlend.Discrete);
-        PositionChannel.SetSource("position", PositionLanes.Resolve(PositionLanes.Channels));
-        active.SetSource("active", new TimelineCurve<bool>(
-            [BoolKey(0, true), BoolKey(5.5, false), BoolKey(6, true)], TimelineSemantics.Discrete<bool>()));
-        ScaleChannel.SetSource("scale-accent", ScalarCurve((0, 1.8), (6, 1.8)));
-        program.AddChannel(PositionChannel);
-        program.AddChannel(ScaleChannel);
-        program.AddChannel(RotationChannel);
-        program.AddChannel(active);
-        return program;
-    }
-
-    static TimelineCurveEditorHistory CreateCurveHistory() => new(
-    [
-        .. PositionLanes.Channels,
-        new TimelineCurveChannel(Guid.NewGuid(), "Scale", ScalarCurve((0, 0.8), (2, 1.35), (4, 0.9), (6, 0.8))),
-        new TimelineCurveChannel(Guid.NewGuid(), "Rotation", ScalarCurve((0, 0), (2, 1.2), (4, 3.1), (6, 0)))
-    ], UndoStack);
-
-    static TimelineCurve<double> ScalarCurve(params (double Time, double Value)[] values) => new(
-        values.Select(static value => ScalarKey(value.Time, value.Value)), TimelineSemantics.Scalar);
-
-    static TimelineKeyframe<Vector3> VectorKey(double time, float x, float y) => new(
-        TimelineTime.FromSeconds(time), new Vector3(x, y, 0), Vector3.Zero, Vector3.Zero);
-    static TimelineKeyframe<double> ScalarKey(double time, double value) => new(TimelineTime.FromSeconds(time),
-        value, 0, 0);
-    static TimelineKeyframe<bool> BoolKey(double time, bool value) => new(
-        TimelineTime.FromSeconds(time), value, false, false, TimelineInterpolation.Step);
-
-    static TimelineDocument CreateDocument()
-    {
-        static TimelineTime At(double seconds)
-        {
-            return TimelineTime.FromSeconds(seconds);
-        }
-
-        return new TimelineDocument
-        {
-            Tracks =
-            [
-                new TimelineTrack
-                {
-                    Name = "Transform",
-                    Children =
-                    [
-                        new TimelineTrack { Name = "Position · Vector3", Clips = [Clip("Position", "position",
-                            "position", 0, 6)] },
-                        new TimelineTrack { Name = "Scale · float", Clips = [Clip("Scale", "scale", "scale", 0, 6)] },
-                        new TimelineTrack { Name = "Scale accent", Clips = [Clip("Scale accent", "scale",
-                            "scale-accent", 1.5, 3) with { Weight = 0.75, FadeIn = At(0.5), FadeOut = At(0.5) }] },
-                        new TimelineTrack { Name = "Rotation · float", Clips = [Clip("Rotation", "rotation",
-                            "rotation", 0, 6)] }
-                    ]
-                },
-                new TimelineTrack { Name = "Active · bool", Clips = [Clip("Activation", "active", "active", 0, 6)] }
-            ],
-            Markers = [new TimelineMarker { Name = "Take start", Time = At(0) },
-                new TimelineMarker { Name = "Turn", Time = At(2) }, new TimelineMarker { Name = "Hide", Time =
-                    At(5.5) }]
-        };
-    }
-
-    static TimelineClip Clip(string name, string binding, string payload, double start, double duration) => new()
-    {
-        Name = name,
-        BindingKey = binding,
-        PayloadKey = payload,
-        Start = TimelineTime.FromSeconds(start),
-        Duration = TimelineTime.FromSeconds(duration)
-    };
-
-    static void DrawScene(Gui gui, Rect area)
-    {
-        if (gui.Pass != Pass.Pass2Render)
-        {
-            return;
-        }
-
-        var palette = gui.ResolvePart("timeline-demo-stage");
-        var ink = palette.GetColor("color") ?? Color.White;
-        var stroke = palette.GetColor("stroke") ?? Color.CornflowerBlue;
-        gui.DrawRectFilled(area, palette.GetColor("background-color") ?? Color.FromRgba(0x181C26FF));
-        var center = new Vector2(area.X + area.W / 2 + Scene.Position.X, area.Y + area.H / 2 + Scene.Position.Y);
-        if (!Scene.Active) { gui.DrawText("Object inactive", 16, ink); return; }
-        var half = 38 * Scene.Scale;
-        var rotation = Matrix3x2.CreateRotation(Scene.Rotation);
-        var corners = new[] { new Vector2(-half, -half), new Vector2(half, -half),
-            new Vector2(half, half), new Vector2(-half, half) }
-            .Select(point => Vector2.Transform(point, rotation) + center).ToArray();
-        for (var i = 0; i < corners.Length; i++)
-        {
-            gui.DrawLine(corners[i], corners[(i + 1) % corners.Length], stroke, 4);
-        }
-
-        gui.DrawCircleFilled(center, 5, ink);
-    }
-
-    static string Format(Vector2 value) => $"({value.X:0}, {value.Y:0})";
 
     sealed class PropertyBinding<T>(Action<T> setter) : ITimelineBinding<T>
     {

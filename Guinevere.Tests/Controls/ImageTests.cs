@@ -1,3 +1,5 @@
+using Guinevere.Tests.Mocks;
+
 namespace Guinevere.Tests.Controls;
 
 /// <summary>Tests for the <c>Image</c> control.</summary>
@@ -12,10 +14,9 @@ public class ImageTests
 
     static Gui BuildStageGui()
     {
-        var surface = SKSurface.Create(new SKImageInfo(400, 300));
         var gui = new Gui { Input = Substitute.For<IInputHandler>() };
         gui.SetStage(Pass.Pass1Build);
-        gui.BeginFrame(surface.Canvas);
+        gui.BeginFrame(OffscreenCanvas.Create(400, 300));
         return gui;
     }
 

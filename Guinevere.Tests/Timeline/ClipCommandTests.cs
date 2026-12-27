@@ -125,7 +125,7 @@ public sealed class ClipCommandTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(300, 44));
+        harness.Click(Draw, new Vector2(340, 56));
         harness.Input.PressKey(KeyboardKey.LeftControl);
         Key(harness, Draw, KeyboardKey.A);
         Assert.Contains(clip.Id, canvas.Selection);
@@ -162,7 +162,7 @@ public sealed class ClipCommandTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(350, 76));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(390, 88));
         Assert.Empty(history.Document.Tracks[0].Clips);
         Assert.Equal(first.Id, Assert.Single(history.Document.Tracks[1].Clips).Id);
         Assert.Equal(second.Id, Assert.Single(history.Document.Tracks[2].Clips).Id);
@@ -187,7 +187,7 @@ public sealed class ClipCommandTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(300, 76));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(340, 88));
         Assert.Same(document, history.Document);
         Assert.False(history.CanUndo);
         Assert.NotNull(canvas.EditError);
@@ -205,13 +205,13 @@ public sealed class ClipCommandTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(300, 44));
+        harness.Input.MoveTo(new Vector2(340, 56));
         harness.Input.PressButton();
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(325, 44));
+        harness.Input.MoveTo(new Vector2(365, 56));
         harness.Frame(Draw);
         canvas.History = null;
-        harness.Input.MoveTo(new Vector2(350, 44));
+        harness.Input.MoveTo(new Vector2(390, 56));
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
@@ -231,7 +231,7 @@ public sealed class ClipCommandTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new Vector2(300, 44), new Vector2(350, 76));
+        Drag(harness, Draw, new Vector2(340, 56), new Vector2(390, 88));
         var result = Assert.Single(history.Document.Tracks[0].Clips);
         Assert.Equal(clip.Start, result.Start);
         Assert.Equal(clip.Duration, result.Duration);

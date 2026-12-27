@@ -1,3 +1,4 @@
+using System.Numerics;
 using MASS4.Timeline;
 
 namespace Guinevere.Timeline;
@@ -27,7 +28,7 @@ public sealed partial class TimelineCanvas
         {
             var left = Math.Max(HeaderWidth,
                 HeaderWidth + (region.Range.Start.TotalSeconds - _frameStart) * _frameScale);
-            var right = Math.Min(_frameWidth,
+            var right = Math.Min(TimeRight,
                 HeaderWidth + (region.Range.End.TotalSeconds - _frameStart) * _frameScale);
             if (right < left)
             {
@@ -35,8 +36,9 @@ public sealed partial class TimelineCanvas
             }
 
             using var key = gui.ItemKey(region.Id);
-            var node = gui.StyledNode("timeline-clip", modifiers: _selectedRegion == region.Id ? ["selected"] : [])
-                .Width((float)Math.Max(1, right - left)).Height(12).Absolute((float)left, 16);
+            var node = gui.StyledNode("timeline-region", modifiers: _selectedRegion == region.Id ? ["selected"] : [])
+                .Width((float)Math.Max(1, right - left)).Height(RulerHeight - LabelBandHeight - 2)
+                .Absolute((float)left, LabelBandHeight + 1);
             node.On<PointerDownEvent>(e =>
             {
                 if (e.Button != MouseButton.Left)
@@ -52,6 +54,8 @@ public sealed partial class TimelineCanvas
             });
             using var scope = node.Enter();
             gui.SetClipped(true);
+            using var label = gui.Node((float)Math.Max(0, right - left - 8), RulerHeight - LabelBandHeight - 2)
+                .Absolute(6, 0).AlignContentY(0.5f).HitTestVisible(false).Enter();
             gui.DrawText(region.Name).HitTestVisible(false);
         }
     }
@@ -60,20 +64,48 @@ public sealed partial class TimelineCanvas
     {
         foreach (var marker in document.Markers)
         {
-            var time = (_dragMarker?.Id == marker.Id ? _markerPreview : marker.Time).TotalSeconds;
-            var x = HeaderWidth + (time - _frameStart) * _frameScale;
-            if ((x < HeaderWidth || x > _frameWidth) && _dragMarker?.Id != marker.Id)
+            var time = _dragMarker?.Id == marker.Id ? _markerPreview : marker.Time;
+            var x = HeaderWidth + (time.TotalSeconds - _frameStart) * _frameScale;
+            if ((x < HeaderWidth || x > TimeRight) && _dragMarker?.Id != marker.Id)
             {
                 continue;
             }
 
             using var key = gui.ItemKey(marker.Id);
-            var node = gui.StyledNode("timeline-marker", modifiers: _selectedMarker == marker.Id ? ["selected"] : [])
-                .Width(14).Height(18).Absolute((float)x - 7, 0).Cursor(PointerCursor.Hand);
+            var name = MarkerLabelWidth(gui, document, marker, time);
+            var node = gui.Node(14 + name, RulerHeight - LabelBandHeight)
+                .Absolute((float)x - 7, LabelBandHeight).Cursor(PointerCursor.Hand);
             AttachMarkerInput(gui, canvas, node, marker);
             using var scope = node.Enter();
-            gui.DrawText("◆").HitTestVisible(false);
+            var style = gui.ResolvePart("timeline-marker",
+                modifiers: _selectedMarker == marker.Id ? ["selected"] : []);
+            if (gui.Pass == Pass.Pass2Render)
+            {
+                TimelineGlyphs.Diamond(gui, new Vector2(node.Rect.X + 7, node.Rect.Y + node.Rect.H / 2), 5,
+                    style.GetColor("background-color") ?? Color.White);
+            }
+            using var label = gui.Node(name, RulerHeight - LabelBandHeight).Absolute(14, 0).AlignContentY(0.5f)
+                .HitTestVisible(false).Enter();
+            gui.SetClipped(true);
+            gui.DrawText(marker.Name, color: style.GetColor("color")).HitTestVisible(false);
         }
+    }
+
+    // The name gets the room up to the next marker, and yields to a region drawn in the same band.
+    float MarkerLabelWidth(Gui gui, TimelineDocument document, TimelineMarker marker, TimelineTime time)
+    {
+        var width = gui.MeasureTextWidth(marker.Name) + 2;
+        var next = document.Markers.Where(other => other.Time > time && other.Id != marker.Id)
+            .Select(static other => (TimelineTime?)other.Time).Min();
+        if (next is { } following)
+        {
+            var room = (float)((following - time).TotalSeconds * _frameScale) - 16;
+            if (room < Math.Min(24, width)) { return 0; }
+            width = Math.Min(width, room);
+        }
+
+        var span = new TimelineRange(time, TimelineTime.FromSeconds((width + 14) / _frameScale));
+        return document.Regions.Any(region => region.Range.Overlaps(span)) ? 0 : width;
     }
 
     void AttachMarkerInput(Gui gui, LayoutNode canvas, LayoutNode node, TimelineMarker marker)

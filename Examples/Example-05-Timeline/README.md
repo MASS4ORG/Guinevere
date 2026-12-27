@@ -1,25 +1,50 @@
 # Example 05: Timeline
 
-This sample shows a scene preview above a timeline, curve editor and dope sheet. Drag the horizontal divider to resize the preview. Use the header dropdown to switch between Graphite, Paper and High contrast. Typed timeline channels resolve each clip's binding and payload keys, then blend overlapping source curves before applying values to the scene. A monotonic clock owns transport time.
+A small animation editor. From top to bottom it shows the scene preview, the timeline, the curve editor and the dope sheet. Drag any divider to resize the panes. The scrollbar at the bottom moves all views through time together.
 
-## Controls
+Typed timeline channels resolve each clip's binding and payload keys, blend overlapping source curves and apply the values to the scene. A monotonic clock owns transport time.
 
-- Click a clip to select it.
-- Drag clips across tracks to change their destination. Multi-track selections keep their relative rows.
-- Use **Copy**, **Paste**, and **Split**, or Control+C/X/V/D/B for copy, cut, paste, duplicate, and split. Paste starts at the playhead and restores the copied tracks.
-- Switch **Move tool** to **Slip tool** to drag source time while keeping clip placement fixed.
-- Choose **24 fps**, **30 fps**, **60 fps** or **29.97 fps** for exact frame placement. Select **Free time** for placement between frames. **Grid** controls the display of frame lines independently.
-- Use **Duplicate** and **Delete** to edit the selected clip. The Scale and Scale accent tracks blend to the same scene property. Select Scale accent and drag its top fade handles horizontally. Drag the middle weight handle vertically to change how strongly the accent contributes.
-- Use **Fit project** to fit clips, markers, regions and keys in the shared view. Press F to fit the focused editor's content or Shift+F to fit its selection. The scrollbar under the dope sheet moves clips, curves, and keys together. Use the vertical scrollbar to move through tracks and the wheel over the dope sheet to move through key lanes.
-- Drag empty timeline or key-lane space to select a box of items. Control and Shift extend the selection. **Group** and **Ungroup** control persistent clip membership.
-- Use the Transform track expander to collapse and expand its child tracks. Pointer shapes and hover, selection and drag colors show available edits. **Stripes** and **Borders** independently toggle row decoration.
-- Switch **Seconds** to **Timecode** to display SMPTE ruler labels.
-- Click the timeline ruler to scrub the scene.
-- Drag scalar or Position.X/Y/Z keys in the curve editor to edit their values and times. Curves and tangent lines follow the drag before release. The dope sheet shares key selection and time zoom; use its wheel to scroll lanes and Control+wheel to zoom.
-- Use the mouse wheel to zoom around the pointer and middle-drag to pan in a timeline view.
-- Use **Play/Pause** or press Space while the timeline has focus. Choose **0.5×**, **1×**, **1.5×** or **2×** to change speed at the current playhead. Press S to stop, and use the left/right arrows to step by one frame.
-- Scrub by dragging the timeline ruler. The scene updates from the host transport clock once per frame.
-- Use **Marker** to place a named event marker at the playhead. The markers appear as colored diamonds in the ruler.
-- **Undo** and **Redo** traverse clip and key edits in the order they occurred.
+## Toolbar
 
-The preview displays object position, scale, rotation, and activation from the evaluated scene state. The example uses original in-code scene values and does not load external assets.
+Hover a button to see its name.
+
+- **Transport:** stop and go to start, previous frame, play or pause, next frame, go to end, loop and playback speed. Loop is on at start. Without loop, playback stops at the end and the next play starts over.
+- **Editing:** undo, redo, split at the playhead, duplicate, delete selected clips and keys, add marker, group, ungroup and the move or slip tool.
+- **View:** time mode, time format, frame grid, row stripes, borders, fit project and fit selected clips.
+
+The header dropdown switches between the Graphite, Paper, High contrast and Studio themes. The status bar shows hints and rejected edits on the left and the selection on the right.
+
+## Frame rate
+
+Choosing 24, 30, 60 or 29.97 fps moves every clip, marker, region and key onto that frame grid. One undo restores both the old timing and the old mode. With a fixed rate, the displayed and evaluated time is always a whole frame.
+
+**Free time** places items between frames and moves nothing when selected.
+
+## Markers
+
+The diamonds in the ruler are named event markers, such as the moment a take starts. Drag one to move it. **Add marker** places a new one at the playhead.
+
+## Editing
+
+- Click a clip to select it. Drag it along its track or to another track.
+- Drag a clip edge to trim it. With the slip tool, drag the clip to move its source time instead.
+- Drag empty space to select several items. Control and Shift extend the selection.
+- Select **Scale accent** and drag its top handles to change its fades. Drag the middle handle up or down to change how strongly it contributes.
+- Drag keys in the curve editor to change their time and value. Click a channel name to hide it, or Alt-click to show only that channel.
+- The wheel zooms time and middle-drag pans.
+
+## Keyboard
+
+These work in the view that has focus.
+
+| Keys | Action |
+| --- | --- |
+| Space | Play or pause |
+| S | Stop |
+| Left, Right | Previous or next frame |
+| F, Shift+F | Fit all or fit the selection |
+| Control+C, X, V | Copy, cut, paste at the playhead |
+| Control+D, B | Duplicate, split |
+| Control+A | Select all |
+| Control+Z, Y | Undo, redo |
+| Delete | Delete the selection |

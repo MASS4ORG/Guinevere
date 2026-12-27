@@ -6,8 +6,9 @@ namespace Example05;
 /// <summary>Loads the example palettes and keeps one selected sheet on each GUI instance.</summary>
 static class DemoThemes
 {
-    internal static IReadOnlyList<Content> Names { get; } = ["Graphite", "Paper", "High contrast"];
-    static readonly StyleSheet[] Sheets = [Load("graphite"), Load("paper"), Load("contrast")];
+    internal static IReadOnlyList<Content> Names { get; } = ["Graphite", "Paper", "High contrast", "Studio"];
+    static readonly StyleSheet[] Sheets =
+        [Load("graphite"), Load("paper"), Load("contrast"), Load("studio")];
 
     internal static void Apply(Gui gui, int selectedIndex)
     {
@@ -26,11 +27,14 @@ static class DemoThemes
         gui.StyleSheets.Add(sheet);
     }
 
-    static StyleSheet Load(string name)
+    // A theme is a set of color variables; the shared rules style every part with them.
+    static StyleSheet Load(string name) => StyleSheet.Parse(Read(name) + "\n" + Read("parts"));
+
+    static string Read(string name)
     {
         using var stream = typeof(DemoThemes).Assembly.GetManifestResourceStream($"Example05.Styles.{name}.pss")
-            ?? throw new InvalidOperationException($"The timeline theme '{name}' is missing.");
+            ?? throw new InvalidOperationException($"The timeline style sheet '{name}' is missing.");
         using var reader = new StreamReader(stream);
-        return StyleSheet.Parse(reader.ReadToEnd());
+        return reader.ReadToEnd();
     }
 }

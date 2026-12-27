@@ -23,6 +23,9 @@ public enum TimelineTimeFormat
 /// <summary>Provides timeline canvas display behavior.</summary>
 public sealed partial class TimelineCanvas
 {
+    // Room past the last clip or key so its edge stays grabbable.
+    const float FitMargin = 16;
+
     /// <summary>Gets or sets the ruler label format.</summary>
     public TimelineTimeFormat TimeFormat { get; set; }
     /// <summary>Gets or sets the sample rate for sample labels.</summary>
@@ -36,7 +39,7 @@ public sealed partial class TimelineCanvas
             var start = range.Start.TotalSeconds;
             var end = range.End.TotalSeconds;
             if (range.Duration == TimelineTime.Zero) { end += 1; }
-            Viewport.Fit(start, end, _size.X - HeaderWidth);
+            Viewport.Fit(start, end, TimeWidth - FitMargin);
         }
     }
 
@@ -65,62 +68,42 @@ public sealed partial class TimelineCanvas
         if (clips.Length > 0)
         {
             Viewport.Fit(clips.Min(static clip => clip.Start.TotalSeconds),
-                clips.Max(static clip => clip.Range.End.TotalSeconds), _size.X - HeaderWidth);
+                clips.Max(static clip => clip.Range.End.TotalSeconds), TimeWidth - FitMargin);
         }
     }
 
-    double RulerStep()
-    {
-        var seconds = RulerLabelWidth() / _frameScale;
-        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(seconds)));
-        return magnitude * (seconds / magnitude <= 1 ? 1 : seconds / magnitude <= 2 ? 2 :
-            seconds / magnitude <= 5 ? 5 : 10);
-    }
+    double RulerLabelWidth() => RulerLabelWidth(TimeFormat,
+        _frameStart, _frameStart + Math.Max(0, _frameWidth - HeaderWidth) / _frameScale, FrameRate, SampleRate);
 
-    double RulerLabelWidth()
+    /// <summary>Gets the room one ruler label of a format needs between two times.</summary>
+    internal static double RulerLabelWidth(TimelineTimeFormat format, double start, double end,
+        TimelineFrameRate frameRate, double sampleRate)
     {
-        if (TimeFormat is not (TimelineTimeFormat.Timecode or TimelineTimeFormat.DropFrameTimecode))
+        if (format is not (TimelineTimeFormat.Timecode or TimelineTimeFormat.DropFrameTimecode))
         {
             return 80;
         }
 
-        var end = _frameStart + Math.Max(0, _frameWidth - HeaderWidth) / _frameScale;
-        var digits = Math.Max(FormatTime(_frameStart).Length, FormatTime(end).Length);
+        var digits = Math.Max(FormatTime(start, format, frameRate, sampleRate).Length,
+            FormatTime(end, format, frameRate, sampleRate).Length);
         return Math.Max(120, digits * 8 + 10);
     }
 
-    string FormatTime(double time) => TimeFormat switch
-    {
-        TimelineTimeFormat.Frames when FrameRate.Denominator > 0 =>
-            Math.Round(time * FrameRate.Numerator / FrameRate.Denominator).ToString(CultureInfo.InvariantCulture) + "f",
-        TimelineTimeFormat.Samples => Math.Round(time * SampleRate).ToString(CultureInfo.InvariantCulture) + "smp",
-        TimelineTimeFormat.Timecode => TimelineTimecode.Format(TimelineTime.FromSeconds(time), FrameRate),
-        TimelineTimeFormat.DropFrameTimecode => TimelineTimecode.Format(
-            TimelineTime.FromSeconds(time), FrameRate, true),
-        TimelineTimeFormat.Seconds => time.ToString("0.###", CultureInfo.InvariantCulture) + "s",
-        _ => time.ToString("0.###", CultureInfo.InvariantCulture) + "s"
-    };
+    string FormatTime(double time) => FormatTime(time, TimeFormat, FrameRate, SampleRate);
 
-    void DrawRulerLabels(Gui gui)
-    {
-        var step = RulerStep();
-        var first = Math.Ceiling(_frameStart / step) * step;
-        var count = (int)Math.Clamp(Math.Ceiling(Math.Max(0, _frameWidth - HeaderWidth) / (step * _frameScale)) + 1,
-            0, 10000);
-        for (var i = 0; i < count; i++)
+    /// <summary>Formats a time in seconds as the ruler shows it.</summary>
+    internal static string FormatTime(double time, TimelineTimeFormat format, TimelineFrameRate frameRate,
+        double sampleRate) => format switch
         {
-            var time = first + i * step;
-            var x = HeaderWidth + (time - _frameStart) * _frameScale;
-            if (x > _frameWidth)
-            {
-                break;
-            }
-
-            using var label = gui.Node((float)RulerLabelWidth(), RulerHeight).Absolute((float)x, 0)
-                .HitTestVisible(false).Enter();
-            gui.DrawText(FormatTime(time)).HitTestVisible(false);
-        }
-    }
+            TimelineTimeFormat.Frames when frameRate.Denominator > 0 =>
+                Math.Round(time * frameRate.Numerator / frameRate.Denominator)
+                .ToString(CultureInfo.InvariantCulture) + "f",
+            TimelineTimeFormat.Samples => Math.Round(time * sampleRate).ToString(CultureInfo.InvariantCulture) + "smp",
+            TimelineTimeFormat.Timecode => TimelineTimecode.Format(TimelineTime.FromSeconds(time), frameRate),
+            TimelineTimeFormat.DropFrameTimecode => TimelineTimecode.Format(
+                TimelineTime.FromSeconds(time), frameRate, true),
+            _ => time.ToString("0.###", CultureInfo.InvariantCulture) + "s"
+        };
 
     void PublishAccessibility(Gui gui, LayoutNode canvas)
     {
@@ -134,7 +117,7 @@ public sealed partial class TimelineCanvas
         foreach (var (clip, row) in _clips)
         {
             var left = Math.Max(HeaderWidth, HeaderWidth + (clip.Start.TotalSeconds - _frameStart) * _frameScale);
-            var right = Math.Min(_size.X, HeaderWidth + (clip.Range.End.TotalSeconds - _frameStart) * _frameScale);
+            var right = Math.Min(TimeRight, HeaderWidth + (clip.Range.End.TotalSeconds - _frameStart) * _frameScale);
             var rowTop = RulerHeight + row * TrackHeight - _frameOffset + 1;
             var top = Math.Max(RulerHeight, rowTop);
             var bottom = Math.Min(RulerHeight + BodyHeight, rowTop + TrackHeight - 2);

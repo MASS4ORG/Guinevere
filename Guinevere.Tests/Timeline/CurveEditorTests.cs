@@ -107,7 +107,7 @@ public sealed class CurveEditorTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(260, 16));
+        harness.Click(Draw, new Vector2(300, 16));
         Assert.Contains(new TimelineKeyId(id, TimelineTime.FromSeconds(1)), selection);
     }
 }

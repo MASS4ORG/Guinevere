@@ -45,12 +45,12 @@ public sealed class AccessibilityTests
         var item = sink.Elements.Last(static element => element.Name == "Clip");
         Assert.Equal("Playhead " + time, parent.Description);
         Assert.Equal(350 * density, parent.Bounds.W, 4);
-        Assert.Equal(160 * density, item.Bounds.X, 4);
-        Assert.Equal(29 * density, item.Bounds.Y, 4);
-        Assert.Equal(190 * density, item.Bounds.W, 4);
+        Assert.Equal(200 * density, item.Bounds.X, 4);
+        Assert.Equal(41 * density, item.Bounds.Y, 4);
+        Assert.Equal(150 * density, item.Bounds.W, 4);
         Assert.Equal(30 * density, item.Bounds.H, 4);
         Assert.Equal(ControlVisualState.Selected, item.State);
-        harness.Click(Draw, new Vector2(260, 10) * density);
+        harness.Click(Draw, new Vector2(300, 10) * density);
         Assert.Contains("Playhead " + time, sink.Announcements);
     }
 

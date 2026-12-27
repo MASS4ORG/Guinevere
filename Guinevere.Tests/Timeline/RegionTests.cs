@@ -93,12 +93,12 @@ public sealed class RegionTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(260, 7));
+        harness.Input.MoveTo(new Vector2(300, 31));
         harness.Input.PressButton();
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(310, 7));
+        harness.Input.MoveTo(new Vector2(350, 31));
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(360, 7));
+        harness.Input.MoveTo(new Vector2(400, 31));
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
@@ -130,7 +130,7 @@ public sealed class RegionTests
         void Draw(Gui gui) => canvas.Draw(gui, history.Document, id: "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(300, 22));
+        harness.Click(Draw, new Vector2(340, 30));
         harness.Input.PressKey(KeyboardKey.Right);
         harness.Frame(Draw);
         harness.Input.ReleaseKey(KeyboardKey.Right);

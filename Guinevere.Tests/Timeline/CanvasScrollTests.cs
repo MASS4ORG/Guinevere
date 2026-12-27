@@ -21,17 +21,17 @@ public sealed class CanvasScrollTests
         harness.Input.MoveTo(new(80, 120));
         harness.Input.Scroll(-100);
         harness.Frame(Draw);
-        Assert.Equal(224, canvas.Viewport.VerticalOffset, 8);
-        Assert.Equal(5, canvas.VisibleClipCount);
+        Assert.Equal(268, canvas.Viewport.VerticalOffset, 8);
+        Assert.Equal(4, canvas.VisibleClipCount);
 
-        Drag(harness, Draw, new(400, 120), new(400, 80), MouseButton.Middle);
-        Assert.Equal(224, canvas.Viewport.VerticalOffset, 8);
+        Drag(harness, Draw, new(440, 120), new(440, 92), MouseButton.Middle);
+        Assert.Equal(268, canvas.Viewport.VerticalOffset, 8);
 
         canvas.Viewport.VerticalOffset = 0;
         harness.Frame(Draw);
-        Drag(harness, Draw, new(796, 40), new(796, 195), MouseButton.Left);
-        Assert.Equal(224, canvas.Viewport.VerticalOffset, 8);
-        Assert.Equal(5, canvas.VisibleClipCount);
+        Drag(harness, Draw, new(796, 52), new(796, 195), MouseButton.Left);
+        Assert.Equal(268, canvas.Viewport.VerticalOffset, 8);
+        Assert.Equal(4, canvas.VisibleClipCount);
     }
 
     /// <summary>Collapsing tracks shrinks the vertical range and leaves the group in view.</summary>
@@ -67,10 +67,10 @@ public sealed class CanvasScrollTests
         void Draw(Gui gui) => canvas.Draw(gui, document, "timeline");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new(300, 20));
+        harness.Click(Draw, new(340, 20));
         Assert.NotEmpty(scrubs);
         Assert.Empty(canvas.Selection);
-        harness.Click(Draw, new(300, 34));
+        harness.Click(Draw, new(340, 46));
         Assert.Contains(document.Tracks[0].Clips[0].Id, canvas.Selection);
     }
 
@@ -86,7 +86,7 @@ public sealed class CanvasScrollTests
         harness.Frame(Draw);
         using var image = harness.Snapshot();
         using var pixels = SKBitmap.FromImage(image);
-        Assert.Equal(new SKColor(255, 204, 102), pixels.GetPixel(280, 47));
+        Assert.Equal(new SKColor(255, 204, 102), pixels.GetPixel(320, 59));
     }
 
     /// <summary>A shared horizontal scrollbar pans the time viewport and can reach later key-only content.</summary>
@@ -105,8 +105,8 @@ public sealed class CanvasScrollTests
         }
         harness.Frame(Draw);
         harness.Frame(Draw);
-        Drag(harness, Draw, new(175, 192), new(795, 192), MouseButton.Left);
-        Assert.Equal(13.6, canvas.Viewport.Start, 7);
+        Drag(harness, Draw, new(215, 192), new(795, 192), MouseButton.Left);
+        Assert.Equal(14.08, canvas.Viewport.Start, 7);
     }
 
     static TimelineDocument ManyTracks() => new()

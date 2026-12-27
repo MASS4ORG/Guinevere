@@ -69,10 +69,10 @@ public sealed class ReviewRegressionTests
         harness.Frame(Draw);
         harness.Frame(Draw);
         var before = history.Channels[0].Curve.Evaluate(TimelineTime.FromSeconds(0.5));
-        harness.Input.MoveTo(new Vector2(220, 100));
+        harness.Input.MoveTo(new Vector2(260, 100));
         harness.Input.PressButton();
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(220, 80));
+        harness.Input.MoveTo(new Vector2(260, 80));
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);

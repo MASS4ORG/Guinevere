@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using JetBrains.Annotations;
 using MASS4.Timeline;
 
 namespace Guinevere.Timeline;
@@ -6,6 +7,9 @@ namespace Guinevere.Timeline;
 /// <summary>A scalar channel displayed by the curve editor.</summary>
 public sealed record TimelineCurveChannel(Guid Id, string Name, TimelineCurve<double> Curve)
 {
+    /// <summary>Gets the color of the curve and keys, or null to use the styled palette.</summary>
+    [PublicAPI]
+    public Color? Color { get; init; }
     /// <summary>Gets the value interpolation used when edits rebuild this channel.</summary>
     public ITimelineValueSemantics<double> Semantics { get; init; } = Curve.ValueSemantics;
 }
@@ -80,6 +84,38 @@ public sealed class TimelineCurveEditorHistory
         _previewKeys = new Dictionary<TimelineKeyId, TimelineKeyframe<double>>();
     }
 
+    internal void CommitPreview(object owner)
+    {
+        if (!ReferenceEquals(_previewOwner, owner)) { return; }
+        var preview = _preview;
+        ClearPreview(owner);
+        Execute(_ => preview);
+    }
+
+    /// <summary>
+    /// Moves every key onto its nearest frame in one undoable edit, keeping the nearest key where several collide.
+    /// Returns false when frame snapping is off or nothing needed to move.
+    /// </summary>
+    [PublicAPI]
+    public bool ConformToFrames(TimelineViewport viewport)
+    {
+        if (!viewport.SnapToFrames || viewport.FrameRate.Numerator <= 0) { return false; }
+        var before = Channels;
+        Execute(channels => [.. channels.Select(channel => Conform(channel, viewport))]);
+        return before != Channels;
+    }
+
+    static TimelineCurveChannel Conform(TimelineCurveChannel channel, TimelineViewport viewport)
+    {
+        var keys = channel.Curve.Keys;
+        if (keys.All(key => viewport.Place(key.Time) == key.Time)) { return channel; }
+        return Rebuild(channel, keys.GroupBy(key => viewport.Place(key.Time)).Select(static frame =>
+            frame.MinBy(key => key.Time > frame.Key ? key.Time - frame.Key : frame.Key - key.Time)! with
+            {
+                Time = frame.Key
+            }));
+    }
+
     internal TimelineKeyframe<double> PreviewKey(TimelineKeyId id, TimelineKeyframe<double> key) =>
         _previewKeys.TryGetValue(id, out var preview) ? preview : key;
 
@@ -112,8 +148,9 @@ public sealed class TimelineCurveEditorHistory
             Time = place(start + (item.Key.Time - origin))
         }))
             .ToArray();
-        Execute(channels => [.. channels.Select(c => Rebuild(c, c.Curve.Keys.Concat(
-            pasted.Where(p => p.Channel == c.Id).Select(p => p.Key))))]);
+        Execute(channels => [.. channels.Select(c => pasted.Any(p => p.Channel == c.Id)
+            ? Rebuild(c, c.Curve.Keys.Concat(pasted.Where(p => p.Channel == c.Id).Select(p => p.Key)))
+            : c)]);
         selection.Clear();
         foreach (var item in pasted)
         {
@@ -134,7 +171,8 @@ public sealed class TimelineCurveEditorHistory
         }
 
         var replacement = new List<TimelineKeyId>();
-        Execute(channels => [.. channels.Select(channel => Rebuild(channel, channel.Curve.Keys.Select(key =>
+        Execute(channels => [.. channels.Select(channel => !Touches(channel, selection) ? channel
+            : Rebuild(channel, channel.Curve.Keys.Select(key =>
         {
             if (!selection.Contains(new(channel.Id, key.Time)))
             {
@@ -160,21 +198,25 @@ public sealed class TimelineCurveEditorHistory
     /// <summary>Deletes selected keys, provided each affected channel retains a key.</summary>
     public void Delete(TimelineKeySelection selection)
     {
-        Execute(channels => [.. channels.Select(c => Rebuild(c,
-            c.Curve.Keys.Where(k => !selection.Contains(new(c.Id, k.Time)))))]);
+        Execute(channels => [.. channels.Select(c => Touches(c, selection)
+            ? Rebuild(c, c.Curve.Keys.Where(k => !selection.Contains(new(c.Id, k.Time))))
+            : c)]);
         selection.Clear();
     }
 
     /// <summary>Changes a single key in one transaction.</summary>
     public void ChangeKey(TimelineKeyId id, Func<TimelineKeyframe<double>, TimelineKeyframe<double>> change) =>
-        Execute(channels => [.. channels.Select(c => c.Id == id.ChannelId
+        Execute(channels => [.. channels.Select(c => c.Id == id.ChannelId && c.Curve.Keys.Any(k => k.Time == id.Time)
             ? Rebuild(c, c.Curve.Keys.Select(k => k.Time == id.Time ? change(k) : k)) : c)]);
 
     /// <summary>Sets the outgoing interpolation of the selected keys.</summary>
     public void SetInterpolation(TimelineKeySelection selection, TimelineInterpolation interpolation) =>
-        Execute(channels => [.. channels.Select(c => c.Curve.Keys.Any(k => selection.Contains(new(c.Id, k.Time)))
+        Execute(channels => [.. channels.Select(c => Touches(c, selection)
             ? Rebuild(c, c.Curve.Keys.Select(k => selection.Contains(new(c.Id, k.Time))
                 ? k with { Interpolation = interpolation } : k)) : c)]);
+
+    static bool Touches(TimelineCurveChannel channel, TimelineKeySelection selection) =>
+        channel.Curve.Keys.Any(key => selection.Contains(new(channel.Id, key.Time)));
 
     static TimelineCurveChannel Rebuild(TimelineCurveChannel channel, IEnumerable<TimelineKeyframe<double>> keys) =>
         channel with { Curve = new TimelineCurve<double>(keys, channel.Semantics) };

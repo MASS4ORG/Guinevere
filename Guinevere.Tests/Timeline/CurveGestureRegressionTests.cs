@@ -18,7 +18,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(360, 150), new(410, 100));
+        BeginDrag(harness, Draw, new(400, 150), new(450, 100));
         Assert.Equal(0, history.Channels[0].Curve.Evaluate(TimelineTime.FromSeconds(1)), 8);
         Assert.InRange(editor.PreviewChannels[0].Curve.Evaluate(TimelineTime.FromSeconds(1)), 0.39, 0.41);
         Assert.False(history.CanUndo);
@@ -44,7 +44,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => sheet.Draw(gui, "sheet");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(360, 16), new(410, 16));
+        BeginDrag(harness, Draw, new(400, 16), new(450, 16));
         Assert.Equal(1, history.Channels[0].Curve.Evaluate(TimelineTime.FromSeconds(1)), 8);
         Assert.Equal(0.8, curves.PreviewChannels[0].Curve.Evaluate(TimelineTime.FromSeconds(1)), 8);
         Assert.False(history.CanUndo);
@@ -63,7 +63,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "sheet");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(260, 16), new(310, 16));
+        BeginDrag(harness, Draw, new(300, 16), new(350, 16));
         Assert.True(editor.IsEditing);
         harness.Input.PressKey(KeyboardKey.Escape);
         harness.Frame(Draw);
@@ -86,7 +86,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(200, 150), new(200, 130));
+        BeginDrag(harness, Draw, new(240, 150), new(240, 130));
         Assert.Equal(0, history.Channels[0].Curve.Keys[0].OutTangent, 8);
         Assert.InRange(editor.PreviewChannels[0].Curve.Keys[0].OutTangent, 0.99, 1.01);
         Assert.False(history.CanUndo);
@@ -109,7 +109,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(260, 16), new(267, 16));
+        BeginDrag(harness, Draw, new(300, 16), new(307, 16));
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         Assert.Equal(editor.Viewport.FrameRate.AtFrame(32), history.Channels[0].Curve.Keys[0].Time);
@@ -130,7 +130,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(196, 16), new(253, 16));
+        BeginDrag(harness, Draw, new(236, 16), new(293, 16));
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         var keys = history.Channels[0].Curve.Keys;
@@ -151,13 +151,13 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(240, 5), new(380, 28));
+        BeginDrag(harness, Draw, new(280, 5), new(420, 28));
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         Assert.Equal(2, editor.Selection.Count);
-        harness.Click(Draw, new(260, 16));
+        harness.Click(Draw, new(300, 16));
         harness.Input.PressKey(KeyboardKey.LeftShift);
-        harness.Click(Draw, new(460, 16));
+        harness.Click(Draw, new(500, 16));
         harness.Input.ReleaseKey(KeyboardKey.LeftShift);
         Assert.Equal(3, editor.Selection.Count);
     }
@@ -175,7 +175,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(360, 16), new(60, 16));
+        BeginDrag(harness, Draw, new(400, 16), new(60, 16));
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         Assert.Equal(TimelineTime.Zero, history.Channels[0].Curve.Keys[0].Time);
@@ -193,7 +193,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "curve");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        BeginDrag(harness, Draw, new(260, 16), new(267, 16));
+        BeginDrag(harness, Draw, new(300, 16), new(307, 16));
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
         Assert.Equal(TimelineTime.FromSeconds(1.07), history.Channels[0].Curve.Keys[0].Time);
@@ -211,7 +211,7 @@ public sealed class CurveGestureRegressionTests
         void Draw(Gui gui) => editor.Draw(gui, "sheet");
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new(400, 40));
+        harness.Input.MoveTo(new(440, 40));
         harness.Input.Scroll(-2);
         harness.Frame(Draw);
         Assert.Equal(64, editor.VerticalOffset, 8);

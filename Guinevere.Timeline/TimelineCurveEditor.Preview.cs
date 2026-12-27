@@ -13,30 +13,29 @@ public sealed partial class TimelineCurveEditor
     Vector2 _marqueeEnd;
     TimelineKeyId[] _marqueeSelection = [];
 
-    TimelineKeyframe<double> PreviewKey(TimelineKeyId id, TimelineKeyframe<double> key)
-    {
-        return History.PreviewKey(id, key);
-    }
-
     void UpdatePreview(TimelineTime delta, double value)
     {
         try
         {
             var previewKeys = new Dictionary<TimelineKeyId, TimelineKeyframe<double>>();
-            var next = History.Channels.Select(channel => channel with
+            var next = History.Channels.Select(channel =>
             {
-                Curve = new TimelineCurve<double>(channel.Curve.Keys.Select(key =>
+                var touched = false;
+                var keys = channel.Curve.Keys.Select(key =>
                 {
                     var identity = new TimelineKeyId(channel.Id, key.Time);
                     if (!Selection.Contains(identity)) { return key; }
-                    var preview = key with { Time = Viewport.Place(key.Time + delta), Value = key.Value + value };
+                    touched = true;
+                    // A pure value move leaves off-frame keys where they are.
+                    var time = delta == TimelineTime.Zero ? key.Time : Viewport.Place(key.Time + delta);
+                    var preview = key with { Time = time, Value = key.Value + value };
                     previewKeys.Add(identity, preview);
                     return preview;
-                }), channel.Semantics)
+                }).ToArray();
+                return touched ? channel with { Curve = new TimelineCurve<double>(keys, channel.Semantics) } : channel;
             }).ToImmutableArray();
-            _dragDelta = delta;
-            _dragTime = delta.TotalSeconds;
             _dragValue = value;
+            _dragMoved = Math.Abs(value) > 1e-9 || previewKeys.Any(static item => item.Key.Time != item.Value.Time);
             History.SetPreview(this, next, previewKeys);
         }
         catch (ArgumentException)
@@ -62,8 +61,7 @@ public sealed partial class TimelineCurveEditor
 
     void SelectRange(TimelineKeyId from, TimelineKeyId to, bool additive)
     {
-        var keys = History.Channels.SelectMany(channel => channel.Curve.Keys.Select(key =>
-            new TimelineKeyId(channel.Id, key.Time))).ToArray();
+        var keys = ShownKeys().Select(static item => item.Id).ToArray();
         var first = Array.IndexOf(keys, from);
         var last = Array.IndexOf(keys, to);
         if (!additive) { Selection.Clear(); }
@@ -88,14 +86,9 @@ public sealed partial class TimelineCurveEditor
             gui.Focus.RequestFocus(canvas.Id, FocusReason.Mouse);
             e.StopPropagation();
         });
-        canvas.On<DragMoveEvent>(e =>
-        {
-            if (_marqueeOrigin is null || e.Button != MouseButton.Left) { return; }
-            UpdateMarquee(canvas, e.Position);
-            gui.RequestCursor(PointerCursor.Crosshair);
-            gui.RequestFrame();
-            e.StopPropagation();
-        });
+        // Without a drag start listener the pointer is never captured and no move events arrive.
+        canvas.On<DragStartEvent>(Extend);
+        canvas.On<DragMoveEvent>(Extend);
         canvas.On<PointerUpEvent>(e =>
         {
             if (_marqueeOrigin is null || e.Button != MouseButton.Left) { return; }
@@ -103,6 +96,14 @@ public sealed partial class TimelineCurveEditor
             _marqueeOrigin = null;
             e.StopPropagation();
         });
+
+        void Extend(DragEvent e)
+        {
+            if (_marqueeOrigin is null || e.Button != MouseButton.Left) { return; }
+            UpdateMarquee(canvas, e.Position);
+            gui.RequestFrame();
+            e.StopPropagation();
+        }
     }
 
     void UpdateMarquee(LayoutNode canvas, Vector2 position)
@@ -116,7 +117,7 @@ public sealed partial class TimelineCurveEditor
         foreach (var (channel, row, key, _) in _visible)
         {
             var x = HeaderWidth + Viewport.ToPixel(key.Time.TotalSeconds);
-            var y = KeyY(row, key.Value);
+            var y = DopeSheet ? LaneY(row) + RowHeight / 2 : KeyY(key.Value);
             if (x + 5 >= low.X && x - 5 <= high.X && y + 5 >= low.Y && y - 5 <= high.Y)
             {
                 Selection.Add(new(channel.Id, key.Time));
@@ -134,23 +135,5 @@ public sealed partial class TimelineCurveEditor
         gui.DrawRectFilled(rect, style.GetColor("background-color") ?? Color.Transparent);
         gui.DrawRectBorder(rect, style.GetColor("border-color") ?? Color.Transparent,
             style.GetLength("border-width") ?? 1);
-    }
-
-    void DrawFrameGrid(Gui gui, LayoutNode canvas)
-    {
-        if (!Viewport.ShowFrameGrid || Viewport.FrameRate.Numerator <= 0 || Viewport.FrameRate.Denominator <= 0)
-        {
-            return;
-        }
-        var rate = (double)Viewport.FrameRate.Numerator / Viewport.FrameRate.Denominator;
-        var step = Math.Max(1, Math.Ceiling(6 * rate / Viewport.PixelsPerSecond));
-        var frame = Math.Ceiling(Viewport.Start * rate / step) * step;
-        var end = Viewport.ToTime(Math.Max(0, _size.X - HeaderWidth));
-        var color = gui.ResolvePart("timeline-grid").GetColor("stroke") ?? Color.Transparent;
-        for (var count = 0; count < 2048 && frame / rate <= end; count++, frame += step)
-        {
-            var x = (float)(HeaderWidth + Viewport.ToPixel(frame / rate)) + canvas.Rect.X;
-            gui.DrawLine(new(x, canvas.Rect.Y), new(x, canvas.Rect.Y + _size.Y), color, 0.5f);
-        }
     }
 }

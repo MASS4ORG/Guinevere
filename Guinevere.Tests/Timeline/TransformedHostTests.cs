@@ -26,22 +26,22 @@ public sealed class TransformedHostTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        var anchor = new Vector2(260, 10);
-        var timeAtAnchor = canvas.Viewport.ToTime(anchor.X - 160);
+        var anchor = new Vector2(300, 10);
+        var timeAtAnchor = canvas.Viewport.ToTime(anchor.X - 200);
         harness.Input.MoveTo(anchor * density);
         harness.Input.Scroll(1);
         harness.Frame(Draw);
-        Assert.Equal(timeAtAnchor, canvas.Viewport.ToTime(anchor.X - 160), 7);
+        Assert.Equal(timeAtAnchor, canvas.Viewport.ToTime(anchor.X - 200), 7);
         Assert.Equal(115, canvas.Viewport.PixelsPerSecond, 6);
 
         var start = canvas.Viewport.Start;
-        harness.Input.MoveTo(new Vector2(300, 100) * density);
+        harness.Input.MoveTo(new Vector2(340, 112) * density);
         harness.Input.PressButton(MouseButton.Middle);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(330, 100) * density);
+        harness.Input.MoveTo(new Vector2(370, 112) * density);
         harness.Frame(Draw);
         Assert.Equal(start - 30 / canvas.Viewport.PixelsPerSecond, canvas.Viewport.Start, 6);
-        harness.Input.MoveTo(new Vector2(700, 350) * density);
+        harness.Input.MoveTo(new Vector2(740, 350) * density);
         harness.Frame(Draw);
         Assert.Equal(start - 400 / canvas.Viewport.PixelsPerSecond, canvas.Viewport.Start, 6);
         harness.Input.ReleaseButton(MouseButton.Middle);
@@ -73,9 +73,9 @@ public sealed class TransformedHostTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Click(Draw, new Vector2(20, 44) * density);
+        harness.Click(Draw, new Vector2(20, 56) * density);
         Assert.Empty(canvas.Selection);
-        var start = new Vector2((float)(160 + clip.Start.TotalSeconds * 100 + 30), 44) * density;
+        var start = new Vector2((float)(200 + clip.Start.TotalSeconds * 100 + 30), 44) * density;
         harness.Input.PressKey(KeyboardKey.LeftAlt);
         harness.Input.MoveTo(start);
         harness.Input.PressButton();
@@ -108,13 +108,13 @@ public sealed class TransformedHostTests
 
         harness.Frame(Draw);
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(260, 10) * density);
+        harness.Input.MoveTo(new Vector2(300, 10) * density);
         harness.Input.PressButton();
         harness.Frame(Draw);
-        harness.Input.MoveTo(new Vector2(400, 10) * density);
+        harness.Input.MoveTo(new Vector2(440, 10) * density);
         harness.Frame(Draw);
         Assert.True(canvas.IsScrubbing);
-        harness.Input.MoveTo(new Vector2(450, 10) * density);
+        harness.Input.MoveTo(new Vector2(490, 10) * density);
         harness.Frame(Draw);
         harness.Input.ReleaseButton();
         harness.Frame(Draw);
