@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-30
+
 - Changed (breaking): text stays inside its container and ends in "…" when shortened
 - Changed (breaking): the default `TextWrapMode` is `WordThenCharacter`
 - Fixed: Autoformers labels no longer cover their fields
@@ -347,7 +349,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - First Commit
 
-[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v7.10.0...HEAD
+[Unreleased]: https://github.com/MASS4ORG/Guinevere/compare/v8.0.0...HEAD
+[8.0.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.10.0...v8.0.0
 [7.10.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.8.0...v7.9.0
 [7.8.0]: https://github.com/MASS4ORG/Guinevere/compare/v7.7.0...v7.8.0
