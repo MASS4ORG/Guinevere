@@ -43,6 +43,42 @@ public class TextLayoutOptionsTests
         Assert.Equal("abc..", lines[0].Text);
     }
 
+    /// <summary>Every unwrapped line that does not fit ends in the marker; one that fits exactly stays whole.</summary>
+    [Theory]
+    [InlineData("abcdefgh", 5f, "abcd…")]
+    [InlineData("abcde", 5f, "abcde")]
+    [InlineData("abcdefgh\nabc\nabcdef", 5f, "abcd…|abc|abcd…")]
+    [InlineData("a🙂🙂🙂", 5f, "a🙂…")]
+    [InlineData("abc", 1f, "…")]
+    [InlineData("abc", 0.5f, "")]
+    public void UnwrappedLinesAreShortenedToTheWidth(string text, float width, string expected)
+    {
+        var options = new TextLayoutOptions { WrapMode = TextWrapMode.None };
+
+        Assert.Equal(expected, string.Join('|', WrappedTextLayout.Wrap(text, width, Measure, options)
+            .Select(static line => line.Text)));
+        Assert.Equal(text.Split('\n'), WrappedTextLayout.Wrap(text, width, Measure, options with { Overflow = true })
+            .Select(static line => line.Text));
+    }
+
+    [Fact]
+    public void WrappingSplitsAWordWiderThanTheWidthByDefault()
+    {
+        Assert.Equal(["ab", "cdef", "gh"], WrappedTextLayout.Wrap("ab cdefgh", 4f, Measure, new TextLayoutOptions())
+            .Select(static line => line.Text));
+        Assert.Equal(["ab", "cdefgh"], WrappedTextLayout.Wrap("ab cdefgh", 4f, Measure)
+            .Select(static line => line.Text));
+    }
+
+    [Fact]
+    public void OverflowTakesPartInCacheIdentity()
+    {
+        var options = new TextLayoutOptions();
+
+        Assert.NotEqual(options, options with { Overflow = true });
+        Assert.NotEqual(options.GetHashCode(), (options with { Overflow = true }).GetHashCode());
+    }
+
     [Fact]
     public void CharacterWrapKeepsEmojiSurrogatePairsTogether()
     {
@@ -219,7 +255,8 @@ public class TextLayoutOptionsTests
             ["text-wrap"] = "word-then-character",
             ["line-height"] = "1.5",
             ["max-lines"] = "2",
-            ["text-ellipsis"] = "'..'"
+            ["text-ellipsis"] = "'..'",
+            ["text-overflow"] = "visible"
         });
 
         StyleLayout.Apply(node, style);
@@ -229,5 +266,26 @@ public class TextLayoutOptionsTests
         Assert.Equal(1.5f, options.LineHeight);
         Assert.Equal(2, options.MaxLines);
         Assert.Equal("..", options.Ellipsis);
+        Assert.True(options.Overflow);
+    }
+
+    /// <summary>A right-to-left line ends at its left edge, so its marker sits there.</summary>
+    [Fact]
+    public void ShortenedRightToLeftTextHasItsMarkerAtTheLeft()
+    {
+        using var harness = new FrameHarness();
+        harness.Frame(static gui =>
+        {
+            var layout = gui.LayoutPlainText("שלום עולם זה טקסט ארוך", 80f, 14f, options: new TextLayoutOptions
+            {
+                WrapMode = TextWrapMode.None
+            });
+
+            var marker = Assert.Single(layout.Runs, static run => run.IsMarker);
+            Assert.Equal(0f, marker.X);
+            Assert.All(layout.Runs.Where(static run => !run.IsMarker),
+                run => Assert.True(run.X >= marker.Width - 0.01f));
+            Assert.InRange(layout.Width, 1f, 80f);
+        });
     }
 }

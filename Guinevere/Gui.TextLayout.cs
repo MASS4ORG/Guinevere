@@ -15,6 +15,9 @@ public partial class Gui
     readonly TextLayoutCache _textLayouts = new();
     readonly Dictionary<Color, SKPaint> _flatTextPaints = [];
 
+    /// <summary>The last options a text was shortened with and the result, so most texts build no new record.</summary>
+    (TextLayoutOptions? Source, int Lines, TextLayoutOptions Result) _shortened;
+
     /// <summary>Number of text layouts built rather than reused from the cache.</summary>
     internal int TextLayoutBuilds => _textLayouts.Builds;
 
@@ -140,7 +143,8 @@ public partial class Gui
 
     /// <summary>
     /// Creates the node for a text block and returns the layout to draw. A fixed or zero wrap width sizes the node to
-    /// the text; <see cref="TextLayoutOptions.FillWidth"/> lets layout measure height from the node's final width.
+    /// the text, which is shortened when layout leaves the node less room; <see cref="TextLayoutOptions.FillWidth"/>
+    /// lets layout measure height from the node's final width.
     /// </summary>
     internal (LayoutNode Node, TextLayout Layout) TextBlock(TextLayoutContent content, Font? font, float size,
         float wrapWidth, TextLayoutOptions options, TextAlignment alignment)
@@ -150,10 +154,49 @@ public partial class Gui
         if (wrapWidth >= 0f)
         {
             var layout = LayoutText(request);
-            return (Node(layout.Width, layout.Height), layout);
+            var node = Node(layout.Width, layout.Height);
+            var room = TextRoom(node, layout, options);
+            return (node, room > 0f ? Shortened(request, layout, room) : layout);
         }
 
         return FillWidthBlock(request);
+    }
+
+    /// <summary>
+    /// In the build pass, lets layout give a text node less than its natural width; in the render pass, returns the
+    /// width the text must be shortened to, or zero while it fits. A single character, such as an icon, is never
+    /// shortened, because only the marker would be left.
+    /// </summary>
+    float TextRoom(LayoutNode node, TextLayout layout, TextLayoutOptions options)
+    {
+        if (Pass != Pass.Pass1Build)
+        {
+            return node.ShortenedTextWidth(layout.Width);
+        }
+
+        var text = layout.Text;
+        if (!options.Overflow && text.Length > 1
+            && System.Globalization.StringInfo.GetNextTextElementLength(text) < text.Length)
+        {
+            node.AllowShorterText(layout.Width, layout.LineSpan[0].Height);
+        }
+
+        return 0f;
+    }
+
+    /// <summary>Lays text out again in less width, on no more lines than before; a cut ends in the marker.</summary>
+    TextLayout Shortened(TextLayoutRequest request, TextLayout natural, float width)
+    {
+        var wraps = request.MaxWidth > 0f && request.Options.WrapMode != TextWrapMode.None;
+        var lines = wraps ? natural.LineSpan.Length : 0;
+        if (!request.Options.Equals(_shortened.Source) || _shortened.Lines != lines)
+        {
+            _shortened = (request.Options, lines, lines > 0
+                ? request.Options with { MaxLines = lines }
+                : request.Options with { WrapMode = TextWrapMode.None });
+        }
+
+        return LayoutText(request with { MaxWidth = width, Options = _shortened.Result });
     }
 
     /// <summary>The node of a text block that wraps to the width layout gives it, with the layout to draw.</summary>
@@ -184,7 +227,11 @@ public partial class Gui
         if (wrapWidth >= 0f)
         {
             var layout = LayoutText(request);
-            return (Node(layout.Width, layout.Height), layout);
+            var fitted = Node(layout.Width, layout.Height);
+            var room = TextRoom(fitted, layout, options);
+            return (fitted, room > 0f
+                ? Shortened(request.ToRequest(new TextLayoutContent(layout.Text)), layout, room)
+                : layout);
         }
 
         var node = Node();
@@ -206,13 +253,16 @@ public partial class Gui
         return layout;
     }
 
-    /// <summary>Top-left of a layout inside its node, placing the block by its alignment.</summary>
+    /// <summary>
+    /// Top-left of a layout inside its node, placing the block by its alignment. Text cut to less than its natural
+    /// width starts at the left, so shortened and whole texts in one column line up.
+    /// </summary>
     internal static Vector2 TextOrigin(LayoutNode node, TextLayout layout, TextAlignment alignment)
     {
         var inner = node.InnerRect;
         var factor = alignment switch
         {
-            TextAlignment.Center => 0.5f,
+            TextAlignment.Center => node.IsTextCut ? 0f : 0.5f,
             TextAlignment.End => 1f,
             _ => 0f
         };

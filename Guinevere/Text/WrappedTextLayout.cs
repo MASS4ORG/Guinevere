@@ -30,6 +30,9 @@ delegate float RangeMeasure(int start, int end, string suffix);
 /// </summary>
 public static class WrappedTextLayout
 {
+    /// <summary>Pixels a line may exceed a width by, so float rounding never shortens text that fits.</summary>
+    internal const float RoundingSlack = 0.05f;
+
     /// <summary>Height one wrapped line occupies for a given font size, matching the text renderer.</summary>
     /// <param name="fontSize">The font size the text is drawn at.</param>
     /// <returns>The line height in pixels.</returns>
@@ -50,9 +53,12 @@ public static class WrappedTextLayout
         return Wrap(text, maxWidth, line => font.MeasureText(line));
     }
 
-    /// <summary>Wraps text using the same width measurement as the renderer, including font fallback.</summary>
+    /// <summary>
+    /// Wraps text using the same width measurement as the renderer, including font fallback. A word wider than the
+    /// width stays whole on its own line.
+    /// </summary>
     public static IReadOnlyList<WrappedLine> Wrap(string text, float maxWidth, Func<string, float> measure)
-        => Wrap(text, maxWidth, measure, new TextLayoutOptions());
+        => Wrap(text, maxWidth, measure, new TextLayoutOptions { WrapMode = TextWrapMode.Word });
 
     /// <summary>Wraps and truncates text with a single set of rules for measuring and drawing.</summary>
     public static IReadOnlyList<WrappedLine> Wrap(string text, float maxWidth, Func<string, float> measure,
@@ -105,6 +111,10 @@ public static class WrappedTextLayout
         {
             lines = SplitWideLines(lines, text, measure, maxWidth);
         }
+        else if (mode == TextWrapMode.None && maxWidth > 0f && !options.Overflow)
+        {
+            ShortenWideLines(lines, options.Ellipsis, text, maxWidth, measure);
+        }
 
         return LimitLines(lines, text, maxWidth, measure, options);
     }
@@ -126,22 +136,54 @@ public static class WrappedTextLayout
         }
     }
 
+    /// <summary>Splits lines wider than the width by character; lines that all fit are returned as they are.</summary>
     static List<LineRange> SplitWideLines(List<LineRange> lines, string text, RangeMeasure measure, float maxWidth)
     {
-        var split = new List<LineRange>(lines.Count);
-        foreach (var line in lines)
+        List<LineRange>? split = null;
+        for (var i = 0; i < lines.Count; i++)
         {
+            var line = lines[i];
             if (measure(line.Start, line.End, "") > maxWidth)
             {
+                split ??= lines.GetRange(0, i);
                 AppendCharacters(split, text, line.Start, line.End, measure, maxWidth);
             }
             else
             {
-                split.Add(line);
+                split?.Add(line);
             }
         }
 
-        return split;
+        return split ?? lines;
+    }
+
+    /// <summary>
+    /// Ends every line wider than the width in the marker. The cut is found by bisection, so a long line does not
+    /// cost one measurement per character.
+    /// </summary>
+    static void ShortenWideLines(List<LineRange> lines, string marker, string text, float maxWidth,
+        RangeMeasure measure)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            if (measure(line.Start, line.End, "") <= maxWidth + RoundingSlack)
+            {
+                continue;
+            }
+
+            var fits = line.Start;
+            var tooWide = line.End;
+            while (tooWide - fits > 1)
+            {
+                var middle = (fits + tooWide) / 2;
+                (fits, tooWide) = measure(line.Start, middle, "") > maxWidth ? (fits, middle) : (middle, tooWide);
+            }
+
+            // One past the cut, so a cut inside a grapheme moves back to the grapheme's start.
+            var end = Math.Max(line.Start, UnicodeTextBoundaries.AdjacentGrapheme(text, tooWide, forward: false));
+            lines[i] = FitMarker(line with { End = end }, marker, text, maxWidth, measure);
+        }
     }
 
     static void AppendCharacters(List<LineRange> lines, string text, int start, int end, RangeMeasure measure,

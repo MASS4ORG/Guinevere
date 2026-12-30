@@ -2,7 +2,10 @@
 
 namespace Autoformers;
 
-/// <summary>Width of the label column in a form row.</summary>
+/// <summary>
+/// Least width of the label column in a form row. The column grows to the form's widest label, but takes
+/// less than half of the row.
+/// </summary>
 public readonly struct FormLabelWidth : IStyleToken<float> { public static float Default => 96f; }
 
 /// <summary>Left indent of a nested object's members under its heading.</summary>
@@ -13,6 +16,14 @@ public readonly struct FormCompartmentPadding : IStyleToken<float> { public stat
 
 /// <summary>The color multiplied into the enclosing <c>[GUIColor]</c> tints; white leaves colors unchanged.</summary>
 readonly struct FormTint : IStyleToken<Color> { public static Color Default => Color.White; }
+
+/// <summary>How wide the labels sharing a column are, and whether the column gives way in a narrow row.</summary>
+/// <param name="Widest">Width of the widest label in pixels.</param>
+/// <param name="Fixed">Whether the column keeps its width however narrow the row is.</param>
+readonly record struct LabelColumn(float Widest = 0f, bool Fixed = false);
+
+/// <summary>The label column of the enclosing form, nested object or row cell.</summary>
+readonly struct FormLabelColumn : IStyleToken<LabelColumn> { public static LabelColumn Default => new(); }
 
 /// <summary>How many compartments enclose the current node; set by the renderer, read to alternate fills.</summary>
 readonly struct FormNestingDepth : IStyleToken<int> { public static int Default => 0; }
@@ -50,7 +61,23 @@ readonly struct FormStyle(Gui gui)
 
     public float RowHeight => Get<ControlCompactHeight, float>();
     public float FontSize => Get<ControlCompactFontSize, float>();
-    public float LabelWidth => Get<FormLabelWidth, float>();
+
+    /// <summary>The part of a row its label column may take, so the field beside it stays usable.</summary>
+    public const float LabelShare = 0.45f;
+
+    /// <summary>The space beside an editor that its inline buttons and suffix may take, leaving room to edit.</summary>
+    public Size SideWidth => Size.Percentage(1f) - Size.Pixels(FontSize * 3.5f);
+
+    public LabelColumn LabelColumn => Get<FormLabelColumn, LabelColumn>();
+
+    /// <summary>Gives a node the width of the label column.</summary>
+    public LayoutNode SizeLabel(LayoutNode label)
+    {
+        var column = LabelColumn;
+        label.Width(Math.Max(Get<FormLabelWidth, float>(), column.Widest));
+        return column.Fixed ? label : label.MaxWidth(Size.Percentage(LabelShare));
+    }
+
     public float Indent => Get<FormIndent, float>();
     public string CaretOpen => Get<FormCaretOpen, string>();
     public string CaretClosed => Get<FormCaretClosed, string>();

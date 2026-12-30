@@ -82,7 +82,6 @@ A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for
 
    ```csharp
    using Guinevere;
-   using Guinevere.OpenGL.SilkNET;
 
    public abstract class Program
    {
@@ -271,7 +270,6 @@ A **GPU accelerated immediate mode GUI system** built on SkiaSharp, designed for
       Size.Percentage(0.6f) + Size.FitContent(0.15f),
       fade);
   gui.Node().Width(animatedWidth);
-/mass4/dev/Guinevere/.zed
   // Status
   gui.DrawText($"Active animations: {gui.ActiveAnimationCount}", 12, Color.White);
   ```
@@ -290,8 +288,8 @@ Drawing overloads with an explicit color record direct primitive commands. Geome
   // Basic shape & gradient
   gui.DrawShape(center, Shape.Circle(100))
       .LinearGradientColor(Color.Red, Color.Blue, Angle.Degrees(45))
-      .InnerShadow(Color.Black, new Vector2(0, 2), blur: 5, spread: -2)
-      .OuterShadow(Color.Gray, new Vector2(2, 2), blur: 8, spread: 0);
+      .InnerShadow(Color.Black, new Vector2(0, 2), blurRadius: 5, spread: -2)
+      .OuterShadow(Color.Gray, new Vector2(2, 2), blurRadius: 8, spread: 0);
 
   // Composition
   var combined = Shape.Circle(60) + Shape.Rectangle(80, 40);
@@ -386,7 +384,7 @@ dotnet add package MASS4.Autoformers.Excalibur
 
   ```csharp
   // Pass-based work split
-  if (gui.Pass == Pass.Pass1Layout)
+  if (gui.Pass == Pass.Pass1Build)
   {
       // Layout calculations
   }

@@ -80,7 +80,7 @@ public sealed record FormCellStyle(float Width = 0f, float MarginLeft = 0f, floa
 /// pixels.</param>
 /// <param name="Title">The heading text; null draws the group name for a box and no heading for a horizontal group.
 /// </param>
-/// <param name="LabelWidth">A horizontal group's label column width in pixels; 0 keeps the form's default.</param>
+/// <param name="LabelWidth">A horizontal group's label column width in pixels; 0 fits it to the labels.</param>
 /// <param name="VisibleIf">The bool member that shows the whole group; null always shows it.</param>
 /// <param name="HideWhenEmpty">Whether the group is hidden when none of its members is visible.</param>
 /// <param name="PaddingTop">The pixels above a vertical group's members.</param>

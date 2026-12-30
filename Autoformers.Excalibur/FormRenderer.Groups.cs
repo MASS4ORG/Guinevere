@@ -66,6 +66,7 @@ public static partial class FormRenderer
                 using (gui.Node(-1, -1, $"{groupId}/c{column}").ExpandWidth().Direction(Axis.Vertical)
                            .Gap(2f).Enter())
                 {
+                    FitCellLabels(gui, group.Items[column]);
                     DrawLayout(gui, [group.Items[column]], identityFields, groupId, context);
                 }
             }
@@ -132,6 +133,7 @@ public static partial class FormRenderer
 
             using (FormGroups.CellNode(gui, $"{id}/cell{index}", item.Cell).Enter())
             {
+                FitCellLabels(gui, item);
                 DrawLayout(gui, [item], identityFields, id, context);
             }
         }

@@ -44,11 +44,12 @@ public sealed class HorizontalGroupAttribute(string? name = null, float width = 
     /// default.</summary>
     public float Gap { get; set; }
 
-    /// <summary>The label column width of the members in pixels; 0 keeps the form's default label width.</summary>
+    /// <summary>The fixed label column width of the members in pixels; 0 fits the column to each member's label.
+    /// </summary>
     public float LabelWidth { get; set; }
 
-    /// <summary>Accepted for source compatibility with Odin. The label column is fixed in Guinevere forms, so there
-    /// is no automatic label width to disable; use <see cref="LabelWidth"/> to change it.</summary>
+    /// <summary>Accepted for source compatibility with Odin and has no effect. Set <see cref="LabelWidth"/> to fix the
+    /// label column, which otherwise fits its labels.</summary>
     public bool DisableAutomaticLabelWidth { get; set; }
 
     /// <summary>The left padding inside this member's cell, in the units of <see cref="Width"/>; 0 adds none.</summary>

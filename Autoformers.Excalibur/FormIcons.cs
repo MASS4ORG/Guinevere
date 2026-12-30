@@ -46,28 +46,26 @@ static class FormIcons
     /// Draws <paramref name="icon"/> and <paramref name="text"/> as one left-aligned line. Without an icon color the
     /// glyph shares the text's color and run; with one it is drawn beside the text in its own color.
     /// </summary>
-    internal static void DrawLine(Gui gui, string id, string? icon, Color? iconColor, string text, float size,
+    /// <returns>The node of the text.</returns>
+    internal static LayoutNode DrawLine(Gui gui, string id, string? icon, Color? iconColor, string text, float size,
         Color color, TextEffects? effects = null)
     {
         if (string.IsNullOrEmpty(icon))
         {
-            gui.DrawText(text, size, color, centerInRect: false, effects: effects);
+            return gui.DrawText(text, size, color, centerInRect: false, effects: effects);
         }
-        else if (iconColor is null)
+
+        if (iconColor is null)
         {
-            gui.DrawText(text.Length == 0 ? icon : $"{icon} {text}", size, color, centerInRect: false,
+            return gui.DrawText(text.Length == 0 ? icon : $"{icon} {text}", size, color, centerInRect: false,
                 effects: effects);
         }
-        else
+
+        using (gui.Node(-1, -1, $"{id}/line").Direction(Axis.Horizontal).Gap(4f).AlignContentY(0.5f).Enter())
         {
-            using (gui.Node(-1, -1, $"{id}/line").Direction(Axis.Horizontal).Gap(4f).AlignContentY(0.5f).Enter())
-            {
-                gui.DrawText(icon, size, iconColor, centerInRect: false);
-                if (text.Length > 0)
-                {
-                    gui.DrawText(text, size, color, centerInRect: false, effects: effects);
-                }
-            }
+            var glyph = gui.DrawText(icon, size, iconColor, centerInRect: false);
+            return text.Length == 0 ? glyph
+                : gui.DrawText(text, size, color, centerInRect: false, effects: effects);
         }
     }
 

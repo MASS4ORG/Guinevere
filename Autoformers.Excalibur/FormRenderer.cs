@@ -41,6 +41,11 @@ public static partial class FormRenderer
         {
             for (var i = 0; i < model.Sections.Count; i++)
             {
+                FitLabels(gui, model.Sections[i].BodyFields);
+            }
+
+            for (var i = 0; i < model.Sections.Count; i++)
+            {
                 DrawSection(gui, model.Sections[i], $"{id}/s{i}", context);
             }
         }
@@ -68,6 +73,7 @@ public static partial class FormRenderer
 
         using (gui.Node(-1, -1, id).ExpandWidth().Direction(Axis.Vertical).Gap(2f).Enter())
         {
+            FitLabels(gui, section.BodyFields);
             DrawLayout(gui, FormLayout.Build(section.BodyFields, section.Buttons), section.BodyFields, id, context);
         }
     }
@@ -153,6 +159,7 @@ public static partial class FormRenderer
 
     internal static void DrawFields(Gui gui, IReadOnlyList<FormField> fields, string id, FormRenderContext context)
     {
+        FitLabels(gui, fields);
         DrawLayout(gui, FormLayout.Build(fields), fields, id, context);
     }
 

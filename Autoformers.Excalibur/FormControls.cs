@@ -62,7 +62,7 @@ public static partial class FormControls
     static void DrawRowLabel(Gui gui, string label, string id, bool modified, Action? interaction, FormStyle style,
         FormIcons.RowIcons icons)
     {
-        using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/label").AlignContentY(0.5f).Enter())
+        using (style.SizeLabel(gui.Node(-1, style.RowHeight, $"{id}/label")).AlignContentY(0.5f).Enter())
         {
             var interactive = interaction is not null && gui.Pass == Pass.Pass2Render;
             var hot = interactive && gui.GetInteractable().OnHover();
@@ -71,8 +71,28 @@ public static partial class FormControls
                 interaction!();
             }
             var color = hot ? style.Accent : style.Ink;
-            FormIcons.DrawLine(gui, id, icons.LabelIcon, icons.LabelIconColor, label, style.FontSize, color,
+            var text = FormIcons.DrawLine(gui, id, icons.LabelIcon, icons.LabelIconColor, label, style.FontSize, color,
                 Emphasis(modified, color));
+            RevealWhenCut(gui, text, label, style);
+        }
+    }
+
+    /// <summary>
+    /// Shows the whole <paramref name="label"/> above the pointer while the current node is hovered, when its text
+    /// did not fit. Whether it fits is known after layout, so the tooltip follows one frame later.
+    /// </summary>
+    internal static void RevealWhenCut(Gui gui, LayoutNode text, string label, FormStyle style)
+    {
+        ref var cut = ref gui.GetData(false);
+        if (cut)
+        {
+            gui.Tooltip(gui.CurrentNode, label, offset: new Vector2(0f, -2f * style.RowHeight));
+        }
+
+        if (gui.Pass == Pass.Pass2Render && cut != text.IsTextShortened)
+        {
+            cut = !cut;
+            gui.RequestFrame();
         }
     }
 
@@ -122,6 +142,11 @@ public static partial class FormControls
         if (overlay)
         {
             suffixNode.Absolute(Math.Max(0f, gui.CurrentNode.Rect.W - suffixWidth), 0f).Width(suffixWidth);
+        }
+
+        else
+        {
+            suffixNode.MaxWidth(style.SideWidth);
         }
 
         using (suffixNode.Height(style.RowHeight).Padding(4f, 0f).AlignContentY(0.5f).Enter())
@@ -251,7 +276,7 @@ public static partial class FormControls
         TextButton(gui, label, id, enabled, icon, size, iconAlignment, height, stretch, null);
 
     internal static bool TextButton(Gui gui, string label, string id, bool enabled, string? icon, ButtonSize size,
-        IconAlignment iconAlignment, float height, bool stretch, ButtonColors? colors)
+        IconAlignment iconAlignment, float height, bool stretch, ButtonColors? colors, Size? maxWidth = null)
     {
         ArgumentNullException.ThrowIfNull(gui);
         var style = new FormStyle(gui);
@@ -259,7 +284,8 @@ public static partial class FormControls
         var node = gui.StyledNode("form-button", presentation.Classes, id)
             .Height(height > 0f ? height : presentation.Height).BlockInput()
             .AlignContentX(0.5f).AlignContentY(0.5f);
-        node = stretch ? node.ExpandWidth() : node.Width(Size.FitContent()).Padding(10f, 0f);
+        node = stretch ? node.ExpandWidth() : node.Width(Size.FitContent()).Padding(10f, 0f)
+            .MaxWidth(maxWidth);
 
         using (node.Direction(Axis.Horizontal).Enter())
         {
@@ -297,8 +323,9 @@ public static partial class FormControls
         var iconInk = enabled ? colors.Icon ?? ink : style.InkDim;
         if (string.IsNullOrEmpty(icon) || string.IsNullOrEmpty(label))
         {
-            gui.DrawText(string.IsNullOrEmpty(label) ? icon ?? "" : label, fontSize,
+            var text = gui.DrawText(string.IsNullOrEmpty(label) ? icon ?? "" : label, fontSize,
                 string.IsNullOrEmpty(label) ? iconInk : ink);
+            RevealWhenCut(gui, text, label, style);
         }
         else if (alignment is IconAlignment.LeftOfText or IconAlignment.RightOfText)
         {
@@ -320,15 +347,12 @@ public static partial class FormControls
             return;
         }
 
-        var gap = fontSize * 0.4f;
-        var iconWidth = gui.MeasureTextWidth(icon, fontSize);
-        var labelWidth = gui.MeasureTextWidth(label, fontSize);
-        using (gui.Node(iconWidth + labelWidth + gap, -1, $"{id}/pair").Direction(Axis.Horizontal).Gap(gap)
+        using (gui.Node(-1, -1, $"{id}/pair").Direction(Axis.Horizontal).Gap(fontSize * 0.4f)
                    .AlignContentY(0.5f).Enter())
         {
-            void Part(string text, float width, Color color, string part)
+            void Part(string text, Color color, string part)
             {
-                using (gui.Node(width, -1, $"{id}/{part}").AlignContentY(0.5f).Enter())
+                using (gui.Node(-1, -1, $"{id}/{part}").AlignContentY(0.5f).Enter())
                 {
                     gui.DrawText(text, fontSize, color);
                 }
@@ -336,13 +360,13 @@ public static partial class FormControls
 
             if (iconFirst)
             {
-                Part(icon, iconWidth, iconInk, "icon");
-                Part(label, labelWidth, ink, "text");
+                Part(icon, iconInk, "icon");
+                Part(label, ink, "text");
             }
             else
             {
-                Part(label, labelWidth, ink, "text");
-                Part(icon, iconWidth, iconInk, "icon");
+                Part(label, ink, "text");
+                Part(icon, iconInk, "icon");
             }
         }
     }

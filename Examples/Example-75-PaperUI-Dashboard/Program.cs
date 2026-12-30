@@ -395,7 +395,7 @@ public abstract class Program
                 {
                     _gui.DrawBackgroundRect(Color.FromArgb(250, _cardBackground), CardBorder);
 
-                    using (_gui.Node().Expand(.3f).Margin(15).Gap(10).Enter())
+                    using (_gui.Node().Expand().Margin(15).Gap(10).Enter())
                     {
                         // Header
                         _gui.DrawText("Recent Activity", 16, _textColor);

@@ -157,7 +157,13 @@ static partial class TextLayoutEngine
             var metrics = new LineMetrics();
             AppendSourceRuns(placed, firstPiece, runs, ref metrics);
             OrderVisualRuns(placed, runs, first);
+            var sourceRuns = runs.Count;
             var x = AppendMarkerRuns(range, runs, placed.Width);
+            if (sourceRuns < runs.Count && IsParagraphRtl(range.Start))
+            {
+                PlaceMarkerFirst(runs, first, sourceRuns, x - placed.Width);
+            }
+
             if (!metrics.Any)
             {
                 var fallback = RangeAt(range.Start);
@@ -378,6 +384,16 @@ static partial class TextLayoutEngine
             }
 
             return x;
+        }
+
+        /// <summary>Moves a line's marker to its left edge, where a right-to-left line ends.</summary>
+        static void PlaceMarkerFirst(List<TextLayoutRun> runs, int first, int marker, float markerWidth)
+        {
+            var sourceLeft = runs[marker].X;
+            for (var i = first; i < runs.Count; i++)
+            {
+                runs[i] = runs[i] with { X = runs[i].X + (i < marker ? markerWidth : -sourceLeft) };
+            }
         }
 
         static TextLayoutLine Aligned(TextLayoutLine line, List<TextLayoutRun> runs, float width,
