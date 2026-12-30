@@ -125,6 +125,7 @@ public partial class Gui
         if (Pass == Pass.Pass1Build)
         {
             ReserveScrollbars(node, scrollState, scrollX, scrollY);
+            node.ScrollsHorizontally = scrollX;
         }
 
         // Update local scroll offset in node scope

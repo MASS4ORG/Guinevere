@@ -24,7 +24,7 @@ gui.DrawWindowTitlebar();
         Vector2 p3 = center + new Vector2(0, 100);
 
         gui.DrawTriangle(p1, p2, p3, Color.Red, Color.Green, Color.Blue);
-        gui.DrawText("Hello, Triangle!", color: Color.White, fontSize: 50);
+        gui.DrawText("Hello, Triangle!", color: Color.White, size: 50);
     }
 });
 ```

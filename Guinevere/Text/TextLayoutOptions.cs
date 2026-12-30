@@ -3,7 +3,10 @@ namespace Guinevere;
 /// <summary>How text is broken when a width is supplied.</summary>
 public enum TextWrapMode
 {
-    /// <summary>Only mandatory Unicode line separators break lines.</summary>
+    /// <summary>
+    /// Only mandatory Unicode line separators break lines. A line wider than the width is shortened unless
+    /// <see cref="TextLayoutOptions.Overflow"/> is set.
+    /// </summary>
     None,
     /// <summary>Break at Unicode line-break opportunities. Unbreakable text can exceed the width.</summary>
     Word,
@@ -47,14 +50,19 @@ public sealed record TextLayoutOptions
     public const float FillWidth = -1f;
 
     /// <summary>Wrapping behavior when a positive width is supplied.</summary>
-    public TextWrapMode WrapMode { get; init; } = TextWrapMode.Word;
+    public TextWrapMode WrapMode { get; init; } = TextWrapMode.WordThenCharacter;
+    /// <summary>
+    /// Whether a line that does not wrap may run past the width it is given. By default it is shortened and ends in
+    /// <see cref="Ellipsis"/>; text whose width nothing limits always keeps its natural size.
+    /// </summary>
+    public bool Overflow { get; init; }
     /// <summary>Base direction of each paragraph.</summary>
     public TextDirection Direction { get; init; }
     /// <summary>Line box height as a multiple of font size.</summary>
     public float LineHeight { get; init; } = 1.2f;
     /// <summary>Maximum number of visible lines; zero means unlimited.</summary>
     public int MaxLines { get; init; }
-    /// <summary>Marker shown when lines are removed by <see cref="MaxLines"/>.</summary>
+    /// <summary>Marker shown where <see cref="MaxLines"/> or a limited width removes text.</summary>
     public string Ellipsis { get; init; } = "…";
     /// <summary>Extra space after every character, in ems of its font size; spans may override it.</summary>
     public float LetterSpacing { get; init; }
@@ -89,6 +97,7 @@ public sealed record TextLayoutOptions
         // Hashing the scalar tuple would box its nested rest tuple on every cache lookup.
         var hash = new HashCode();
         hash.Add(WrapMode);
+        hash.Add(Overflow);
         hash.Add(Direction);
         hash.Add(LineHeight);
         hash.Add(MaxLines);
@@ -109,6 +118,7 @@ public sealed record TextLayoutOptions
 
     /// <summary>Every option except the tab stop list, which compares by its elements.</summary>
     (TextWrapMode, TextDirection, float, int, string, float, float, float, float, float, TextAlignment?, TextAlignment,
-        TextCase, bool, string?) Scalars() => (WrapMode, Direction, LineHeight, MaxLines, Ellipsis, LetterSpacing,
-        WordSpacing, TabSize, FirstLineIndent, HangingIndent, Alignment, LastLineAlignment, Case, Kerning, MissingGlyph);
+        TextCase, bool, string?, bool) Scalars() => (WrapMode, Direction, LineHeight, MaxLines, Ellipsis, LetterSpacing,
+        WordSpacing, TabSize, FirstLineIndent, HangingIndent, Alignment, LastLineAlignment, Case, Kerning, MissingGlyph,
+        Overflow);
 }

@@ -81,6 +81,8 @@ public partial class LayoutNode
         _ancestorScrollOffset = Vector2.Zero;
         _resolvedWidthForHeightPass = 0f;
         _hasMeasuredContent = false;
+        AllowShorterText(0f, 0f);
+        ScrollsHorizontally = false;
         _spacingBasis = Vector2.Zero;
         _resolvedGap = 0f;
     }

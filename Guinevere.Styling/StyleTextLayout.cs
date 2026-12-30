@@ -39,6 +39,13 @@ struct StyleTextLayout(TextLayoutOptions options)
             }
         },
         ["text-ellipsis"] = static (ref d, v) => Set(ref d.Ellipsis, Unquote(v), ref d.Changed),
+        ["text-overflow"] = static (ref d, v) =>
+        {
+            if (v is "visible" or "ellipsis")
+            {
+                Set(ref d.Overflow, v == "visible", ref d.Changed);
+            }
+        },
         ["line-height"] = static (ref d, v) => SetIf(ref d.LineHeight, Positive(v), ref d.Changed),
         ["max-lines"] = static (ref d, v) =>
             SetIf(ref d.MaxLines, int.TryParse(v, out var lines) && lines >= 0 ? lines : null, ref d.Changed),
@@ -158,6 +165,7 @@ struct StyleTextLayout(TextLayoutOptions options)
     {
         internal bool Changed;
         internal TextWrapMode WrapMode = options.WrapMode;
+        internal bool Overflow = options.Overflow;
         internal float LineHeight = options.LineHeight;
         internal int MaxLines = options.MaxLines;
         internal string Ellipsis = options.Ellipsis;
@@ -176,6 +184,7 @@ struct StyleTextLayout(TextLayoutOptions options)
         internal readonly TextLayoutOptions Build() => new()
         {
             WrapMode = WrapMode,
+            Overflow = Overflow,
             LineHeight = LineHeight,
             MaxLines = MaxLines,
             Ellipsis = Ellipsis,

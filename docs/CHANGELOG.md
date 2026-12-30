@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Changed (breaking): text stays inside its container and ends in "…" when shortened
+- Changed (breaking): the default `TextWrapMode` is `WordThenCharacter`
+- Fixed: Autoformers labels no longer cover their fields
+- Fixed: expanding nodes take the space `MaxWidth` leaves beside
+
 ## [7.10.0] - 2026-12-27
 
 - Added: timeline #89 #90 #91 #92 #93 #94

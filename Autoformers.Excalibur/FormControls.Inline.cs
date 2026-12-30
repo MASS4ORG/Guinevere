@@ -5,6 +5,10 @@ public static partial class FormControls
     /// <summary>Colors a button takes in place of the stylesheet's; null keeps the stylesheet's.</summary>
     internal readonly record struct ButtonColors(Color? Background = null, Color? Text = null, Color? Icon = null);
 
+    /// <summary>
+    /// Draws a field's inline buttons after its editor. A long button text is shortened before it pushes the editor
+    /// away.
+    /// </summary>
     internal static void DrawInlineButtons(Gui gui, FormField field, string id, FormRenderContext? context)
     {
         for (var index = 0; index < field.InlineButtons.Count; index++)
@@ -24,7 +28,8 @@ public static partial class FormControls
             var label = context?.Translate?.Invoke(button.Label) ?? button.Label;
             if (TextButton(gui, label, buttonId,
                     enabled && !field.IsReadOnly && context?.IsReadOnly(id, field, gui.Pass) != true,
-                    button.Icon, ButtonSize.Small, button.IconAlignment ?? IconAlignment.LeftOfText, 0f, false, colors))
+                    button.Icon, ButtonSize.Small, button.IconAlignment ?? IconAlignment.LeftOfText, 0f, false, colors,
+                    new FormStyle(gui).SideWidth))
             {
                 button.Invoke();
             }

@@ -211,6 +211,7 @@ public partial class LayoutNode
         var available = Math.Max(0f, contentRect.W - margin);
         var childWidth = child.Style.HasWidth ? child.OwnWidth(available, childHeight, available) : available;
         childWidth = child.ClampResolvedWidth(childWidth, available, childHeight, available);
+        childWidth = ShrinkAcross(child, childWidth, available);
 
         var offset = CrossOffset(child, contentRect.W - childWidth - margin, horizontal: true);
         return new Rect(contentRect.X + child.MarginLeftPixels + offset, currentY, childWidth, childHeight);
@@ -233,15 +234,17 @@ public partial class LayoutNode
         var count = FlowChildren.Count;
         var rented = count > StackFlowLimit ? ArrayPool<float>.Shared.Rent(count) : null;
         var widths = rented is null ? stackalloc float[count] : rented.AsSpan(0, count);
-        CalculateHorizontalChildWidths(context, widths);
-        PositionChildrenHorizontally(contentRect, widths, context);
+        var spill = CalculateHorizontalChildWidths(context, widths);
+        PositionChildrenHorizontally(
+            new Rect(contentRect.X - spill, contentRect.Y, contentRect.W + 2f * spill, contentRect.H), widths, context);
         if (rented is not null)
         {
             ArrayPool<float>.Shared.Return(rented);
         }
     }
 
-    void CalculateHorizontalChildWidths(FlowContext context, Span<float> widths)
+    /// <summary>Resolves the width of every child and returns how far centered text spills into the padding.</summary>
+    float CalculateHorizontalChildWidths(FlowContext context, Span<float> widths)
     {
         var fixedWidth = 0f;
         foreach (var child in FlowChildren)
@@ -265,12 +268,24 @@ public partial class LayoutNode
 
             widths[i] = child.ClampResolvedWidth(width, context.Available, perpendicular, remaining);
         }
+
+        return ShrinkAlong(context.Available, widths);
     }
 
-    static float GetChildFixedWidth(LayoutNode child, FlowContext context) => child.HorizontalMargin
-        + (child.Style.HasWidth
-            ? child.OwnWidth(context.Available, Math.Max(0f, child.Rect.H))
-            : child.CalculateContentWidth(context.Available));
+    /// <summary>
+    /// The space a child takes before expanding ones share the rest. Bounds count here, so what a maximum takes from
+    /// a child goes to the expanding ones; an expanding child is bounded once its share is known.
+    /// </summary>
+    static float GetChildFixedWidth(LayoutNode child, FlowContext context)
+    {
+        var perpendicular = Math.Max(0f, child.Rect.H);
+        var width = child.Style.HasWidth
+            ? child.OwnWidth(context.Available, perpendicular)
+            : child.CalculateContentWidth(context.Available);
+        return child.HorizontalMargin + (child.Style.WidthExpandWeight == 0f
+            ? child.ClampResolvedWidth(width, context.Available, perpendicular, 0f)
+            : width);
+    }
 
     void PositionChildrenHorizontally(Rect contentRect, ReadOnlySpan<float> widths, FlowContext context)
     {

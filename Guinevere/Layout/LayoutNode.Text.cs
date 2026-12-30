@@ -6,6 +6,12 @@ public partial class LayoutNode
     /// <summary>Sets how text in this node and its descendants wraps.</summary>
     public LayoutNode TextWrap(TextWrapMode mode) => WithTextLayout(InheritedTextLayout with { WrapMode = mode });
 
+    /// <summary>
+    /// Lets text in this subtree run past a width that is too small for it, instead of ending in a marker.
+    /// </summary>
+    public LayoutNode TextOverflow(bool enabled = true) =>
+        WithTextLayout(InheritedTextLayout with { Overflow = enabled });
+
     /// <summary>Sets the line box height, as a multiple of the font size, for text in this subtree.</summary>
     public LayoutNode LineHeight(float multiple)
     {

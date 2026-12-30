@@ -2,6 +2,14 @@ namespace Autoformers;
 
 static partial class FormGroups
 {
+    const float HeadingArrowWidth = 10f;
+    const float HeadingGap = 2f;
+
+    /// <summary>The width a heading needs in the label column to show its arrow and whole title.</summary>
+    internal static float HeadingWidth(Gui gui, string title, FormStyle style) => HeadingArrowWidth + HeadingGap
+        + gui.LayoutPlainText(title, size: gui.ResolvePart("form-group-title").GetLength("font-size") ?? style.FontSize)
+            .Width;
+
     /// <summary>Draws fields in an attribute group with a stable heading and optional box background.</summary>
     internal static void DrawAttributeGroup(Gui gui, string title, string id, FormGroupKind kind, bool expanded,
         IReadOnlyList<FormField> fields, FormRenderContext context)
@@ -132,6 +140,8 @@ static partial class FormGroups
             gui.CurrentNodeScope.Set(ControlStyles.Value<FormNestingDepth, int>(depth + 1));
             if (labelWidth > 0f)
             {
+                gui.CurrentNodeScope.Set(
+                    ControlStyles.Value<FormLabelColumn, LabelColumn>(new LabelColumn(Fixed: true)));
                 gui.CurrentNodeScope.Set(ControlStyles.Value<FormLabelWidth, float>(labelWidth));
             }
             drawContents();
@@ -333,7 +343,10 @@ static partial class FormGroups
         }
     }
 
-    /// <summary>A clickable fold heading: arrow and title in the label column, optional actions beside it.</summary>
+    /// <summary>
+    /// A clickable fold heading: arrow and title in the label column with <paramref name="actions"/> beside it, or
+    /// across the whole row when there are none.
+    /// </summary>
     /// <returns>Whether the group is open.</returns>
     internal static bool Heading(Gui gui, string title, string id, ISet<string> collapsed, bool modified, Action? actions,
         bool showFoldout = true)
@@ -345,7 +358,12 @@ static partial class FormGroups
                    .Direction(Axis.Horizontal).Gap(6f).Enter())
         {
             FormControls.MarkModified(gui, modified);
-            HeadingLabel(gui, title, id, collapsed, modified, showFoldout, isOpen, style);
+            var label = gui.Node(-1, style.RowHeight, $"{id}/head/label");
+            using ((actions is null ? label.ExpandWidth() : style.SizeLabel(label)).Direction(Axis.Horizontal)
+                   .Gap(HeadingGap).AlignContentY(0.5f).Enter())
+            {
+                HeadingLabel(gui, title, id, collapsed, modified, showFoldout, isOpen, style);
+            }
 
             if (actions is not null)
             {
@@ -363,25 +381,24 @@ static partial class FormGroups
     static void HeadingLabel(Gui gui, string title, string id, ISet<string> collapsed, bool modified,
         bool showFoldout, bool isOpen, FormStyle style)
     {
-        using (gui.Node(style.LabelWidth, style.RowHeight, $"{id}/head/label").Direction(Axis.Horizontal).Gap(2f)
-                   .AlignContentY(0.5f).Enter())
+        if (showFoldout && gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick() && !collapsed.Add(id))
         {
-            if (showFoldout && gui.Pass == Pass.Pass2Render && gui.GetInteractable().OnClick() && !collapsed.Add(id))
-            {
-                collapsed.Remove(id);
-            }
-            if (showFoldout)
-            {
-                using (gui.Node(10f, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f)
-                           .AlignContentY(0.5f).Enter())
-                {
-                    FormControls.FoldArrow(gui, isOpen);
-                }
-            }
-            var titleStyle = gui.ResolvePart("form-group-title");
-            var titleInk = titleStyle.GetColor("color") ?? style.Ink;
-            gui.DrawText(title, titleStyle.GetLength("font-size") ?? style.FontSize, titleInk,
-                centerInRect: false, effects: FormControls.Emphasis(modified, titleInk));
+            collapsed.Remove(id);
         }
+
+        if (showFoldout)
+        {
+            using (gui.Node(HeadingArrowWidth, style.RowHeight, $"{id}/head/arrow").AlignContentX(0.5f)
+                       .AlignContentY(0.5f).Enter())
+            {
+                FormControls.FoldArrow(gui, isOpen);
+            }
+        }
+
+        var titleStyle = gui.ResolvePart("form-group-title");
+        var titleInk = titleStyle.GetColor("color") ?? style.Ink;
+        var text = gui.DrawText(title, titleStyle.GetLength("font-size") ?? style.FontSize, titleInk,
+            centerInRect: false, effects: FormControls.Emphasis(modified, titleInk));
+        FormControls.RevealWhenCut(gui, text, title, style);
     }
 }

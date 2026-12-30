@@ -66,13 +66,14 @@ public partial class LayoutNode
         return FlowChildren.Count;
     }
 
-    static float NaturalChildWidth(LayoutNode child, float availableWidth)
+    float NaturalChildWidth(LayoutNode child, float availableWidth)
     {
         var perpendicular = Math.Max(0f, child.Rect.H);
         var width = child.Style.HasWidth
             ? child.NaturalWidth(availableWidth, perpendicular)
             : Math.Max(child.CalculateContentWidth(availableWidth), 10f);
-        return child.ClampResolvedWidth(width, availableWidth, perpendicular, availableWidth);
+        width = child.ClampResolvedWidth(width, availableWidth, perpendicular, availableWidth);
+        return ShrinkAcross(child, width, availableWidth - child.HorizontalMargin);
     }
 
     static float NaturalChildHeight(LayoutNode child, float availableWidth)
