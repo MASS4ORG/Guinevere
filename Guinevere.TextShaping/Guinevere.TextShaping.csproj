@@ -31,8 +31,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.158.0"/>
-        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0"/>
+        <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0"/>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100"/>
     </ItemGroup>
 
     <ItemGroup>
